@@ -1,0 +1,317 @@
+﻿@model WebKhoaHoc.Models.ViewModels.HomeViewModel
+@{
+    ViewData["Title"] = "Trang chủ";
+}
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+<style>
+    /* 1. Hero Banner */
+    .hero-banner {
+        background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+        border-radius: 16px;
+        padding: 4rem 2rem;
+        margin-top: 1.5rem;
+        color: white;
+        box-shadow: 0 20px 40px -10px rgba(124, 58, 237, 0.3);
+    }
+
+    .feature-card {
+        background: rgba(255, 255, 255, 0.95);
+        border-radius: 12px;
+        padding: 1rem 1.25rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        color: #1e293b;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s ease;
+    }
+
+        .feature-card:hover {
+            transform: translateX(-5px);
+        }
+
+    .feature-icon {
+        font-size: 1.75rem;
+        color: #6d28d9;
+        margin-right: 1rem;
+        background: #ede9fe;
+        padding: 0.5rem;
+        border-radius: 10px;
+    }
+
+    /* 3. Category Card */
+    .category-card {
+        border-color: #e2e8f0 !important;
+        transition: all 0.2s ease-in-out;
+        cursor: pointer;
+    }
+
+        .category-card:hover {
+            border-color: #94a3b8 !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            transform: translateY(-3px);
+        }
+
+            .category-card:hover .bi-arrow-up-right {
+                color: #2563eb !important;
+            }
+
+    /* 4. Course Card (Gitiho Style) */
+    .course-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+        transition: all 0.3s ease;
+        background: #fff;
+        display: flex;
+        flex-direction: column;
+    }
+
+        .course-card:hover {
+            box-shadow: 0 15px 30px -10px rgba(0,0,0,0.1);
+            transform: translateY(-5px);
+        }
+
+    .course-img-wrapper {
+        position: relative;
+        padding-top: 56.25%; /* Tỷ lệ 16:9 */
+        background-color: #f1f5f9;
+        overflow: hidden;
+    }
+
+        .course-img-wrapper img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+    .course-badge {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        font-size: 0.75rem;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+
+    /* Nút lọc danh mục */
+    .filter-nav .nav-link {
+        color: #475569;
+        font-weight: 600;
+        border-bottom: 3px solid transparent;
+        padding: 10px 15px;
+        border-radius: 0;
+    }
+
+        .filter-nav .nav-link.active {
+            color: #dc2626;
+            border-bottom-color: #dc2626;
+        }
+
+        .filter-nav .nav-link:hover {
+            color: #dc2626;
+        }
+</style>
+
+<!-- 1. HERO BANNER -->
+<div class="container">
+    <div class="hero-banner">
+        <div class="row align-items-center">
+            <div class="col-lg-7 mb-4 mb-lg-0 pe-lg-5">
+                <h1 class="display-5 fw-black mb-3 text-white" style="letter-spacing: -1px;">HỌC LẬP TRÌNH QUA DỰ ÁN</h1>
+                <h2 class="h3 text-info mb-4 fw-bold">THÀNH THẠO C# & ASP.NET CORE</h2>
+                <p class="lead mb-4 text-white-50" style="font-size: 1.1rem;">
+                    Hệ thống hóa kiến thức từ cơ bản đến nâng cao. Tự tay xây dựng hệ thống website thực tế và tự tin ứng tuyển vị trí Developer chỉ sau 3 tháng.
+                </p>
+                <a href="#" class="btn btn-warning btn-lg fw-bold px-5 py-3 rounded-pill shadow">
+                    BẮT ĐẦU HỌC NGAY <i class="bi bi-arrow-right ms-2"></i>
+                </a>
+            </div>
+            <div class="col-lg-5">
+                <div class="feature-card">
+                    <i class="bi bi-laptop feature-icon"></i>
+                    <div>
+                        <h6 class="mb-1 fw-bold">Học online linh hoạt</h6>
+                        <small class="text-muted">Mọi lúc, mọi nơi, trên mọi thiết bị</small>
+                    </div>
+                </div>
+                <div class="feature-card">
+                    <i class="bi bi-infinity feature-icon"></i>
+                    <div>
+                        <h6 class="mb-1 fw-bold">Thanh toán 1 lần</h6>
+                        <small class="text-muted">Sở hữu khóa học trọn đời, update liên tục</small>
+                    </div>
+                </div>
+                <div class="feature-card mb-0">
+                    <i class="bi bi-person-workspace feature-icon"></i>
+                    <div>
+                        <h6 class="mb-1 fw-bold">Mentor hỗ trợ 1:1</h6>
+                        <small class="text-muted">Giải đáp thắc mắc trực tiếp qua Discord/Zalo</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. THỐNG KÊ -->
+<div class="container text-center mt-5 mb-5 border-bottom pb-5">
+    <h4 class="fw-bold text-dark mb-2">
+        Hơn <span class="text-primary">5.000+</span> học viên & <span class="text-primary">200+</span> doanh nghiệp tin tưởng
+    </h4>
+    <p class="text-muted">Nền tảng đào tạo công nghệ thông tin thực chiến hàng đầu Việt Nam.</p>
+</div>
+
+<!-- 3. DANH MỤC CHỦ ĐỀ -->
+<div class="container mb-5 pb-4">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+        <h4 class="fw-bold mb-0 text-dark">Khám phá chủ đề chuyên môn</h4>
+        <a href="#" class="text-decoration-none fw-medium text-primary">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row g-3">
+        @if (Model.DanhMucs != null && Model.DanhMucs.Any())
+        {
+            foreach (var item in Model.DanhMucs)
+            {
+                <div class="col-md-4 col-lg-3">
+                    <a href="#" class="text-decoration-none">
+                        <div class="category-card d-flex justify-content-between align-items-center p-3 border rounded-3 bg-white">
+                            <span class="text-dark fw-semibold text-truncate" style="font-size: 0.95rem; max-width: 80%;" title="@item.TenDanhMuc">
+                                @item.TenDanhMuc
+                            </span>
+                            <div class="text-muted small d-flex align-items-center">
+                                <span class="me-2 text-secondary">@(item.KhoaHocs?.Count ?? 0)</span>
+                                <i class="bi bi-arrow-up-right" style="color: #cbd5e1;"></i>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<!-- 4. KHÓA HỌC ƯU ĐÃI (GITIHO STYLE) -->
+<div class="container mb-5 pb-5">
+    <!-- Thanh Tiêu đề & Lọc Danh mục -->
+    <h3 class="fw-bold text-dark mb-3">Khóa học ưu đãi nhiều</h3>
+    <ul class="nav filter-nav mb-4 border-bottom">
+        <li class="nav-item">
+            <a class="nav-link active" href="#">Tất cả</a>
+        </li>
+        @if (Model.DanhMucs != null)
+        {
+            foreach (var dm in Model.DanhMucs.Take(5))
+            {
+                <li class="nav-item">
+                    <a class="nav-link" href="#">@dm.TenDanhMuc</a>
+                </li>
+            }
+        }
+    </ul>
+
+    <!-- Danh sách khóa học -->
+    <div class="row g-4">
+        @if (Model.KhoaHocs != null && Model.KhoaHocs.Any())
+        {
+            foreach (var item in Model.KhoaHocs)
+            {
+                <div class="col-md-6 col-lg-3">
+                    <div class="course-card h-100">
+                        <!-- Ảnh bìa -->
+                        <div class="course-img-wrapper">
+                            @if (!string.IsNullOrEmpty(item.AnhBia))
+                            {
+                                <img src="@item.AnhBia" alt="@item.TenKhoaHoc">
+                            }
+                            else
+                            {
+                                <img src="https://via.placeholder.com/400x225/2563eb/ffffff?text=@item.TenKhoaHoc" alt="@item.TenKhoaHoc">
+                            }
+
+                            <!-- Nhãn giảm giá -->
+                            @if (item.GiaKhuyenMai.HasValue && item.GiaKhuyenMai > 0 && item.GiaKhuyenMai < item.GiaGoc)
+                            {
+                                int phanTramGiam = (int)((item.GiaGoc - item.GiaKhuyenMai.Value) / item.GiaGoc * 100);
+                                <span class="course-badge bg-danger" style="background: #10b981 !important;">-@phanTramGiam%</span>
+                            }
+                        </div>
+
+                        <!-- Nội dung -->
+                        <div class="p-3 d-flex flex-column flex-grow-1">
+                            <h6 class="fw-bold text-dark mb-2 text-truncate" style="line-height: 1.4;" title="@item.TenKhoaHoc">@item.TenKhoaHoc</h6>
+                            <small class="text-muted mb-2"><i class="bi bi-person-video3 me-1"></i> @item.GiangVien?.HoTen</small>
+
+                            <!-- ĐÁNH GIÁ ĐỘNG TỪ DATABASE -->
+                            <div class="mb-3 d-flex align-items-center text-warning" style="font-size: 0.85rem;">
+                                @{
+                                    double diemTrungBinh = 0;
+                                    int tongDanhGia = 0;
+
+                                    if (item.DanhGias != null && item.DanhGias.Any())
+                                    {
+                                        tongDanhGia = item.DanhGias.Count;
+                                        diemTrungBinh = item.DanhGias.Average(d => d.SoSao);
+                                    }
+
+                                    int saoDay = (int)Math.Floor(diemTrungBinh);
+                                    int saoLe = (int)Math.Round(diemTrungBinh - saoDay);
+
+                                    for (int i = 0; i < 5; i++)
+                                    {
+                                        if (i < saoDay)
+                                        {
+                                            <i class="bi bi-star-fill"></i>
+                                        }
+                                        else if (i == saoDay && saoLe == 1)
+                                        {
+                                            <i class="bi bi-star-half"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-star"></i>
+                                        }
+                                    }
+                                }
+                                <span class="text-dark ms-1 fw-bold me-2">@diemTrungBinh.ToString("0.0")</span>
+                                <span class="text-muted">(@tongDanhGia đánh giá)</span>
+                            </div>
+
+                            <!-- Giá cả -->
+                            <div class="mt-auto d-flex justify-content-between align-items-end pt-3 border-top">
+                                <div>
+                                    @if (item.GiaKhuyenMai.HasValue && item.GiaKhuyenMai > 0 && item.GiaKhuyenMai < item.GiaGoc)
+                                    {
+                                        <div class="text-danger fw-bold fs-5 mb-0">@String.Format("{0:N0}đ", item.GiaKhuyenMai)</div>
+                                        <del class="text-muted small">@String.Format("{0:N0}đ", item.GiaGoc)</del>
+                                    }
+                                    else
+                                    {
+                                        <div class="text-danger fw-bold fs-5 mb-0">@String.Format("{0:N0}đ", item.GiaGoc)</div>
+                                    }
+                                </div>
+                                <a href="/KhoaHoc/ChiTiet/@item.Id" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;" title="Xem chi tiết">
+                                    <i class="bi bi-arrow-right"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="col-12">
+                <div class="alert alert-warning text-center mb-0">Chưa có khóa học nào. Hãy vào Admin để thêm khóa học mới!</div>
+            </div>
+        }
+    </div>
+</div>

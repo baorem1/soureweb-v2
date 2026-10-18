@@ -1,0 +1,214 @@
+﻿@model IEnumerable<WebKhoaHoc.Models.MaGiamGia>
+@{
+    ViewData["Title"] = "Quản lý Mã Giảm Giá";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+
+<!-- Header Tiêu đề -->
+<div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-ticket text-primary me-2"></i>Quản Lý Mã Giảm Giá</h3>
+        <p class="text-muted mb-0 small">Tạo và quản lý các chương trình khuyến mãi.</p>
+    </div>
+    <button class="btn btn-primary fw-bold shadow-sm rounded-3" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="fa-solid fa-plus me-2"></i>Thêm Mã Mới
+    </button>
+</div>
+
+<!-- Thông báo -->
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-circle-check me-2"></i> @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-2"></i> @Html.Raw(TempData["Error"])
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Bảng dữ liệu -->
+<div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Mã Code</th>
+                    <th>Giảm Giá</th>
+                    <th>Thời Gian</th>
+                    <th>Số Lượng</th>
+                    <th>Trạng Thái</th>
+                    <th class="text-end">Thao Tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="fw-bold text-muted">@item.Id</td>
+                            <td><span class="badge bg-primary fs-6 px-3 py-2">@item.Ma</span></td>
+                            <td class="fw-bold text-danger fs-5">@item.PhanTram%</td>
+                            <td class="small">
+                                <i class="fa-solid fa-calendar-day text-muted me-1"></i> BĐ: @item.NgayBatDau.ToString("dd/MM/yyyy") <br>
+                                <i class="fa-solid fa-calendar-xmark text-muted me-1"></i> HH: @item.NgayHetHan.ToString("dd/MM/yyyy")
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary">@item.SoLuong</span>
+                            </td>
+                            <td>
+                                @if (item.KichHoat && item.NgayHetHan >= DateTime.Now)
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success">Hoạt động</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger">Hết hạn / Đã ẩn</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="d-flex justify-content-end gap-1">
+                                    <!-- Nút Sửa -->
+                                    <button class="btn btn-sm btn-primary"
+                                            onclick="openEditModal(@item.Id, '@Html.Raw(item.Ma.Replace("'", "\\'"))', @item.PhanTram, '@item.NgayBatDau.ToString("yyyy-MM-dd")', '@item.NgayHetHan.ToString("yyyy-MM-dd")', @item.SoLuong, '@item.KichHoat.ToString().ToLower()')">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+
+                                    <!-- Nút Xóa -->
+                                    <form action="/Admin/MaGiamGia/Delete" method="post" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn xóa mã giảm giá này?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.Id" />
+                                        <button type="submit" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash"></i></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-5">
+                            <i class="fa-solid fa-ticket-simple fs-2 mb-3 d-block opacity-50"></i>
+                            Chưa có mã giảm giá nào.
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 1. Modal Thêm Mới -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="/Admin/MaGiamGia/Create" method="post" class="modal-content rounded-4 border-0 shadow">
+            @Html.AntiForgeryToken()
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-plus-circle me-2"></i>Thêm Mã Giảm Giá</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Mã Code (*)</label>
+                        <input type="text" name="Ma" class="form-control" placeholder="VD: SALE50" required style="text-transform: uppercase;">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Phần trăm giảm (%) (*)</label>
+                        <input type="number" name="PhanTram" class="form-control" min="1" max="100" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Ngày bắt đầu (*)</label>
+                        <input type="date" name="NgayBatDau" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Ngày hết hạn (*)</label>
+                        <input type="date" name="NgayHetHan" class="form-control" value="@DateTime.Now.AddDays(30).ToString("yyyy-MM-dd")" required>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label fw-bold">Số lượng mã (*)</label>
+                        <input type="number" name="SoLuong" class="form-control" min="1" value="100" required>
+                    </div>
+                    <div class="col-12 mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="KichHoat" value="true" id="add_kichhoat" checked>
+                        <label class="form-check-label fw-bold" for="add_kichhoat">Kích hoạt ngay</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary fw-bold">Lưu Mã</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 2. Modal Cập Nhật -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="/Admin/MaGiamGia/Edit" method="post" class="modal-content rounded-4 border-0 shadow">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Id" id="edit_id" />
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-pen-to-square me-2"></i>Sửa Mã Giảm Giá</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Mã Code (*)</label>
+                        <input type="text" name="Ma" id="edit_ma" class="form-control" required style="text-transform: uppercase;">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Phần trăm giảm (%) (*)</label>
+                        <input type="number" name="PhanTram" id="edit_phantram" class="form-control" min="1" max="100" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Ngày bắt đầu (*)</label>
+                        <input type="date" name="NgayBatDau" id="edit_ngaybatdau" class="form-control" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Ngày hết hạn (*)</label>
+                        <input type="date" name="NgayHetHan" id="edit_ngayhethan" class="form-control" required>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label fw-bold">Số lượng mã (*)</label>
+                        <input type="number" name="SoLuong" id="edit_soluong" class="form-control" min="0" required>
+                    </div>
+                    <div class="col-12 mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="KichHoat" value="true" id="edit_kichhoat">
+                        <label class="form-check-label fw-bold" for="edit_kichhoat">Kích hoạt</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary fw-bold">Cập Nhật</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openEditModal(id, ma, phantram, ngaybatdau, ngayhethan, soluong, kichhoat) {
+            document.getElementById('edit_id').value = id;
+            document.getElementById('edit_ma').value = ma;
+            document.getElementById('edit_phantram').value = phantram;
+            document.getElementById('edit_ngaybatdau').value = ngaybatdau;
+            document.getElementById('edit_ngayhethan').value = ngayhethan;
+            document.getElementById('edit_soluong').value = soluong;
+            document.getElementById('edit_kichhoat').checked = (kichhoat === 'true');
+
+            var editModal = new bootstrap.Modal(document.getElementById('editModal'));
+            editModal.show();
+        }
+    </script>
+}

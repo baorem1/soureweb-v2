@@ -1,0 +1,106 @@
+﻿@{
+    ViewData["Title"] = "Bảng Điều Khiển Admin";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml"; // Dùng Layout Admin
+}
+
+<!-- Header Tiêu đề -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-extrabold text-dark mb-1">
+            <i class="fa-solid fa-chart-line text-primary me-2"></i>Bảng Điều Khiển
+        </h3>
+        <p class="text-muted mb-0 small">Tổng quan số liệu và quản lý các danh mục chuyên môn.</p>
+    </div>
+    <div>
+        <span class="badge bg-white text-dark border px-3 py-2 rounded-pill shadow-sm fs-6">
+            <i class="fa-regular fa-calendar me-2"></i>@DateTime.Now.ToString("dd/MM/yyyy")
+        </span>
+    </div>
+</div>
+
+<!-- KPI CARDS -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card kpi-card shadow-sm border-start border-primary border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.5px;">Tổng Khóa Học</span>
+                    <h2 class="fw-black text-dark mb-0 mt-2 display-6">@(ViewBag.TotalCourses ?? 0)</h2>
+                </div>
+                <div class="bg-primary bg-opacity-10 text-primary rounded-4 d-flex align-items-center justify-content-center" style="width: 65px; height: 65px;">
+                    <i class="fa-solid fa-book-open fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card kpi-card shadow-sm border-start border-success border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.5px;">Học Viên</span>
+                    <h2 class="fw-black text-dark mb-0 mt-2 display-6">@(ViewBag.TotalStudents ?? 0)</h2>
+                </div>
+                <div class="bg-success bg-opacity-10 text-success rounded-4 d-flex align-items-center justify-content-center" style="width: 65px; height: 65px;">
+                    <i class="fa-solid fa-users fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card kpi-card shadow-sm border-start border-warning border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.5px;">Doanh Thu</span>
+                    <h2 class="fw-black text-dark mb-0 mt-2 display-6">@(ViewBag.TotalRevenue ?? "0 đ")</h2>
+                </div>
+                <div class="bg-warning bg-opacity-10 text-warning rounded-4 d-flex align-items-center justify-content-center" style="width: 65px; height: 65px;">
+                    <i class="fa-solid fa-wallet fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- QUICK ACTIONS -->
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="quick-action-card p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-success bg-opacity-10 text-success rounded-3 p-2 me-3">
+                        <i class="fa-solid fa-user-check fs-5"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-0">Kiểm duyệt Học Viên</h5>
+                </div>
+                <p class="text-muted small mb-4">Quản lý danh sách học viên, duyệt yêu cầu mua khóa học, cấp quyền truy cập, hoặc cấm (ban) các tài khoản vi phạm chính sách.</p>
+            </div>
+            <a href="/Admin/HocVien" class="btn btn-success fw-bold rounded-3 py-2 shadow-sm mt-auto">
+                Đi Tới Quản Lý Học Viên <i class="fa-solid fa-arrow-right ms-2"></i>
+            </a>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="quick-action-card p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2 me-3">
+                        <i class="fa-solid fa-layer-group fs-5"></i>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-0">Chủ Đề & Khóa Học</h5>
+                </div>
+                <p class="text-muted small mb-4">Tạo và chỉnh sửa các danh mục chủ đề chuyên môn. Đăng tải và quản lý nội dung các khóa học thuộc danh mục.</p>
+            </div>
+            <div class="d-flex gap-3 mt-auto">
+                <a href="/Admin/DanhMuc" class="btn btn-outline-primary fw-bold rounded-3 py-2 w-50">
+                    <i class="fa-solid fa-list me-1"></i> Danh Mục
+                </a>
+                <a href="/Admin/KhoaHoc" class="btn btn-primary fw-bold rounded-3 py-2 w-50 shadow-sm">
+                    Khóa Học <i class="fa-solid fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

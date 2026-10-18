@@ -1,0 +1,161 @@
+﻿@model IEnumerable<WebKhoaHoc.Models.GioHangChiTiet>
+@{
+    ViewData["Title"] = "Thanh Toán";
+    decimal tongTien = ViewBag.TongTien;
+}
+
+<div class="container py-5">
+    <div class="row">
+
+        <!-- CỘT TRÁI: FORM ĐIỀN THÔNG TIN -->
+        <div class="col-lg-7 mb-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4">
+                <h4 class="fw-bold mb-4 border-bottom pb-2">Thông tin đăng ký</h4>
+
+                <form action="/GioHang/XuLyThanhToan" method="post" id="paymentForm">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Họ và tên <span class="text-danger">*</span></label>
+                        <input type="text" name="hoTen" class="form-control" value="@ViewBag.HoTen" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Số điện thoại <span class="text-danger">*</span></label>
+                        <input type="text" name="soDienThoai" class="form-control" value="@ViewBag.SoDienThoai" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Email <span class="text-danger">*</span></label>
+                        <input type="email" name="email" class="form-control" value="@ViewBag.Email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Địa chỉ <span class="text-danger">*</span></label>
+                        <input type="text" name="diaChi" class="form-control" placeholder="Số nhà, đường, phường, quận..." required>
+                        <small class="text-muted fst-italic">Địa chỉ là bắt buộc để xuất hóa đơn theo Điều 1 Nghị định 70/2025/NĐ-CP</small>
+                    </div>
+
+                    <!-- CHỌN PHƯƠNG THỨC THANH TOÁN -->
+                    <h4 class="fw-bold mt-5 mb-3 border-bottom pb-2">Chọn cách thanh toán</h4>
+                    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" style="border: 1px solid #ffcdd2 !important; background-color: #fff9f9;">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div>
+                                <h5 class="fw-bold text-danger mb-1"><i class="fa-solid fa-bolt me-2"></i>Thanh toán Online</h5>
+                                <small class="text-muted">QR ngân hàng hoặc Ví MoMo</small>
+                            </div>
+                            <span class="badge bg-danger rounded-pill fs-6 py-2 px-3">Giảm thêm 20k</span>
+                        </div>
+
+                        <label class="card border-0 shadow-sm rounded-3 p-3 mb-2 cursor-pointer" style="cursor: pointer;">
+                            <div class="d-flex align-items-center">
+                                <input type="radio" name="phuongThuc" value="QR Ngân hàng" class="form-check-input me-3" checked style="width: 20px; height: 20px;">
+                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-qrcode fs-4 text-dark"></i></div>
+                                <div>
+                                    <h6 class="fw-bold mb-0">Quét QR ngân hàng <span class="badge bg-info text-dark ms-2">Khuyên dùng</span></h6>
+                                    <small class="text-muted">Mở app ngân hàng bất kỳ và quét mã.</small>
+                                </div>
+                            </div>
+                        </label>
+
+                        <label class="card border-0 shadow-sm rounded-3 p-3 mb-2" style="cursor: pointer;">
+                            <div class="d-flex align-items-center">
+                                <input type="radio" name="phuongThuc" value="Ví MoMo" class="form-check-input me-3" style="width: 20px; height: 20px;">
+                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-wallet fs-4 text-danger"></i></div>
+                                <div>
+                                    <h6 class="fw-bold mb-0">Ví MoMo</h6>
+                                    <small class="text-muted">Trả ngay hoặc Trả sau</small>
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: TÓM TẮT ĐƠN HÀNG & MÃ GIẢM GIÁ -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 sticky-top" style="top: 100px;">
+                <h5 class="fw-bold mb-3 border-bottom pb-2">Tóm tắt đơn hàng</h5>
+
+                <!-- Ô nhập mã giảm giá -->
+                <div class="mb-4">
+                    <label class="form-label fw-bold">Mã giảm giá (Nếu có)</label>
+                    <div class="input-group">
+                        <input type="text" id="couponCode" class="form-control" placeholder="Nhập mã...">
+                        <button class="btn btn-outline-primary fw-bold" type="button" onclick="applyCoupon()">Áp dụng</button>
+                    </div>
+                    <small id="couponMessage" class="d-block mt-2"></small>
+                </div>
+
+                <!-- Tính tiền -->
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Tạm tính:</span>
+                    <span class="fw-bold" id="tamTinh">@String.Format("{0:N0}đ", tongTien)</span>
+                </div>
+                <div class="d-flex justify-content-between mb-3 border-bottom pb-3">
+                    <span class="text-muted">Giảm giá:</span>
+                    <span class="text-success fw-bold" id="giamGia">-0đ</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <span class="fs-5 fw-bold">Tổng cộng:</span>
+                    <span class="fs-3 text-danger fw-bold" id="tongCong">@String.Format("{0:N0}đ", tongTien)</span>
+                </div>
+
+                <!-- NÚT XÁC NHẬN -->
+                <button type="submit" form="paymentForm" class="btn btn-danger w-100 py-3 fw-bold fs-5 rounded-pill">
+                    Xác nhận Thanh toán
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Lấy tổng tiền từ C# truyền sang, đảm bảo là kiểu số (number)
+        let tongTienGoc = Number('@ViewBag.TongTien');
+        let tienGiam = 0;
+
+        function applyCoupon() {
+            let code = document.getElementById('couponCode').value;
+            let msgBox = document.getElementById('couponMessage');
+
+            if (code.trim() === "") {
+                msgBox.innerHTML = "<span class='text-danger'>Vui lòng nhập mã!</span>";
+                return;
+            }
+
+            // Gửi AJAX lên Server để kiểm tra mã giảm giá
+            let formData = new FormData();
+            formData.append('maCode', code);
+
+            fetch('/GioHang/KiemTraMaGiamGia', {
+                method: 'POST',
+                body: formData
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        // Nếu mã đúng, tính tiền giảm
+                        tienGiam = tongTienGoc * data.phanTram / 100;
+                        msgBox.innerHTML = `<span class='text-success'><i class='fa-solid fa-check'></i> ${data.message}</span>`;
+                        updateTotal();
+                    } else {
+                        // Nếu mã sai
+                        msgBox.innerHTML = `<span class='text-danger'><i class='fa-solid fa-xmark'></i> ${data.message}</span>`;
+                        tienGiam = 0;
+                        updateTotal();
+                    }
+                })
+                .catch(err => {
+                    msgBox.innerHTML = "<span class='text-danger'>Lỗi kết nối Server!</span>";
+                });
+        }
+
+        function updateTotal() {
+            let tongCong = tongTienGoc - tienGiam;
+
+            // Format tiền tệ VNĐ
+            document.getElementById('giamGia').innerText = "-" + tienGiam.toLocaleString('vi-VN') + "đ";
+            document.getElementById('tongCong').innerText = tongCong.toLocaleString('vi-VN') + "đ";
+        }
+    </script>
+}

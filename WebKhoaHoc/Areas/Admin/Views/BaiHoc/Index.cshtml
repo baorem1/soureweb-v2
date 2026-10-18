@@ -1,0 +1,192 @@
+﻿@model IEnumerable<WebKhoaHoc.Models.BaiHoc>
+@{
+    ViewData["Title"] = "Quản lý Bài Học";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+    var chuong = ViewBag.Chuong as WebKhoaHoc.Models.ChuongHoc;
+    var khoaHocId = ViewBag.KhoaHocId;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-video text-primary me-2"></i>Bài Học: @chuong?.TenChuong</h3>
+    </div>
+    <div>
+        <a href="/Admin/ChuongHoc/Index?khoaHocId=@khoaHocId" class="btn btn-outline-secondary me-2">Quay lại</a>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">Thêm Bài Học</button>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert"><i class="fa-solid fa-circle-check me-2"></i> @TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert"><i class="fa-solid fa-triangle-exclamation me-2"></i> @TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+
+<div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <table class="table table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th width="5%">Bài</th>
+                <th width="25%">Tiêu đề</th>
+                <th width="10%">Video</th>
+                <th width="25%">Tài liệu</th>
+                <th width="10%">Thời lượng</th>
+                <th width="10%" class="text-end">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model != null && Model.Any())
+            {
+                foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-bold text-muted">@item.ThuTu</td>
+                        <td>@item.TieuDe</td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(item.VideoUrl))
+                            {
+                                <a href="@item.VideoUrl" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fa-brands fa-youtube"></i></a>
+                            }
+                        </td>
+                        <td>
+                            @if (item.TaiLieus != null && item.TaiLieus.Any())
+                            {
+                                foreach (var tl in item.TaiLieus)
+                                {
+                                    <a href="@tl.DuongDan" target="_blank" class="badge bg-info text-dark text-decoration-none me-1 mb-1 d-inline-block">
+                                        <i class="fa-solid fa-paperclip"></i> @tl.TenFile
+                                    </a>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted small fst-italic">Không có</span>
+                            }
+                        </td>
+                        <td>@item.ThoiLuong phút</td>
+                        <td class="text-end">
+                            <div class="d-flex justify-content-end gap-1">
+                                <!-- Nút Sửa -->
+                                <button class="btn btn-sm btn-primary"
+                                        onclick="openEditModal(@item.Id, '@Html.Raw(item.TieuDe.Replace("'", "\\'"))', '@Html.Raw(item.VideoUrl)', '@Html.Raw(item.NoiDung?.Replace("'", "\\'").Replace("\n", "\\n"))', @item.ThoiLuong)">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+
+                                <!-- Nút Xóa -->
+                                <form action="/Admin/BaiHoc/Delete" method="post" class="d-inline" onsubmit="return confirm('Xóa bài này?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <input type="hidden" name="chuongId" value="@item.ChuongHocId" />
+                                    <button type="submit" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr><td colspan="6" class="text-center text-muted py-4">Chưa có bài học nào.</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<!-- 1. Modal Thêm Bài Học -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="/Admin/BaiHoc/Create" method="post" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="chuongId" value="@chuong?.Id" />
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-plus-circle me-2"></i>Thêm Bài Học Mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Tiêu đề bài học (*)</label>
+                    <input type="text" name="tieuDe" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Link Video (YouTube)</label>
+                    <input type="text" name="videoUrl" class="form-control" placeholder="https://youtube.com/...">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Nội dung tóm tắt</label>
+                    <textarea name="noiDung" class="form-control" rows="2"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Tài liệu đính kèm</label>
+                    <input type="file" name="fileTaiLieu" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Thời lượng (Phút) (*)</label>
+                    <input type="number" name="thoiLuong" class="form-control" value="10" min="1" required>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary fw-bold">Lưu Bài Học</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 2. Modal Cập Nhật Bài Học (SỬA) -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="/Admin/BaiHoc/Edit" method="post" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" id="edit_id" />
+            <input type="hidden" name="chuongId" value="@chuong?.Id" />
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-pen-to-square me-2"></i>Sửa Bài Học</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Tiêu đề bài học (*)</label>
+                    <input type="text" name="tieuDe" id="edit_tieude" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Link Video (YouTube)</label>
+                    <input type="text" name="videoUrl" id="edit_video" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Nội dung tóm tắt</label>
+                    <textarea name="noiDung" id="edit_noidung" class="form-control" rows="2"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Thay đổi tài liệu (Để trống nếu giữ nguyên)</label>
+                    <input type="file" name="fileTaiLieuMoi" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Thời lượng (Phút) (*)</label>
+                    <input type="number" name="thoiLuong" id="edit_thoiluong" class="form-control" min="1" required>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary fw-bold">Cập Nhật</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openEditModal(id, tieude, video, noidung, thoiluong) {
+            document.getElementById('edit_id').value = id;
+            document.getElementById('edit_tieude').value = tieude;
+            document.getElementById('edit_video').value = video;
+            document.getElementById('edit_noidung').value = noidung;
+            document.getElementById('edit_thoiluong').value = thoiluong;
+
+            var editModal = new bootstrap.Modal(document.getElementById('editModal'));
+            editModal.show();
+        }
+    </script>
+}

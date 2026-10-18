@@ -1,0 +1,205 @@
+﻿@model IEnumerable<WebKhoaHoc.Models.GiangVien>
+@{
+    ViewData["Title"] = "Quản lý Giảng Viên";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-chalkboard-user text-primary me-2"></i>Quản Lý Giảng Viên</h3>
+        <p class="text-muted mb-0 small">Danh sách giảng viên tham gia giảng dạy.</p>
+    </div>
+    <button class="btn btn-primary fw-bold shadow-sm rounded-3" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="fa-solid fa-plus me-2"></i>Thêm Giảng Viên
+    </button>
+</div>
+
+<!-- Hiển thị thông báo -->
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-circle-check me-2"></i> @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-2"></i> @Html.Raw(TempData["Error"])
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Ảnh</th>
+                    <th>Họ Tên</th>
+                    <th>Email</th>
+                    <th>Giới Thiệu</th>
+                    <th class="text-end">Thao Tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="fw-bold text-muted">@item.Id</td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(item.AnhDaiDien))
+                                {
+                                    <img src="@item.AnhDaiDien" alt="Avatar" class="rounded-circle object-fit-cover" style="width: 45px; height: 45px;" />
+                                }
+                                else
+                                {
+                                    <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
+                                        <i class="fa-solid fa-user"></i>
+                                    </div>
+                                }
+                            </td>
+                            <td class="fw-medium text-dark">@item.HoTen</td>
+                            <td class="text-muted">@item.Email</td>
+                            <td class="text-muted text-truncate" style="max-width: 200px;">@item.MoTa</td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-primary me-1" onclick="openEditModal(@item.Id, '@Html.Raw(item.HoTen.Replace("'", "\\'"))', '@Html.Raw(item.Email?.Replace("'", "\\'"))', '@Html.Raw(item.MoTa?.Replace("'", "\\'").Replace("\n", "\\n"))')">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="openDeleteModal(@item.Id, '@Html.Raw(item.HoTen.Replace("'", "\\'"))')">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Chưa có giảng viên nào.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 1. Modal Thêm Mới -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <!-- enctype="multipart/form-data" RẤT QUAN TRỌNG ĐỂ UPLOAD FILE -->
+            <form action="/Admin/GiangVien/Create" method="POST" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-plus-circle me-2"></i>Thêm Giảng Viên</h5>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Họ Tên (*)</label>
+                        <input type="text" class="form-control" name="HoTen" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Email</label>
+                        <input type="email" class="form-control" name="Email">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Giới thiệu</label>
+                        <textarea class="form-control" name="MoTa" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Ảnh đại diện</label>
+                        <input type="file" class="form-control" name="fileAnh" accept="image/*">
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Lưu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Modal Cập Nhật -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form action="/Admin/GiangVien/Edit" method="POST" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="edit_id" />
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-pen-to-square me-2"></i>Sửa Giảng Viên</h5>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Họ Tên (*)</label>
+                        <input type="text" class="form-control" name="HoTen" id="edit_hoten" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Email</label>
+                        <input type="email" class="form-control" name="Email" id="edit_email">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Giới thiệu</label>
+                        <textarea class="form-control" name="MoTa" id="edit_mota" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Thay đổi Ảnh đại diện</label>
+                        <input type="file" class="form-control" name="fileAnh" accept="image/*">
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Cập Nhật</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Modal Xóa -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 border-0 shadow text-center p-3">
+            <form action="/Admin/GiangVien/Delete" method="POST">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="delete_id" />
+                <div class="modal-body pt-4">
+                    <i class="fa-solid fa-circle-exclamation text-danger mb-3" style="font-size: 3rem;"></i>
+                    <h5 class="fw-bold mb-2">Xác nhận xóa?</h5>
+                    <p class="text-muted small mb-0">Xóa giảng viên <br><strong class="text-dark" id="delete_name"></strong>?</p>
+                </div>
+                <div class="modal-footer border-0 justify-content-center mt-2">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">Xóa Ngay</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openEditModal(id, hoten, email, mota) {
+            document.getElementById('edit_id').value = id;
+            document.getElementById('edit_hoten').value = hoten;
+            document.getElementById('edit_email').value = email;
+            document.getElementById('edit_mota').value = mota;
+            var editModal = new bootstrap.Modal(document.getElementById('editModal'));
+            editModal.show();
+        }
+
+        function openDeleteModal(id, hoten) {
+            document.getElementById('delete_id').value = id;
+            document.getElementById('delete_name').innerText = hoten;
+            var deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+            deleteModal.show();
+        }
+    </script>
+}

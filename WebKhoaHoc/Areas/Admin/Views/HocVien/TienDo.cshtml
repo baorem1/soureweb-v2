@@ -1,0 +1,55 @@
+﻿@{
+    ViewData["Title"] = "Tiến Độ Học Viên";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+    var khoaHoc = ViewBag.KhoaHoc as WebKhoaHoc.Models.KhoaHoc;
+    var hocViens = ViewBag.HocViens as List<WebKhoaHoc.Models.DangKyKhoaHoc>;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-bold text-dark mb-1">Tiến Độ: @khoaHoc?.TenKhoaHoc</h3>
+    </div>
+    <a href="/Admin/HocVien" class="btn btn-outline-secondary rounded-pill fw-bold px-4">Quay Lại</a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Học Viên</th>
+                    <th>Email</th>
+                    <th>Số bài đã học</th>
+                    <th>Tổng số bài</th>
+                    <th>Tiến Độ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (hocViens != null && hocViens.Any())
+                {
+                    foreach (var hv in hocViens)
+                    {
+                        // Lấy danh sách bài học đã hoàn thành của học viên này trong khóa này
+                        // (Tạm thời query trong view, thực tế nên xử lý ở Controller)
+                        var dbContext = Context.RequestServices.GetService(typeof(WebKhoaHoc.Data.AppDbContext)) as WebKhoaHoc.Data.AppDbContext;
+                        int soBaiDaHoc = dbContext.TienDoHocs.Count(t => t.UserId == hv.UserId && t.DaHoanThanh == true && t.BaiHoc.ChuongHoc.KhoaHocId == khoaHoc.Id);
+                        int tongSoBai = khoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs).Count();
+                        int phanTram = tongSoBai > 0 ? (soBaiDaHoc * 100 / tongSoBai) : 0;
+
+                        <tr>
+                            <td class="fw-bold text-dark">@hv.User?.HoTen</td>
+                            <td class="text-muted">@hv.User?.Email</td>
+                            <td><span class="badge bg-primary fs-6">@soBaiDaHoc</span></td>
+                            <td><span class="badge bg-secondary fs-6">@tongSoBai</span></td>
+                            <td style="width: 250px;">
+                                <div class="progress" style="height: 20px;">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: @phanTram%;" aria-valuenow="@phanTram" aria-valuemin="0" aria-valuemax="100">@phanTram%</div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

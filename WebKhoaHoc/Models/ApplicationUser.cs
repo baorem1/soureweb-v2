@@ -15,6 +15,9 @@ namespace WebKhoaHoc.Models
         [Display(Name = "Ảnh đại diện")]
         [StringLength(300)]
         public string? AnhDaiDien { get; set; }
+        [Display(Name = "Ngày sinh")]
+        [DataType(DataType.Date)]
+        public DateTime? NgaySinh { get; set; }
 
         [Display(Name = "Ngày tạo")]
         public DateTime NgayTao { get; set; } = DateTime.Now;

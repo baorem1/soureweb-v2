@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
+using System.Linq;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
 {
@@ -16,43 +18,79 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             _context = context;
         }
 
-        // 1. Hiển thị danh sách
         public IActionResult Index()
         {
-            var list = _context.MaGiamGias.OrderByDescending(m => m.Id).ToList();
+            // Lấy danh sách mã kèm theo số lượt đã dùng
+            var list = _context.MaGiamGias
+                .OrderByDescending(m => m.Id)
+                .ToList();
+
+            // Đếm số lượt đã dùng cho mỗi mã (dựa vào bảng DonHang)
+            foreach (var item in list)
+            {
+                item.SoLuotDaDung = _context.DonHangs.Count(d => d.MaGiamGiaId == item.Id);
+            }
+
             return View(list);
         }
 
-        // 2. Xử lý Thêm mới
+        // API lấy danh sách người dùng mã (Gọi bằng AJAX)
+        [HttpGet]
+        public IActionResult GetUsersUsedCode(int id)
+        {
+            var donHangs = _context.DonHangs
+                .Include(d => d.User)
+                .Where(d => d.MaGiamGiaId == id)
+                .OrderByDescending(d => d.NgayDat)
+                .Select(d => new {
+                    hoTen = d.HoTenNguoiNhan ?? d.User.HoTen,
+                    email = d.EmailNguoiNhan ?? d.User.Email,
+                    ngayDat = d.NgayDat.ToString("dd/MM/yyyy HH:mm"),
+                    soTien = d.ThanhTien.ToString("N0") + " đ"
+                })
+                .ToList();
+
+            return Json(donHangs);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Create(MaGiamGia model)
         {
-            // Bỏ qua lỗi liên kết với Đơn hàng
+            // Bỏ qua lỗi các trường liên kết
             ModelState.Remove("DonHangs");
+            ModelState.Remove("SoLuotDaDung");
 
             if (ModelState.IsValid)
             {
-                // Xử lý Checkbox Kích hoạt
-                model.KichHoat = Request.Form["KichHoat"].ToString().ToLower() == "true";
+                try
+                {
+                    model.KichHoat = Request.Form["KichHoat"].ToString().ToLower() == "true";
+                    _context.MaGiamGias.Add(model);
+                    _context.SaveChanges();
 
-                _context.MaGiamGias.Add(model);
-                _context.SaveChanges();
-                TempData["Success"] = $"Đã thêm mã giảm giá: {model.Ma}";
-                return RedirectToAction("Index");
+                    TempData["Success"] = $"Đã thêm mã giảm giá: {model.Ma}";
+                    return RedirectToAction("Index");
+                }
+                catch (Exception ex)
+                {
+                    // Nếu có lỗi, in ra màn hình để biết lý do
+                    TempData["Error"] = "Lỗi lưu Database: " + ex.Message;
+                    return RedirectToAction("Index");
+                }
             }
 
             var errors = string.Join("<br>", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
-            TempData["Error"] = "Lỗi: " + errors;
+            TempData["Error"] = "Lỗi dữ liệu: " + errors;
             return RedirectToAction("Index");
         }
 
-        // 3. Xử lý Cập nhật (Sửa)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Edit(MaGiamGia model)
         {
             ModelState.Remove("DonHangs");
+            ModelState.Remove("SoLuotDaDung");
 
             if (ModelState.IsValid)
             {
@@ -78,7 +116,6 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             return RedirectToAction("Index");
         }
 
-        // 4. Xử lý Xóa
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Delete(int id)

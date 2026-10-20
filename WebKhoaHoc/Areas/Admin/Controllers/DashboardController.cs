@@ -4,11 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
+using System.Globalization;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
 {
     [Area("Admin")]
-    [Authorize(Roles = "Admin")] // Lưu ý: Identity thường viết hoa chữ Admin, hãy chắc chắn Role của bạn đã tạo đúng tên
+    [Authorize(Roles = "Admin")]
     public class DashboardController : Controller
     {
         private readonly AppDbContext _context;
@@ -20,31 +21,78 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             _userManager = userManager;
         }
 
-        // GET: /Admin/Dashboard
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(DateTime? startDate, DateTime? endDate)
         {
-            // 1. Thống kê số liệu cơ bản
+            // Thiết lập ngày mặc định (7 ngày gần nhất)
+            var start = startDate ?? DateTime.Today.AddDays(-7);
+            var end = endDate ?? DateTime.Today.AddDays(1); // Để bao trùm hết ngày hôm nay
+
+            ViewBag.StartDate = start.ToString("yyyy-MM-dd");
+            ViewBag.EndDate = end.ToString("yyyy-MM-dd");
+
+            // 1. Lọc Doanh Thu theo thời gian
+            var doanhThu = await _context.DonHangs
+                .Where(d => d.TrangThai == TrangThaiDonHang.DaThanhToan && d.NgayDat >= start && d.NgayDat < end)
+                .SumAsync(d => d.ThanhTien);
+
+            var soDonHang = await _context.DonHangs
+                .Where(d => d.NgayDat >= start && d.NgayDat < end)
+                .CountAsync();
+
+            ViewBag.TongDoanhThu = string.Format(CultureInfo.InvariantCulture, "{0:N0} đ", doanhThu);
+            ViewBag.TongDonHang = soDonHang;
+            ViewBag.TongHocVien = (await _userManager.GetUsersInRoleAsync("Student")).Count;
             ViewBag.TongKhoaHoc = await _context.KhoaHocs.CountAsync();
 
-            // Đếm số học viên: Dùng UserManager để đếm user có Role là "Student"
-            var usersInRole = await _userManager.GetUsersInRoleAsync("Student");
-            ViewBag.TongHocVien = usersInRole.Count;
+            // 2. Thống kê Đánh Giá (Sao)
+            var tongDanhGia = await _context.DanhGias.CountAsync();
+            var diemTrungBinh = tongDanhGia > 0 ? await _context.DanhGias.AverageAsync(d => d.SoSao) : 0;
+            ViewBag.TongDanhGia = tongDanhGia;
+            ViewBag.DiemTrungBinh = Math.Round(diemTrungBinh, 1);
 
-            // 2. Tính doanh thu (Dựa vào bảng DonHang mới)
-            // Lấy tổng tiền của các đơn hàng đã thanh toán thành công
-            // (Giả sử trạng thái thanh toán thành công là DaThanhToan = 1 trong file Enums.cs của bạn)
-            decimal doanhThu = 0;
-            var donHangs = await _context.DonHangs
-                .Where(d => d.TrangThai == TrangThaiDonHang.DaThanhToan)
+            // 3. Top 5 Khóa Học Bán Chạy Nhất (Trong khoảng thời gian đã chọn)
+            var topKhoaHoc = await _context.DangKyKhoaHocs
+                .Include(d => d.KhoaHoc)
+                .Where(d => d.NgayDangKy >= start && d.NgayDangKy < end)
+                .GroupBy(d => d.KhoaHoc.TenKhoaHoc)
+                .Select(g => new { Ten = g.Key, SoLuong = g.Count() })
+                .OrderByDescending(x => x.SoLuong)
+                .Take(5)
                 .ToListAsync();
 
-            if (donHangs.Any())
+            ViewBag.TopKhoaHocs = topKhoaHoc;
+
+            // 4. Biểu đồ doanh thu theo ngày (Trong khoảng thời gian đã chọn)
+            var labels = new List<string>();
+            var dataDoanhThu = new List<decimal>();
+
+            // Nếu khoảng thời gian quá dài (hơn 30 ngày), ta sẽ group theo tuần/tháng để biểu đồ không bị rối.
+            // Tạm thời ở đây cứ vẽ theo ngày nếu khoảng cách ngắn.
+            int days = (int)(end - start).TotalDays;
+            if (days <= 31)
             {
-                doanhThu = donHangs.Sum(d => d.ThanhTien);
+                for (int i = 0; i < days; i++)
+                {
+                    var date = start.AddDays(i);
+                    if (date >= DateTime.Today.AddDays(1)) break; // Không vẽ tương lai
+
+                    labels.Add(date.ToString("dd/MM"));
+                    var dtNgay = await _context.DonHangs
+                        .Where(d => d.TrangThai == TrangThaiDonHang.DaThanhToan && d.NgayDat.Date == date)
+                        .SumAsync(d => d.ThanhTien);
+                    dataDoanhThu.Add(dtNgay);
+                }
             }
 
-            // Format tiền tệ VNĐ
-            ViewBag.TongDoanhThu = string.Format("{0:N0} đ", doanhThu);
+            ViewBag.ChartLabels = System.Text.Json.JsonSerializer.Serialize(labels);
+            ViewBag.ChartData = System.Text.Json.JsonSerializer.Serialize(dataDoanhThu);
+
+            // 5. 5 Đơn Hàng Mới Nhất
+            ViewBag.DonHangGanDay = await _context.DonHangs
+                .Include(d => d.User)
+                .OrderByDescending(d => d.NgayDat)
+                .Take(5)
+                .ToListAsync();
 
             return View();
         }

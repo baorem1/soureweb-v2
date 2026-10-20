@@ -15,6 +15,9 @@
                 <form action="/GioHang/XuLyThanhToan" method="post" id="paymentForm">
                     @Html.AntiForgeryToken()
 
+                    <!-- THẺ ẨN QUAN TRỌNG: Dùng để gửi mã giảm giá lên Server -->
+                    <input type="hidden" name="maGiamGiaCode" id="maGiamGiaCodeInput" value="" />
+
                     <div class="mb-3">
                         <label class="form-label fw-bold">Họ và tên <span class="text-danger">*</span></label>
                         <input type="text" name="hoTen" class="form-control" value="@ViewBag.HoTen" required>
@@ -123,7 +126,7 @@
                 return;
             }
 
-            // Gửi AJAX lên Server để kiểm tra mã giảm giá
+            // Gửi AJAX lên Server để kiểm tra mã
             let formData = new FormData();
             formData.append('maCode', code);
 
@@ -134,15 +137,20 @@
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
-                        // Nếu mã đúng, tính tiền giảm
                         tienGiam = tongTienGoc * data.phanTram / 100;
                         msgBox.innerHTML = `<span class='text-success'><i class='fa-solid fa-check'></i> ${data.message}</span>`;
                         updateTotal();
+
+                        // QUAN TRỌNG: Gán mã vào thẻ input ẩn để gửi lên Server khi bấm Thanh toán
+                        document.getElementById('maGiamGiaCodeInput').value = code;
                     } else {
-                        // Nếu mã sai
+                        // Nếu mã sai, reset tiền giảm về 0
                         msgBox.innerHTML = `<span class='text-danger'><i class='fa-solid fa-xmark'></i> ${data.message}</span>`;
                         tienGiam = 0;
                         updateTotal();
+
+                        // Nếu mã sai, xóa trống thẻ input ẩn
+                        document.getElementById('maGiamGiaCodeInput').value = "";
                     }
                 })
                 .catch(err => {

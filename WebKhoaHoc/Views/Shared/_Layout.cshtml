@@ -20,9 +20,14 @@
                 color: #334155;
             }
 
+            /* Cấu hình Navbar */
             .clinical-navbar {
                 background-color: #1e293b !important;
                 box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                /* Đảm bảo Navbar nằm trên cùng và không bị vướn */
+                position: sticky;
+                top: 0;
+                z-index: 1030;
             }
 
                 .clinical-navbar .navbar-brand {
@@ -60,6 +65,7 @@
                 border: 1px solid #e2e8f0;
                 padding: 1.5rem;
                 margin-top: 10px;
+                z-index: 1040; /* Đảm bảo menu xổ xuống không bị khuất */
             }
 
             .dropdown-mega .dropdown-item {
@@ -95,6 +101,7 @@
                 min-width: 260px;
                 box-shadow: 0 10px 25px rgba(0,0,0,0.15);
                 border: 1px solid #e2e8f0;
+                z-index: 1040;
             }
 
             /* Nút Đăng ký trên Header */
@@ -398,7 +405,7 @@
                                         <li><a class="dropdown-item py-2 fw-bold text-primary rounded-2" href="/Admin/Dashboard"><i class="fa-solid fa-chart-line fa-fw me-2"></i> Trang Quản Trị</a></li>
                                         <li><hr class="dropdown-divider opacity-25"></li>
                                     }
-                                    <li><a class="dropdown-item py-2 text-dark rounded-2" href="#"><i class="fa-regular fa-id-badge fa-fw me-2 text-secondary"></i> Hồ sơ cá nhân</a></li>
+                                    <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile"><i class="fa-regular fa-id-badge fa-fw me-2 text-secondary"></i> Hồ sơ cá nhân</a></li>
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/KhoaHocCuaToi"><i class="fa-solid fa-book-open fa-fw me-2 text-success"></i> Khóa học của tôi</a></li>
                                     <li><hr class="dropdown-divider opacity-25"></li>
                                     <li><a class="dropdown-item text-danger fw-bold py-2 rounded-2" href="/Auth/Logout"><i class="fa-solid fa-arrow-right-from-bracket fa-fw me-2"></i> Đăng xuất</a></li>
@@ -422,8 +429,8 @@
     }
 
     <!-- ================= NỘI DUNG TỪNG TRANG SẼ RENDER Ở ĐÂY ================= -->
-    <!-- ================= NỘI DUNG TỪNG TRANG SẼ RENDER Ở ĐÂY ================= -->
-    <main role="main" class="flex-grow-1" style="padding-top: 20px;">
+    <!-- Thêm padding-top để nội dung không bị đè lên bởi sticky navbar -->
+    <main role="main" class="flex-grow-1 py-4">
         @RenderBody()
     </main>
 
@@ -482,7 +489,7 @@
     }
 
     <!-- ================= FOOTER ================= -->
-    <footer class="bg-dark text-light pt-5 pb-3 mt-5 border-top border-4 border-primary mt-auto">
+    <footer class="bg-dark text-light pt-5 pb-3 border-top border-4 border-primary mt-auto">
         <div class="container">
             <div class="row">
                 <div class="col-md-4 mb-4">

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+
 namespace WebKhoaHoc.Models
 {
     public class MaGiamGia
@@ -36,5 +37,9 @@ namespace WebKhoaHoc.Models
         {
             get { return KichHoat && SoLuong > 0 && DateTime.Now >= NgayBatDau && DateTime.Now <= NgayHetHan; }
         }
+
+        // Thuộc tính mới để đếm số lượt đã dùng
+        [NotMapped]
+        public int SoLuotDaDung { get; set; }
     }
 }

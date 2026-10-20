@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace WebKhoaHoc.Controllers
 {
-    [Authorize] // Bắt buộc đăng nhập mới được dùng giỏ hàng
+    [Authorize]
     public class GioHangController : Controller
     {
         private readonly AppDbContext _context;
@@ -95,8 +95,6 @@ namespace WebKhoaHoc.Controllers
             }
 
             ViewBag.TongTien = cartItems.Sum(g => g.KhoaHoc.GiaBan);
-
-            // Truyền sẵn thông tin user để điền vào form hóa đơn
             ViewBag.HoTen = user.HoTen;
             ViewBag.Email = user.Email;
             ViewBag.SoDienThoai = user.PhoneNumber;
@@ -113,21 +111,17 @@ namespace WebKhoaHoc.Controllers
                 return Json(new { success = false, message = "Vui lòng nhập mã!" });
             }
 
-            // Tìm mã trong DB với các điều kiện: đúng mã, đang kích hoạt, chưa hết hạn, còn số lượng
-            var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maCode
-                                                        && m.KichHoat == true
-                                                        && m.NgayHetHan >= DateTime.Now
-                                                        && m.SoLuong > 0);
+            var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maCode);
 
-            if (ma != null)
-            {
-                return Json(new { success = true, phanTram = ma.PhanTram, message = $"Áp dụng thành công! Giảm {ma.PhanTram}%" });
-            }
+            if (ma == null) return Json(new { success = false, message = "Mã không tồn tại!" });
+            if (ma.KichHoat != true) return Json(new { success = false, message = "Mã này đã bị vô hiệu hóa!" });
+            if (ma.NgayHetHan < DateTime.Now) return Json(new { success = false, message = "Mã này đã hết hạn sử dụng!" });
+            if (ma.SoLuong <= 0) return Json(new { success = false, message = "Mã này đã hết lượt sử dụng!" });
 
-            return Json(new { success = false, message = "Mã không hợp lệ hoặc đã hết hạn!" });
+            return Json(new { success = true, phanTram = ma.PhanTram, message = $"Áp dụng thành công! Giảm {ma.PhanTram}%" });
         }
 
-        // 5. XỬ LÝ ĐẶT HÀNG (POST)
+        // 5. XỬ LÝ ĐẶT HÀNG (POST) - ĐÃ SỬA LỖI LƯU MÃ GIẢM GIÁ
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> XuLyThanhToan(string phuongThuc, string hoTen, string soDienThoai, string email, string diaChi, string maGiamGiaCode)
@@ -143,26 +137,37 @@ namespace WebKhoaHoc.Controllers
             // 1. Tính toán tiền
             decimal tongTienGoc = cartItems.Sum(g => g.KhoaHoc.GiaBan);
             decimal soTienGiam = 0;
-            int? maGiamGiaId = null;
+            int? maGiamGiaId = null; // Biến lưu ID mã giảm giá
 
-            // 2. Kiểm tra mã giảm giá (nếu có nhập)
+            // 2. XỬ LÝ MÃ GIẢM GIÁ
             if (!string.IsNullOrEmpty(maGiamGiaCode))
             {
-                var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maGiamGiaCode && m.KichHoat == true && m.NgayHetHan >= DateTime.Now && m.SoLuong > 0);
-                if (ma != null)
+                // Tìm mã trong DB
+                var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maGiamGiaCode);
+
+                // Nếu mã tồn tại và hợp lệ
+                if (ma != null && ma.KichHoat == true && ma.NgayHetHan >= DateTime.Now && ma.SoLuong > 0)
                 {
                     soTienGiam = tongTienGoc * ma.PhanTram / 100;
+
+                    // LƯU ID MÃ GIẢM GIÁ
                     maGiamGiaId = ma.Id;
 
-                    // Giảm số lượng mã đi 1
+                    // Trừ số lượng mã đi 1
                     ma.SoLuong -= 1;
                     _context.Update(ma);
+                }
+                else
+                {
+                    // Nếu mã không hợp lệ, hủy giao dịch
+                    TempData["Error"] = "Mã giảm giá không hợp lệ hoặc đã hết lượt!";
+                    return RedirectToAction("ThanhToan");
                 }
             }
 
             decimal thanhTien = tongTienGoc - soTienGiam;
 
-            // 3. Tạo Đơn Hàng mới (Kèm thông tin hóa đơn)
+            // 3. Tạo Đơn Hàng mới
             var donHang = new DonHang
             {
                 UserId = user.Id,
@@ -173,14 +178,16 @@ namespace WebKhoaHoc.Controllers
                 PhuongThucThanhToan = phuongThuc,
                 TrangThai = TrangThaiDonHang.DaThanhToan,
                 NgayThanhToan = DateTime.Now,
+
+                // LƯU ID MÃ GIẢM GIÁ VÀO ĐƠN HÀNG
                 MaGiamGiaId = maGiamGiaId,
-                // Lưu thông tin hóa đơn
+
                 HoTenNguoiNhan = hoTen,
                 SoDienThoaiNguoiNhan = soDienThoai,
                 EmailNguoiNhan = email,
                 DiaChiXuatHoaDon = diaChi,
-                GhiChu = "", // Đã sửa lỗi NULL trước đó
-                MaGiaoDich = "MOCK-" + Guid.NewGuid().ToString().Substring(0, 8).ToUpper() // THÊM DÒNG NÀY ĐỂ TRÁNH LỖI NULL
+                GhiChu = "",
+                MaGiaoDich = "MOCK-" + Guid.NewGuid().ToString().Substring(0, 8).ToUpper()
             };
             _context.DonHangs.Add(donHang);
             await _context.SaveChangesAsync();
@@ -212,4 +219,4 @@ namespace WebKhoaHoc.Controllers
             return RedirectToAction("KhoaHocCuaToi", "Profile");
         }
     }
-}
+}   

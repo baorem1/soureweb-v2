@@ -3,6 +3,7 @@ using WebKhoaHoc.Data;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Models.ViewModels;
 using WebKhoaHoc.Models;
+using System.Linq;
 
 namespace WebKhoaHoc.Controllers
 {
@@ -15,9 +16,10 @@ namespace WebKhoaHoc.Controllers
             _context = context;
         }
 
-        public IActionResult Index()
+        // Trang chủ
+        public IActionResult Index(int? categoryId)
         {
-            // 1. Lấy danh mục đang hiển thị, kèm theo đếm số khóa học
+            // 1. Lấy danh mục đang hiển thị
             var danhMucs = _context.DanhMucs
                 .Where(d => d.HienThi == true)
                 .Select(d => new DanhMuc
@@ -30,24 +32,84 @@ namespace WebKhoaHoc.Controllers
                 })
                 .ToList();
 
-            // 2. Lấy 8 khóa học mới nhất đang hiển thị, kèm theo đánh giá
-            var khoaHocs = _context.KhoaHocs
+            // 2. Lấy khóa học (có lọc)
+            var query = _context.KhoaHocs
                 .Include(k => k.DanhMuc)
                 .Include(k => k.GiangVien)
-                .Include(k => k.DanhGias) // QUAN TRỌNG: Include để lấy điểm đánh giá
+                .Include(k => k.DanhGias)
+                .Include(k => k.DangKyKhoaHocs)
+                .Where(k => k.TrangThai == true);
+
+            if (categoryId.HasValue && categoryId.Value > 0)
+            {
+                query = query.Where(k => k.DanhMucId == categoryId.Value);
+            }
+
+            var khoaHocs = query.OrderByDescending(k => k.Id).ToList();
+
+            // 3. Top 4 Khóa học bán chạy (nhiều đăng ký)
+            var topKhoaHocs = _context.KhoaHocs
+                .Include(k => k.DanhMuc)
+                .Include(k => k.GiangVien)
+                .Include(k => k.DanhGias)
+                .Include(k => k.DangKyKhoaHocs)
                 .Where(k => k.TrangThai == true)
-                .OrderByDescending(k => k.Id)
-                .Take(8)
+                .OrderByDescending(k => k.DangKyKhoaHocs.Count)
+                .Take(4)
                 .ToList();
 
-            // 3. Gom dữ liệu vào ViewModel
+            // 4. Top 4 Khóa học mới xuất bản
+            var newKhoaHocs = _context.KhoaHocs
+                .Include(k => k.DanhMuc)
+                .Include(k => k.GiangVien)
+                .Include(k => k.DanhGias)
+                .Where(k => k.TrangThai == true)
+                .OrderByDescending(k => k.NgayTao)
+                .Take(4)
+                .ToList();
+
+            // 5. Gom dữ liệu vào ViewModel
             var viewModel = new HomeViewModel
             {
                 DanhMucs = danhMucs,
-                KhoaHocs = khoaHocs
+                KhoaHocs = khoaHocs,
+                TopKhoaHocs = topKhoaHocs,
+                NewKhoaHocs = newKhoaHocs
             };
 
             return View(viewModel);
+        }
+
+        // API trả về JSON cho AJAX (Dùng để lọc khóa học không load lại trang)
+        [HttpGet]
+        public IActionResult GetCoursesByCategory(int categoryId)
+        {
+            var query = _context.KhoaHocs
+                .Include(k => k.GiangVien)
+                .Include(k => k.DanhGias)
+                .Where(k => k.TrangThai == true);
+
+            if (categoryId > 0)
+            {
+                query = query.Where(k => k.DanhMucId == categoryId);
+            }
+
+            var khoaHocs = query.OrderByDescending(k => k.Id).ToList();
+
+            // Chuyển dữ liệu sang dạng JSON
+            var result = khoaHocs.Select(k => new
+            {
+                Id = k.Id,
+                TenKhoaHoc = k.TenKhoaHoc,
+                AnhBia = string.IsNullOrEmpty(k.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + k.TenKhoaHoc : k.AnhBia,
+                TenGiangVien = k.GiangVien?.HoTen ?? "Đang cập nhật",
+                GiaGoc = k.GiaGoc,
+                GiaKhuyenMai = k.GiaKhuyenMai,
+                SoSao = k.DanhGias != null && k.DanhGias.Any() ? Math.Round(k.DanhGias.Average(d => d.SoSao), 1) : 0,
+                TongDanhGia = k.DanhGias != null ? k.DanhGias.Count : 0
+            });
+
+            return Json(result);
         }
 
         public IActionResult AccessDenied()

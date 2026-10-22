@@ -109,6 +109,10 @@
         border-bottom: 3px solid transparent;
         padding: 10px 15px;
         border-radius: 0;
+        background: transparent;
+        border-top: none;
+        border-left: none;
+        border-right: none;
     }
 
         .filter-nav .nav-link.active {
@@ -182,7 +186,7 @@
             foreach (var item in Model.DanhMucs)
             {
                 <div class="col-md-4 col-lg-3">
-                    <a href="#" class="text-decoration-none">
+                    <a href="/DanhMuc/ChiTiet/@item.Id" class="text-decoration-none">
                         <div class="category-card d-flex justify-content-between align-items-center p-3 border rounded-3 bg-white">
                             <span class="text-dark fw-semibold text-truncate" style="font-size: 0.95rem; max-width: 80%;" title="@item.TenDanhMuc">
                                 @item.TenDanhMuc
@@ -199,87 +203,56 @@
     </div>
 </div>
 
-<!-- 4. KHÓA HỌC ƯU ĐÃI (GITIHO STYLE) -->
+<!-- 4. KHÓA HỌC ƯU ĐÃI (CÓ BỘ LỌC TAB AJAX) -->
 <div class="container mb-5 pb-5">
-    <!-- Thanh Tiêu đề & Lọc Danh mục -->
     <h3 class="fw-bold text-dark mb-3">Khóa học ưu đãi nhiều</h3>
+
+    <!-- Thanh Tab Lọc Danh Mục -->
     <ul class="nav filter-nav mb-4 border-bottom">
+        <!-- Nút Tất cả -->
         <li class="nav-item">
-            <a class="nav-link active" href="#">Tất cả</a>
+            <button class="nav-link active" onclick="loadCourses(0, this)">Tất cả</button>
         </li>
+
+        <!-- Vòng lặp Danh mục -->
         @if (Model.DanhMucs != null)
         {
             foreach (var dm in Model.DanhMucs.Take(5))
             {
                 <li class="nav-item">
-                    <a class="nav-link" href="#">@dm.TenDanhMuc</a>
+                    <button class="nav-link" onclick="loadCourses(@dm.Id, this)">@dm.TenDanhMuc</button>
                 </li>
             }
         }
     </ul>
 
-    <!-- Danh sách khóa học -->
-    <div class="row g-4">
+    <!-- VÙNG CHỨA KHÓA HỌC (Javascript sẽ đổ dữ liệu vào đây) -->
+    <div class="row g-4" id="courseContainer">
+        <!-- Hiển thị dữ liệu mặc định ban đầu (Tất cả) từ Server -->
         @if (Model.KhoaHocs != null && Model.KhoaHocs.Any())
         {
             foreach (var item in Model.KhoaHocs)
             {
                 <div class="col-md-6 col-lg-3">
                     <div class="course-card h-100">
-                        <!-- Ảnh bìa -->
                         <div class="course-img-wrapper">
-                            @if (!string.IsNullOrEmpty(item.AnhBia))
-                            {
-                                <img src="@item.AnhBia" alt="@item.TenKhoaHoc">
-                            }
-                            else
-                            {
-                                <img src="https://via.placeholder.com/400x225/2563eb/ffffff?text=@item.TenKhoaHoc" alt="@item.TenKhoaHoc">
-                            }
+                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + item.TenKhoaHoc : item.AnhBia)" alt="@item.TenKhoaHoc">
 
-                            <!-- Nhãn giảm giá -->
                             @if (item.GiaKhuyenMai.HasValue && item.GiaKhuyenMai > 0 && item.GiaKhuyenMai < item.GiaGoc)
                             {
                                 int phanTramGiam = (int)((item.GiaGoc - item.GiaKhuyenMai.Value) / item.GiaGoc * 100);
                                 <span class="course-badge bg-danger" style="background: #10b981 !important;">-@phanTramGiam%</span>
                             }
                         </div>
-
-                        <!-- Nội dung -->
                         <div class="p-3 d-flex flex-column flex-grow-1">
-                            <h6 class="fw-bold text-dark mb-2 text-truncate" style="line-height: 1.4;" title="@item.TenKhoaHoc">@item.TenKhoaHoc</h6>
+                            <h6 class="fw-bold text-dark mb-2 text-truncate">@item.TenKhoaHoc</h6>
                             <small class="text-muted mb-2"><i class="bi bi-person-video3 me-1"></i> @item.GiangVien?.HoTen</small>
 
-                            <!-- ĐÁNH GIÁ ĐỘNG TỪ DATABASE -->
+                            <!-- Đánh giá -->
                             <div class="mb-3 d-flex align-items-center text-warning" style="font-size: 0.85rem;">
                                 @{
-                                    double diemTrungBinh = 0;
-                                    int tongDanhGia = 0;
-
-                                    if (item.DanhGias != null && item.DanhGias.Any())
-                                    {
-                                        tongDanhGia = item.DanhGias.Count;
-                                        diemTrungBinh = item.DanhGias.Average(d => d.SoSao);
-                                    }
-
-                                    int saoDay = (int)Math.Floor(diemTrungBinh);
-                                    int saoLe = (int)Math.Round(diemTrungBinh - saoDay);
-
-                                    for (int i = 0; i < 5; i++)
-                                    {
-                                        if (i < saoDay)
-                                        {
-                                            <i class="bi bi-star-fill"></i>
-                                        }
-                                        else if (i == saoDay && saoLe == 1)
-                                        {
-                                            <i class="bi bi-star-half"></i>
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-star"></i>
-                                        }
-                                    }
+                                    double diemTrungBinh = item.DanhGias != null && item.DanhGias.Any() ? item.DanhGias.Average(d => d.SoSao) : 0;
+                                    int tongDanhGia = item.DanhGias != null ? item.DanhGias.Count : 0;
                                 }
                                 <span class="text-dark ms-1 fw-bold me-2">@diemTrungBinh.ToString("0.0")</span>
                                 <span class="text-muted">(@tongDanhGia đánh giá)</span>
@@ -298,20 +271,151 @@
                                         <div class="text-danger fw-bold fs-5 mb-0">@String.Format("{0:N0}đ", item.GiaGoc)</div>
                                     }
                                 </div>
-                                <a href="/KhoaHoc/ChiTiet/@item.Id" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;" title="Xem chi tiết">
-                                    <i class="bi bi-arrow-right"></i>
-                                </a>
+                                <a href="/KhoaHoc/ChiTiet/@item.Id" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;"><i class="bi bi-arrow-right"></i></a>
                             </div>
                         </div>
                     </div>
                 </div>
             }
         }
-        else
+    </div>
+</div>
+
+<!-- 5. KHÓA HỌC ĐƯỢC HỌC NHIỀU (TOP BÁN CHẠY) -->
+<div class="container mb-5 pb-5">
+    <div class="d-flex justify-content-between align-items-end mb-4 border-bottom pb-3">
+        <h3 class="fw-bold text-dark mb-0"><i class="bi bi-fire text-danger me-2"></i>Khóa học được học nhiều</h3>
+        <a href="#" class="text-decoration-none fw-medium text-primary">Xem thêm <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row g-4">
+        @if (Model.TopKhoaHocs != null && Model.TopKhoaHocs.Any())
         {
-            <div class="col-12">
-                <div class="alert alert-warning text-center mb-0">Chưa có khóa học nào. Hãy vào Admin để thêm khóa học mới!</div>
-            </div>
+            foreach (var item in Model.TopKhoaHocs)
+            {
+                <div class="col-md-6 col-lg-3">
+                    <div class="course-card h-100">
+                        <div class="course-img-wrapper">
+                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + item.TenKhoaHoc : item.AnhBia)" alt="@item.TenKhoaHoc">
+                            <span class="course-badge bg-danger">HOT</span>
+                        </div>
+                        <div class="p-3 d-flex flex-column flex-grow-1">
+                            <h6 class="fw-bold text-dark mb-2 text-truncate">@item.TenKhoaHoc</h6>
+                            <small class="text-muted mb-2"><i class="bi bi-person-video3 me-1"></i> @item.GiangVien?.HoTen</small>
+                            <div class="mt-auto d-flex justify-content-between align-items-end pt-3 border-top">
+                                <span class="text-danger fw-bold fs-5">@String.Format("{0:N0}đ", item.GiaBan)</span>
+                                <a href="/KhoaHoc/ChiTiet/@item.Id" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;"><i class="bi bi-arrow-right"></i></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
         }
     </div>
 </div>
+
+<!-- 6. KHÓA HỌC MỚI XUẤT BẢN -->
+<div class="container mb-5 pb-5">
+    <div class="d-flex justify-content-between align-items-end mb-4 border-bottom pb-3">
+        <h3 class="fw-bold text-dark mb-0"><i class="bi bi-stars text-warning me-2"></i>Khóa học mới xuất bản</h3>
+        <a href="#" class="text-decoration-none fw-medium text-primary">Xem thêm <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row g-4">
+        @if (Model.NewKhoaHocs != null && Model.NewKhoaHocs.Any())
+        {
+            foreach (var item in Model.NewKhoaHocs)
+            {
+                <div class="col-md-6 col-lg-3">
+                    <div class="course-card h-100">
+                        <div class="course-img-wrapper">
+                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + item.TenKhoaHoc : item.AnhBia)" alt="@item.TenKhoaHoc">
+                            <span class="course-badge bg-success">MỚI</span>
+                        </div>
+                        <div class="p-3 d-flex flex-column flex-grow-1">
+                            <h6 class="fw-bold text-dark mb-2 text-truncate">@item.TenKhoaHoc</h6>
+                            <small class="text-muted mb-2"><i class="bi bi-person-video3 me-1"></i> @item.GiangVien?.HoTen</small>
+                            <div class="mt-auto d-flex justify-content-between align-items-end pt-3 border-top">
+                                <span class="text-danger fw-bold fs-5">@String.Format("{0:N0}đ", item.GiaBan)</span>
+                                <a href="/KhoaHoc/ChiTiet/@item.Id" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;"><i class="bi bi-arrow-right"></i></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Hàm gọi API load khóa học không cần reload trang
+        function loadCourses(categoryId, btnElement) {
+            // 1. Đổi màu nút Tab đang được chọn
+            document.querySelectorAll('.filter-nav .nav-link').forEach(el => el.classList.remove('active'));
+            btnElement.classList.add('active');
+
+            // 2. Hiển thị loading
+            const container = document.getElementById('courseContainer');
+            container.innerHTML = '<div class="col-12 text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">Đang tải khóa học...</p></div>';
+
+            // 3. Gọi API
+            fetch(`/Home/GetCoursesByCategory?categoryId=${categoryId}`)
+                .then(response => response.json())
+                .then(data => {
+                    // 4. Xóa dữ liệu cũ
+                    container.innerHTML = '';
+
+                    if (data.length === 0) {
+                        container.innerHTML = '<div class="col-12"><div class="alert alert-warning text-center">Chưa có khóa học nào trong danh mục này!</div></div>';
+                        return;
+                    }
+
+                    // 5. Vẽ dữ liệu mới ra màn hình
+                    data.forEach(item => {
+                        let priceHtml = '';
+                        let badgeHtml = '';
+
+                        if (item.giaKhuyenMai && item.giaKhuyenMai > 0 && item.giaKhuyenMai < item.giaGoc) {
+                            let phanTramGiam = Math.round((item.giaGoc - item.giaKhuyenMai) / item.giaGoc * 100);
+                            priceHtml = `
+                                        <div class="text-danger fw-bold fs-5 mb-0">${item.giaKhuyenMai.toLocaleString('vi-VN')}đ</div>
+                                        <del class="text-muted small">${item.giaGoc.toLocaleString('vi-VN')}đ</del>
+                                    `;
+                            badgeHtml = `<span class="course-badge bg-danger" style="background: #10b981 !important;">-${phanTramGiam}%</span>`;
+                        } else {
+                            priceHtml = `<div class="text-danger fw-bold fs-5 mb-0">${item.giaGoc.toLocaleString('vi-VN')}đ</div>`;
+                        }
+
+                        let html = `
+                                    <div class="col-md-6 col-lg-3">
+                                        <div class="course-card h-100">
+                                            <div class="course-img-wrapper">
+                                                <img src="${item.anhBia}" alt="${item.tenKhoaHoc}">
+                                                ${badgeHtml}
+                                            </div>
+                                            <div class="p-3 d-flex flex-column flex-grow-1">
+                                                <h6 class="fw-bold text-dark mb-2 text-truncate">${item.tenKhoaHoc}</h6>
+                                                <small class="text-muted mb-2"><i class="bi bi-person-video3 me-1"></i> ${item.tenGiangVien}</small>
+                                                <div class="mb-3 d-flex align-items-center text-warning" style="font-size: 0.85rem;">
+                                                    <span class="text-dark ms-1 fw-bold me-2">${item.soSao}</span>
+                                                    <span class="text-muted">(${item.tongDanhGia} đánh giá)</span>
+                                                </div>
+                                                <div class="mt-auto d-flex justify-content-between align-items-end pt-3 border-top">
+                                                    <div>
+                                                        ${priceHtml}
+                                                    </div>
+                                                    <a href="/KhoaHoc/ChiTiet/${item.id}" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;"><i class="bi bi-arrow-right"></i></a>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                        container.insertAdjacentHTML('beforeend', html);
+                    });
+                })
+                .catch(error => {
+                    console.error('Lỗi khi tải khóa học:', error);
+                    container.innerHTML = '<div class="col-12"><div class="alert alert-danger text-center">Có lỗi xảy ra khi tải dữ liệu!</div></div>';
+                });
+        }
+    </script>
+}

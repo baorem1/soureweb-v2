@@ -18,7 +18,7 @@ namespace WebKhoaHoc.Controllers
     {
         private readonly AppDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly SignInManager<ApplicationUser> _signInManager; // Thêm SignInManager
+        private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IWebHostEnvironment _hostEnvironment;
 
         public ProfileController(
@@ -99,9 +99,7 @@ namespace WebKhoaHoc.Controllers
 
             if (result.Succeeded)
             {
-                // ==============================================================
                 // CẬP NHẬT LẠI COOKIE (CLAIMS) ĐỂ HEADER ĐỔI THEO NGAY LẬP TỨC
-                // ==============================================================
                 var existingClaims = await _userManager.GetClaimsAsync(user);
                 var oldHoTen = existingClaims.FirstOrDefault(c => c.Type == "HoTen");
                 var oldAnh = existingClaims.FirstOrDefault(c => c.Type == "AnhDaiDien");
@@ -117,7 +115,7 @@ namespace WebKhoaHoc.Controllers
                 {
                     new Claim("HoTen", user.HoTen),
                     new Claim("AnhDaiDien", user.AnhDaiDien ?? ""),
-                    new Claim(ClaimTypes.Name, user.HoTen) // Cập nhật cả tên hiển thị
+                    new Claim(ClaimTypes.Name, user.HoTen)
                 });
 
                 // Đăng xuất và Đăng nhập lại ngầm để làm mới Cookie ngay lập tức
@@ -144,6 +142,25 @@ namespace WebKhoaHoc.Controllers
                 .ToList();
 
             return View(myCourses);
+        }
+
+        // 4. Xem lịch sử mua hàng (MỚI THÊM)
+        public async Task<IActionResult> LichSuDonHang()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            // Lấy danh sách đơn hàng của user, kèm theo chi tiết khóa học và mã giảm giá (nếu có)
+            var donHangs = await _context.DonHangs
+                .Include(d => d.ChiTiets)
+                    .ThenInclude(ct => ct.KhoaHoc)
+                        .ThenInclude(k => k.GiangVien) // Include thêm giảng viên để hiển thị
+                .Include(d => d.MaGiamGia)
+                .Where(d => d.UserId == user.Id)
+                .OrderByDescending(d => d.NgayDat)
+                .ToListAsync();
+
+            return View(donHangs);
         }
     }
 }

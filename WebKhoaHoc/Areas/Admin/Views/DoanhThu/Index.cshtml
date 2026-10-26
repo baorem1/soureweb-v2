@@ -1,0 +1,295 @@
+﻿@model IEnumerable<WebKhoaHoc.Models.DonHang>
+@{
+    ViewData["Title"] = "Báo Cáo Doanh Thu";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+
+<!-- Nhúng Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    .kpi-card {
+        border: none;
+        border-radius: 16px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .kpi-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.1) !important;
+    }
+    .date-picker-input {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        padding: 10px 15px;
+        border-radius: 10px;
+        font-weight: 600;
+        color: #334155;
+    }
+</style>
+
+<!-- Header & Bộ lọc -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-chart-line text-success me-2"></i>Báo Cáo Doanh Thu Chi Tiết</h3>
+        <p class="text-muted mb-0 small">Phân tích dòng tiền và hiệu suất bán hàng.</p>
+    </div>
+    
+    <form method="get" action="/Admin/DoanhThu" class="d-flex align-items-center gap-2 bg-white p-2 rounded-pill shadow-sm border">
+        <span class="ms-2 fw-semibold text-muted small">Từ</span>
+        <input type="date" name="startDate" class="date-picker-input border-0" value="@ViewBag.StartDate" />
+        <span class="fw-semibold text-muted small">đến</span>
+        <input type="date" name="endDate" class="date-picker-input border-0" value="@ViewBag.EndDate" />
+        <button type="submit" class="btn btn-success rounded-pill fw-bold px-4 ms-1">Lọc Dữ Liệu</button>
+    </form>
+</div>
+
+<!-- KHU VỰC KPI TỔNG QUAN -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card kpi-card shadow-sm border-start border-success border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem;">Tổng Doanh Thu Kỳ Này</span>
+                    <h2 class="fw-black text-success mb-0 mt-2">@String.Format("{0:N0} đ", ViewBag.TongDoanhThu)</h2>
+                </div>
+                <div class="bg-success bg-opacity-10 text-success rounded-circle d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                    <i class="fa-solid fa-sack-dollar fs-2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card kpi-card shadow-sm border-start border-primary border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem;">Số Lượng Đơn Hàng</span>
+                    <h2 class="fw-black text-primary mb-0 mt-2">@ViewBag.TongDonHang <span class="fs-5 fw-normal text-muted">đơn</span></h2>
+                </div>
+                <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                    <i class="fa-solid fa-file-invoice-dollar fs-2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card kpi-card shadow-sm border-start border-warning border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem;">Doanh Thu Trung Bình / Đơn</span>
+                    <h2 class="fw-black text-warning mb-0 mt-2">@String.Format("{0:N0} đ", ViewBag.DoanhThuTrungBinh)</h2>
+                </div>
+                <div class="bg-warning bg-opacity-10 text-warning rounded-circle d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                    <i class="fa-solid fa-chart-pie fs-2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BIỂU ĐỒ DOANH THU -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <h5 class="fw-bold text-dark mb-4">Biểu Đồ Tăng Trưởng Doanh Thu (Theo Ngày)</h5>
+            <div style="position: relative; height: 350px; width: 100%;">
+                <canvas id="revenueChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- THỐNG KÊ THEO DANH MỤC & THANH TOÁN -->
+<div class="row g-4 mb-4">
+    <!-- Thống kê theo Danh mục -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+            <h5 class="fw-bold text-dark mb-4"><i class="fa-solid fa-layer-group text-primary me-2"></i>Doanh Thu Theo Danh Mục</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Danh Mục</th>
+                            <th class="text-center">Số lượng bán</th>
+                            <th class="text-end">Doanh Thu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (ViewBag.ThongKeDanhMuc != null)
+                        {
+                            foreach (var item in ViewBag.ThongKeDanhMuc)
+                            {
+                                <tr>
+                                    <td class="fw-bold text-dark">@item.TenDanhMuc</td>
+                                    <td class="text-center"><span class="badge bg-secondary">@item.SoLuongBan</span></td>
+                                    <td class="text-end text-success fw-bold">@String.Format("{0:N0} đ", item.DoanhThu)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thống kê theo Phương thức thanh toán -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+            <h5 class="fw-bold text-dark mb-4"><i class="fa-solid fa-credit-card text-info me-2"></i>Phân Bổ Phương Thức Thanh Toán</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Phương Thức</th>
+                            <th class="text-center">Số Giao Dịch</th>
+                            <th class="text-end">Tổng Tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (ViewBag.ThongKeThanhToan != null)
+                        {
+                            foreach (var item in ViewBag.ThongKeThanhToan)
+                            {
+                                <tr>
+                                    <td class="fw-bold text-dark">
+                                        @if(item.PhuongThuc.Contains("QR")) { <i class="fa-solid fa-qrcode text-primary me-2"></i> }
+                                        else if(item.PhuongThuc.Contains("MoMo")) { <i class="fa-solid fa-wallet text-danger me-2"></i> }
+                                        else { <i class="fa-solid fa-money-bill text-success me-2"></i> }
+                                        @item.PhuongThuc
+                                    </td>
+                                    <td class="text-center"><span class="badge bg-light text-dark border">@item.SoLuong</span></td>
+                                    <td class="text-end text-info fw-bold">@String.Format("{0:N0} đ", item.DoanhThu)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BẢNG CHI TIẾT ĐƠN HÀNG -->
+<div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <h5 class="fw-bold text-dark mb-4">Chi Tiết Đơn Hàng Trong Kỳ</h5>
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã ĐH</th>
+                    <th>Ngày Đặt</th>
+                    <th>Khách Hàng</th>
+                    <th>Khóa Học Mua</th>
+                    <th>Thanh Toán</th>
+                    <th class="text-end">Tổng Tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var don in Model)
+                    {
+                        <tr>
+                            <td class="fw-bold text-primary">#@don.Id.ToString("D5")</td>
+                            <td>@don.NgayDat.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>
+                                <div class="fw-bold">@don.HoTenNguoiNhan</div>
+                                <small class="text-muted">@don.EmailNguoiNhan</small>
+                            </td>
+                            <td>
+                                @foreach (var ct in don.ChiTiets)
+                                {
+                                    <div class="small text-truncate" style="max-width: 250px;" title="@ct.KhoaHoc.TenKhoaHoc">
+                                        <i class="fa-solid fa-book text-muted me-1"></i> @ct.KhoaHoc.TenKhoaHoc
+                                    </div>
+                                }
+                            </td>
+                            <td><span class="badge bg-light text-dark border">@don.PhuongThucThanhToan</span></td>
+                            <td class="text-end text-danger fw-bold fs-6">@String.Format("{0:N0} đ", don.ThanhTien)</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-5">
+                            <i class="fa-solid fa-folder-open fs-2 mb-3 d-block opacity-50"></i>
+                            Không có giao dịch nào trong khoảng thời gian này.
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Vẽ biểu đồ doanh thu (Chart.js)
+        const labels = @Html.Raw(ViewBag.ChartLabels);
+        const data = @Html.Raw(ViewBag.ChartData);
+
+        const ctx = document.getElementById('revenueChart').getContext('2d');
+        
+        // Tạo Gradient màu xanh lá cho biểu đồ doanh thu
+        let gradient = ctx.createLinearGradient(0, 0, 0, 400);
+        gradient.addColorStop(0, 'rgba(25, 135, 84, 0.5)'); // Xanh lá
+        gradient.addColorStop(1, 'rgba(25, 135, 84, 0.05)');
+
+        new Chart(ctx, {
+            type: 'line', // Chuyển sang dạng Line cho mượt
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Doanh thu',
+                    data: data,
+                    backgroundColor: gradient,
+                    borderColor: '#198754',
+                    borderWidth: 3,
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: '#198754',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    fill: true, // Tô màu bên dưới đường
+                    tension: 0.3 // Độ cong của đường
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(0,0,0,0.8)',
+                        padding: 12,
+                        titleFont: { size: 14 },
+                        bodyFont: { size: 14, weight: 'bold' },
+                        callbacks: {
+                            label: function (context) {
+                                return ' ' + context.parsed.y.toLocaleString('vi-VN') + ' đ';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function (value) {
+                                return value.toLocaleString('vi-VN') + ' đ';
+                            },
+                            font: { size: 12 }
+                        },
+                        grid: { borderDash: [5, 5], color: '#e2e8f0' }
+                    },
+                    x: {
+                        grid: { display: false },
+                        font: { size: 12 }
+                    }
+                }
+            }
+        });
+    </script>
+}

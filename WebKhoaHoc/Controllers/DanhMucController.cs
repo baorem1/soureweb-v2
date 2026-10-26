@@ -15,7 +15,7 @@ namespace WebKhoaHoc.Controllers
         }
 
         // GET: /DanhMuc/ChiTiet/5
-        public IActionResult ChiTiet(int id, string sortOrder, decimal? minPrice, decimal? maxPrice)
+        public IActionResult ChiTiet(int id, string? sortOrder, decimal? minPrice, decimal? maxPrice, string? searchString, int? capDo, int? rating)
         {
             // Lấy thông tin danh mục hiện tại
             var danhMuc = _context.DanhMucs.FirstOrDefault(d => d.Id == id);
@@ -32,7 +32,25 @@ namespace WebKhoaHoc.Controllers
                 .Include(k => k.DanhGias)
                 .Where(k => k.TrangThai == true && k.DanhMucId == id);
 
-            // Xử lý Bộ lọc giá (nếu có)
+            // 1. Tìm kiếm theo từ khóa (Tên khóa học hoặc Tên giảng viên)
+            if (!string.IsNullOrEmpty(searchString))
+            {
+                query = query.Where(k => k.TenKhoaHoc.Contains(searchString) || k.GiangVien.HoTen.Contains(searchString));
+            }
+
+            // 2. Lọc theo cấp độ
+            if (capDo.HasValue && capDo.Value >= 0 && capDo.Value <= 2)
+            {
+                query = query.Where(k => (int)k.CapDo == capDo.Value);
+            }
+
+            // 3. Lọc theo đánh giá (Số sao trung bình)
+            if (rating.HasValue && rating.Value > 0)
+            {
+                query = query.Where(k => k.DanhGias.Any() && k.DanhGias.Average(d => d.SoSao) >= rating.Value);
+            }
+
+            // 4. Xử lý Bộ lọc giá (nếu có)
             if (minPrice.HasValue)
             {
                 query = query.Where(k => (k.GiaKhuyenMai.HasValue ? k.GiaKhuyenMai : k.GiaGoc) >= minPrice.Value);
@@ -42,18 +60,16 @@ namespace WebKhoaHoc.Controllers
                 query = query.Where(k => (k.GiaKhuyenMai.HasValue ? k.GiaKhuyenMai : k.GiaGoc) <= maxPrice.Value);
             }
 
-            // Xử lý Sắp xếp
+            // 5. Xử lý Sắp xếp
             switch (sortOrder)
             {
                 case "rating":
-                    // Sắp xếp theo điểm đánh giá trung bình giảm dần
                     query = query.OrderByDescending(k => k.DanhGias.Any() ? k.DanhGias.Average(d => d.SoSao) : 0);
                     break;
                 case "newest":
                     query = query.OrderByDescending(k => k.NgayTao);
                     break;
                 default: // "popular"
-                    // Sắp xếp theo ID giảm dần (mới nhất lên đầu)
                     query = query.OrderByDescending(k => k.Id);
                     break;
             }
@@ -62,6 +78,13 @@ namespace WebKhoaHoc.Controllers
 
             ViewBag.TenDanhMuc = danhMuc.TenDanhMuc;
             ViewBag.SoLuongKhoaHoc = khoaHocs.Count;
+
+            // Truyền lại các tham số lọc ra View để giữ trạng thái
+            ViewBag.SearchString = searchString;
+            ViewBag.CapDo = capDo;
+            ViewBag.Rating = rating;
+            ViewBag.MinPrice = minPrice;
+            ViewBag.MaxPrice = maxPrice;
 
             return View(khoaHocs);
         }

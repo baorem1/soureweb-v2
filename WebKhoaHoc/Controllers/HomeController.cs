@@ -16,8 +16,8 @@ namespace WebKhoaHoc.Controllers
             _context = context;
         }
 
-        // Trang chủ
-        public IActionResult Index(int? categoryId)
+        // Trang chủ (Cập nhật thêm searchString, capDo, rating)
+        public IActionResult Index(int? categoryId, string? searchString, int? capDo, int? rating)
         {
             // 1. Lấy danh mục đang hiển thị
             var danhMucs = _context.DanhMucs
@@ -40,9 +40,28 @@ namespace WebKhoaHoc.Controllers
                 .Include(k => k.DangKyKhoaHocs)
                 .Where(k => k.TrangThai == true);
 
+            // Lọc theo danh mục
             if (categoryId.HasValue && categoryId.Value > 0)
             {
                 query = query.Where(k => k.DanhMucId == categoryId.Value);
+            }
+
+            // Lọc theo từ khóa (Tên khóa học hoặc Tên giảng viên)
+            if (!string.IsNullOrEmpty(searchString))
+            {
+                query = query.Where(k => k.TenKhoaHoc.Contains(searchString) || k.GiangVien.HoTen.Contains(searchString));
+            }
+
+            // Lọc theo cấp độ
+            if (capDo.HasValue && capDo.Value >= 0 && capDo.Value <= 2)
+            {
+                query = query.Where(k => (int)k.CapDo == capDo.Value);
+            }
+
+            // Lọc theo đánh giá (Số sao trung bình)
+            if (rating.HasValue && rating.Value > 0)
+            {
+                query = query.Where(k => k.DanhGias.Any() && k.DanhGias.Average(d => d.SoSao) >= rating.Value);
             }
 
             var khoaHocs = query.OrderByDescending(k => k.Id).ToList();
@@ -77,12 +96,18 @@ namespace WebKhoaHoc.Controllers
                 NewKhoaHocs = newKhoaHocs
             };
 
+            // Truyền lại các tham số lọc ra View để giữ trạng thái
+            ViewBag.SearchString = searchString;
+            ViewBag.CapDo = capDo;
+            ViewBag.Rating = rating;
+            ViewBag.CategoryId = categoryId;
+
             return View(viewModel);
         }
 
-        // API trả về JSON cho AJAX (Dùng để lọc khóa học không load lại trang)
+        // API trả về JSON cho AJAX (Cập nhật để nhận thêm tham số lọc)
         [HttpGet]
-        public IActionResult GetCoursesByCategory(int categoryId)
+        public IActionResult GetCoursesByCategory(int categoryId, string? searchString, int? capDo, int? rating)
         {
             var query = _context.KhoaHocs
                 .Include(k => k.GiangVien)
@@ -92,6 +117,21 @@ namespace WebKhoaHoc.Controllers
             if (categoryId > 0)
             {
                 query = query.Where(k => k.DanhMucId == categoryId);
+            }
+
+            if (!string.IsNullOrEmpty(searchString))
+            {
+                query = query.Where(k => k.TenKhoaHoc.Contains(searchString) || k.GiangVien.HoTen.Contains(searchString));
+            }
+
+            if (capDo.HasValue && capDo.Value >= 0 && capDo.Value <= 2)
+            {
+                query = query.Where(k => (int)k.CapDo == capDo.Value);
+            }
+
+            if (rating.HasValue && rating.Value > 0)
+            {
+                query = query.Where(k => k.DanhGias.Any() && k.DanhGias.Average(d => d.SoSao) >= rating.Value);
             }
 
             var khoaHocs = query.OrderByDescending(k => k.Id).ToList();

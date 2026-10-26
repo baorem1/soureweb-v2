@@ -10,7 +10,7 @@
     .hero-banner {
         background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
         border-radius: 16px;
-        padding: 4rem 2rem;
+        padding: 5rem 3rem 7rem 3rem; /* Tăng padding bottom để chừa chỗ cho thanh search đè lên */
         margin-top: 1.5rem;
         color: white;
         box-shadow: 0 20px 40px -10px rgba(124, 58, 237, 0.3);
@@ -40,6 +40,74 @@
         padding: 0.5rem;
         border-radius: 10px;
     }
+
+    /* 2. THANH TÌM KIẾM HỢP NHẤT (FLOATING SEARCH BAR) */
+    .search-bar-wrapper {
+        position: relative;
+        margin-top: -35px; /* Đẩy thanh search đè lên banner */
+        z-index: 10;
+    }
+
+    .search-bar-inner {
+        background: #ffffff;
+        border-radius: 50px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        padding: 8px 8px 8px 25px;
+        display: flex;
+        align-items: center;
+        border: 1px solid #e2e8f0;
+    }
+
+    .search-input-group {
+        flex-grow: 1;
+        display: flex;
+        align-items: center;
+        border-right: 1px solid #e2e8f0;
+        padding-right: 15px;
+    }
+
+        .search-input-group input {
+            border: none;
+            box-shadow: none;
+            width: 100%;
+            font-size: 1rem;
+        }
+
+            .search-input-group input:focus {
+                outline: none;
+            }
+
+    .search-select-group {
+        display: flex;
+        align-items: center;
+        padding: 0 15px;
+        border-right: 1px solid #e2e8f0;
+    }
+
+        .search-select-group select {
+            border: none;
+            box-shadow: none;
+            cursor: pointer;
+            color: #64748b;
+            font-weight: 500;
+            background: transparent;
+            outline: none;
+        }
+
+    .search-btn-submit {
+        background: #2563eb;
+        color: white;
+        border: none;
+        border-radius: 40px;
+        padding: 12px 30px;
+        font-weight: 600;
+        transition: all 0.2s;
+    }
+
+        .search-btn-submit:hover {
+            background: #1d4ed8;
+            transform: scale(1.02);
+        }
 
     /* 3. Category Card */
     .category-card {
@@ -76,7 +144,7 @@
 
     .course-img-wrapper {
         position: relative;
-        padding-top: 56.25%; /* Tỷ lệ 16:9 */
+        padding-top: 56.25%;
         background-color: #f1f5f9;
         overflow: hidden;
     }
@@ -135,9 +203,6 @@
                 <p class="lead mb-4 text-white-50" style="font-size: 1.1rem;">
                     Hệ thống hóa kiến thức từ cơ bản đến nâng cao. Tự tay xây dựng hệ thống website thực tế và tự tin ứng tuyển vị trí Developer chỉ sau 3 tháng.
                 </p>
-                <a href="#" class="btn btn-warning btn-lg fw-bold px-5 py-3 rounded-pill shadow">
-                    BẮT ĐẦU HỌC NGAY <i class="bi bi-arrow-right ms-2"></i>
-                </a>
             </div>
             <div class="col-lg-5">
                 <div class="feature-card">
@@ -166,6 +231,50 @@
     </div>
 </div>
 
+<!-- THANH TÌM KIẾM NỔI (FLOATING) -->
+<div class="container search-bar-wrapper">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <form method="get" action="/Home/Index">
+                <div class="search-bar-inner">
+                    <!-- Ô nhập từ khóa -->
+                    <div class="search-input-group">
+                        <i class="bi bi-search text-primary fs-5 me-2"></i>
+                        <input type="text" name="searchString" placeholder="Bạn muốn học gì hôm nay? (Tên khóa học, giảng viên...)" value="@ViewBag.SearchString">
+                    </div>
+
+                    <!-- Lọc cấp độ -->
+                    <div class="search-select-group d-none d-md-flex">
+                        <i class="bi bi-bar-chart-steps text-muted me-2"></i>
+                        <select name="capDo">
+                            <option value="">Cấp độ</option>
+                            <option value="0" selected="@(ViewBag.CapDo == 0)">Cơ bản</option>
+                            <option value="1" selected="@(ViewBag.CapDo == 1)">Trung cấp</option>
+                            <option value="2" selected="@(ViewBag.CapDo == 2)">Nâng cao</option>
+                        </select>
+                    </div>
+
+                    <!-- Lọc đánh giá -->
+                    <div class="search-select-group d-none d-md-flex">
+                        <i class="bi bi-star text-warning me-2"></i>
+                        <select name="rating">
+                            <option value="">Đánh giá</option>
+                            <option value="5" selected="@(ViewBag.Rating == 5)">5 Sao</option>
+                            <option value="4" selected="@(ViewBag.Rating == 4)">Từ 4 Sao</option>
+                            <option value="3" selected="@(ViewBag.Rating == 3)">Từ 3 Sao</option>
+                        </select>
+                    </div>
+
+                    <!-- Nút Tìm Kiếm -->
+                    <button type="submit" class="search-btn-submit ms-2">
+                        Tìm Kiếm
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- 2. THỐNG KÊ -->
 <div class="container text-center mt-5 mb-5 border-bottom pb-5">
     <h4 class="fw-bold text-dark mb-2">
@@ -178,7 +287,7 @@
 <div class="container mb-5 pb-4">
     <div class="d-flex justify-content-between align-items-end mb-4">
         <h4 class="fw-bold mb-0 text-dark">Khám phá chủ đề chuyên môn</h4>
-        <a href="#" class="text-decoration-none fw-medium text-primary">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+        <a href="/Home/Index" class="text-decoration-none fw-medium text-primary">Xem tất cả <i class="bi bi-arrow-right"></i></a>
     </div>
     <div class="row g-3">
         @if (Model.DanhMucs != null && Model.DanhMucs.Any())
@@ -204,10 +313,10 @@
 </div>
 
 <!-- 4. KHÓA HỌC ƯU ĐÃI (CÓ BỘ LỌC TAB AJAX) -->
-<div class="container mb-5 pb-5">
+<div class="container mb-5 pb-5" id="khoa-hoc-uu-dai">
     <h3 class="fw-bold text-dark mb-3">Khóa học ưu đãi nhiều</h3>
 
-    <!-- Thanh Tab Lọc Danh Mục -->
+    <!-- Thanh Tab Lọc Danh Mục (Giữ nguyên chức năng AJAX) -->
     <ul class="nav filter-nav mb-4 border-bottom">
         <!-- Nút Tất cả -->
         <li class="nav-item">
@@ -278,6 +387,15 @@
                 </div>
             }
         }
+        else
+        {
+            <div class="col-12">
+                <div class="alert alert-warning text-center py-4">
+                    <i class="bi bi-search fs-4 mb-2 d-block"></i>
+                    Không tìm thấy khóa học nào phù hợp với tìm kiếm của bạn.
+                </div>
+            </div>
+        }
     </div>
 </div>
 
@@ -285,7 +403,7 @@
 <div class="container mb-5 pb-5">
     <div class="d-flex justify-content-between align-items-end mb-4 border-bottom pb-3">
         <h3 class="fw-bold text-dark mb-0"><i class="bi bi-fire text-danger me-2"></i>Khóa học được học nhiều</h3>
-        <a href="#" class="text-decoration-none fw-medium text-primary">Xem thêm <i class="bi bi-arrow-right"></i></a>
+        <a href="/Home/Index" class="text-decoration-none fw-medium text-primary">Xem thêm <i class="bi bi-arrow-right"></i></a>
     </div>
     <div class="row g-4">
         @if (Model.TopKhoaHocs != null && Model.TopKhoaHocs.Any())
@@ -317,7 +435,7 @@
 <div class="container mb-5 pb-5">
     <div class="d-flex justify-content-between align-items-end mb-4 border-bottom pb-3">
         <h3 class="fw-bold text-dark mb-0"><i class="bi bi-stars text-warning me-2"></i>Khóa học mới xuất bản</h3>
-        <a href="#" class="text-decoration-none fw-medium text-primary">Xem thêm <i class="bi bi-arrow-right"></i></a>
+        <a href="/Home/Index" class="text-decoration-none fw-medium text-primary">Xem thêm <i class="bi bi-arrow-right"></i></a>
     </div>
     <div class="row g-4">
         @if (Model.NewKhoaHocs != null && Model.NewKhoaHocs.Any())
@@ -347,25 +465,32 @@
 
 @section Scripts {
     <script>
-        // Hàm gọi API load khóa học không cần reload trang
+        // Hàm gọi API load khóa học không cần reload trang (Hỗ trợ kết hợp tìm kiếm & lọc)
         function loadCourses(categoryId, btnElement) {
             // 1. Đổi màu nút Tab đang được chọn
             document.querySelectorAll('.filter-nav .nav-link').forEach(el => el.classList.remove('active'));
-            btnElement.classList.add('active');
+            if (btnElement) btnElement.classList.add('active');
+
+            // Lấy giá trị từ thanh tìm kiếm ở trên (nếu có)
+            let searchString = document.querySelector('input[name="searchString"]').value;
+            let capDo = document.querySelector('select[name="capDo"]').value;
+            let rating = document.querySelector('select[name="rating"]').value;
 
             // 2. Hiển thị loading
             const container = document.getElementById('courseContainer');
             container.innerHTML = '<div class="col-12 text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">Đang tải khóa học...</p></div>';
 
-            // 3. Gọi API
-            fetch(`/Home/GetCoursesByCategory?categoryId=${categoryId}`)
+            // 3. Gọi API với đầy đủ tham số
+            let url = `/Home/GetCoursesByCategory?categoryId=${categoryId}&searchString=${encodeURIComponent(searchString)}&capDo=${capDo}&rating=${rating}`;
+
+            fetch(url)
                 .then(response => response.json())
                 .then(data => {
                     // 4. Xóa dữ liệu cũ
                     container.innerHTML = '';
 
                     if (data.length === 0) {
-                        container.innerHTML = '<div class="col-12"><div class="alert alert-warning text-center">Chưa có khóa học nào trong danh mục này!</div></div>';
+                        container.innerHTML = '<div class="col-12"><div class="alert alert-warning text-center"><i class="bi bi-emoji-frown fs-3 d-block mb-2"></i>Không tìm thấy khóa học nào phù hợp với bộ lọc!</div></div>';
                         return;
                     }
 
@@ -377,38 +502,38 @@
                         if (item.giaKhuyenMai && item.giaKhuyenMai > 0 && item.giaKhuyenMai < item.giaGoc) {
                             let phanTramGiam = Math.round((item.giaGoc - item.giaKhuyenMai) / item.giaGoc * 100);
                             priceHtml = `
-                                        <div class="text-danger fw-bold fs-5 mb-0">${item.giaKhuyenMai.toLocaleString('vi-VN')}đ</div>
-                                        <del class="text-muted small">${item.giaGoc.toLocaleString('vi-VN')}đ</del>
-                                    `;
+                                                <div class="text-danger fw-bold fs-5 mb-0">${item.giaKhuyenMai.toLocaleString('vi-VN')}đ</div>
+                                                <del class="text-muted small">${item.giaGoc.toLocaleString('vi-VN')}đ</del>
+                                            `;
                             badgeHtml = `<span class="course-badge bg-danger" style="background: #10b981 !important;">-${phanTramGiam}%</span>`;
                         } else {
                             priceHtml = `<div class="text-danger fw-bold fs-5 mb-0">${item.giaGoc.toLocaleString('vi-VN')}đ</div>`;
                         }
 
                         let html = `
-                                    <div class="col-md-6 col-lg-3">
-                                        <div class="course-card h-100">
-                                            <div class="course-img-wrapper">
-                                                <img src="${item.anhBia}" alt="${item.tenKhoaHoc}">
-                                                ${badgeHtml}
-                                            </div>
-                                            <div class="p-3 d-flex flex-column flex-grow-1">
-                                                <h6 class="fw-bold text-dark mb-2 text-truncate">${item.tenKhoaHoc}</h6>
-                                                <small class="text-muted mb-2"><i class="bi bi-person-video3 me-1"></i> ${item.tenGiangVien}</small>
-                                                <div class="mb-3 d-flex align-items-center text-warning" style="font-size: 0.85rem;">
-                                                    <span class="text-dark ms-1 fw-bold me-2">${item.soSao}</span>
-                                                    <span class="text-muted">(${item.tongDanhGia} đánh giá)</span>
-                                                </div>
-                                                <div class="mt-auto d-flex justify-content-between align-items-end pt-3 border-top">
-                                                    <div>
-                                                        ${priceHtml}
+                                            <div class="col-md-6 col-lg-3">
+                                                <div class="course-card h-100">
+                                                    <div class="course-img-wrapper">
+                                                        <img src="${item.anhBia}" alt="${item.tenKhoaHoc}">
+                                                        ${badgeHtml}
                                                     </div>
-                                                    <a href="/KhoaHoc/ChiTiet/${item.id}" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;"><i class="bi bi-arrow-right"></i></a>
+                                                    <div class="p-3 d-flex flex-column flex-grow-1">
+                                                        <h6 class="fw-bold text-dark mb-2 text-truncate">${item.tenKhoaHoc}</h6>
+                                                        <small class="text-muted mb-2"><i class="bi bi-person-video3 me-1"></i> ${item.tenGiangVien}</small>
+                                                        <div class="mb-3 d-flex align-items-center text-warning" style="font-size: 0.85rem;">
+                                                            <span class="text-dark ms-1 fw-bold me-2">${item.soSao}</span>
+                                                            <span class="text-muted">(${item.tongDanhGia} đánh giá)</span>
+                                                        </div>
+                                                        <div class="mt-auto d-flex justify-content-between align-items-end pt-3 border-top">
+                                                            <div>
+                                                                ${priceHtml}
+                                                            </div>
+                                                            <a href="/KhoaHoc/ChiTiet/${item.id}" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;"><i class="bi bi-arrow-right"></i></a>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    </div>
-                                `;
+                                        `;
                         container.insertAdjacentHTML('beforeend', html);
                     });
                 })
@@ -417,5 +542,16 @@
                     container.innerHTML = '<div class="col-12"><div class="alert alert-danger text-center">Có lỗi xảy ra khi tải dữ liệu!</div></div>';
                 });
         }
+
+        // Tự động load lại dữ liệu nếu có tham số tìm kiếm trên URL
+        document.addEventListener("DOMContentLoaded", function () {
+            let urlParams = new URLSearchParams(window.location.search);
+            let hasSearch = urlParams.has('searchString') || urlParams.has('capDo') || urlParams.has('rating');
+
+            if (hasSearch) {
+                let btn = document.querySelector('.filter-nav .nav-link');
+                loadCourses(0, btn);
+            }
+        });
     </script>
 }

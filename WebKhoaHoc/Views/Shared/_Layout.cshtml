@@ -24,7 +24,6 @@
             .clinical-navbar {
                 background-color: #1e293b !important;
                 box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-                /* Đảm bảo Navbar nằm trên cùng và không bị vướn */
                 position: sticky;
                 top: 0;
                 z-index: 1030;
@@ -63,9 +62,9 @@
                 border-radius: 12px;
                 box-shadow: 0 10px 25px rgba(0,0,0,0.15);
                 border: 1px solid #e2e8f0;
-                padding: 1.5rem;
+                padding: 0;
                 margin-top: 10px;
-                z-index: 1040; /* Đảm bảo menu xổ xuống không bị khuất */
+                z-index: 1040;
             }
 
             .dropdown-mega .dropdown-item {
@@ -74,6 +73,7 @@
                 border-radius: 6px;
                 color: #475569;
                 transition: all 0.2s;
+                white-space: normal; /* Cho phép xuống dòng nếu chữ dài */
             }
 
                 .dropdown-mega .dropdown-item:hover {
@@ -82,11 +82,12 @@
                 }
 
             .dropdown-mega .category-title {
-                font-size: 0.9rem;
+                font-size: 0.85rem;
                 color: #3b82f6;
                 font-weight: 700;
-                margin-bottom: 10px;
-                padding-left: 1rem;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+                margin-bottom: 15px;
             }
 
             /* Dropdown của User */
@@ -307,43 +308,80 @@
                 <div class="collapse navbar-collapse" id="navbarNav">
                     <ul class="navbar-nav ms-auto align-items-center">
 
-                        <!-- MEGA MENU DANH MỤC KHÓA HỌC -->
+                        <!-- MEGA MENU DANH MỤC KHÓA HỌC (LẤY TỪ DB 100%) -->
                         <li class="nav-item dropdown dropdown-mega">
                             <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
                                 <i class="fa-solid fa-layer-group text-info me-1"></i> Danh Mục
                             </a>
-                            <div class="dropdown-menu">
+                            <div class="dropdown-menu overflow-hidden">
                                 <div class="row g-0">
-                                    <!-- Cột Chủ đề chính -->
-                                    <div class="col-md-5 border-end pe-3">
-                                        <div class="category-title">CHỦ ĐỀ CHUYÊN MÔN</div>
-                                        <ul class="list-unstyled mb-0">
-                                            <li><a class="dropdown-item" href="#">Bán hàng & Khách hàng</a></li>
-                                            <li><a class="dropdown-item" href="#">Con người & Lãnh đạo</a></li>
-                                            <li><a class="dropdown-item" href="#">Công nghệ & Dữ liệu</a></li>
-                                            <li><a class="dropdown-item" href="#">Marketing & Truyền thông</a></li>
-                                            <li><a class="dropdown-item" href="#">Quản trị & Vận hành</a></li>
-                                            <li><a class="dropdown-item" href="#">Tài chính & Pháp lý</a></li>
+                                    <!-- Cột Chủ đề chính (Lấy 5 danh mục đầu tiên) -->
+                                    <div class="col-md-5 border-end p-4 bg-light bg-opacity-50">
+                                        <div class="category-title">Chủ đề chuyên môn</div>
+                                        <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
+                                            @inject WebKhoaHoc.Data.AppDbContext _context
+                                            @{
+                                                var allDanhMucs = _context.DanhMucs.Where(d => d.HienThi == true).ToList();
+                                                var col1 = allDanhMucs.Take(5).ToList();
+                                                var col2 = allDanhMucs.Skip(5).Take(6).ToList(); // Cột lĩnh vực nổi bật lấy tiếp
+                                            }
+
+                                            @foreach (var dm in col1)
+                                            {
+                                                <li>
+                                                    <a class="dropdown-item rounded-2 px-3 py-2 fw-medium" href="/DanhMuc/ChiTiet/@dm.Id">
+                                                        <i class="fa-solid fa-chevron-right text-muted me-2" style="font-size: 0.7rem;"></i> @dm.TenDanhMuc
+                                                    </a>
+                                                </li>
+                                            }
+
+                                            @if (allDanhMucs.Count > 5)
+                                            {
+                                                <li class="mt-2">
+                                                    <a href="/Home/Index" class="text-decoration-none fw-bold text-primary small ps-3">
+                                                        Xem tất cả danh mục <i class="fa-solid fa-arrow-right ms-1"></i>
+                                                    </a>
+                                                </li>
+                                            }
                                         </ul>
                                     </div>
-                                    <!-- Cột Lĩnh vực con -->
-                                    <div class="col-md-7 ps-4">
-                                        <div class="category-title text-dark">LĨNH VỰC NỔI BẬT</div>
-                                        <div class="row">
-                                            <div class="col-sm-6">
-                                                <ul class="list-unstyled">
-                                                    <li><a class="dropdown-item text-muted" href="#" style="font-size: 0.85rem;">Kỹ năng bán hàng & chốt đơn</a></li>
-                                                    <li><a class="dropdown-item text-muted" href="#" style="font-size: 0.85rem;">Quản lý pipeline & công cụ</a></li>
-                                                    <li><a class="dropdown-item text-muted" href="#" style="font-size: 0.85rem;">Lập trình C# cơ bản</a></li>
-                                                </ul>
-                                            </div>
-                                            <div class="col-sm-6">
-                                                <ul class="list-unstyled">
-                                                    <li><a class="dropdown-item text-muted" href="#" style="font-size: 0.85rem;">Nền tảng tư duy & chiến lược</a></li>
-                                                    <li><a class="dropdown-item text-muted" href="#" style="font-size: 0.85rem;">Quản lý mối quan hệ khách hàng</a></li>
-                                                    <li><a class="dropdown-item text-muted" href="#" style="font-size: 0.85rem;">Phân tích dữ liệu Data</a></li>
-                                                </ul>
-                                            </div>
+
+                                    <!-- Cột Lĩnh vực con (Lấy các danh mục tiếp theo) -->
+                                    <div class="col-md-7 p-4">
+                                        <div class="category-title text-dark">Lĩnh vực nổi bật</div>
+                                        <div class="row g-3">
+                                            @if (col2.Any())
+                                            {
+                                                <div class="col-sm-6">
+                                                    <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+                                                        @foreach (var dm in col2.Take(3))
+                                                        {
+                                                            <li>
+                                                                <a class="dropdown-item text-muted rounded-2 px-3 py-2 text-wrap" href="/DanhMuc/ChiTiet/@dm.Id" style="font-size: 0.85rem;">
+                                                                    @dm.TenDanhMuc
+                                                                </a>
+                                                            </li>
+                                                        }
+                                                    </ul>
+                                                </div>
+                                                <div class="col-sm-6">
+                                                    <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+                                                        @foreach (var dm in col2.Skip(3))
+                                                        {
+                                                            <li>
+                                                                <a class="dropdown-item text-muted rounded-2 px-3 py-2 text-wrap" href="/DanhMuc/ChiTiet/@dm.Id" style="font-size: 0.85rem;">
+                                                                    @dm.TenDanhMuc
+                                                                </a>
+                                                            </li>
+                                                        }
+                                                    </ul>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <!-- Nếu ít danh mục quá thì hiện câu thông báo -->
+                                                <div class="col-12 text-muted small fst-italic px-3">Đang cập nhật thêm lĩnh vực...</div>
+                                            }
                                         </div>
                                     </div>
                                 </div>
@@ -405,8 +443,13 @@
                                         <li><a class="dropdown-item py-2 fw-bold text-primary rounded-2" href="/Admin/Dashboard"><i class="fa-solid fa-chart-line fa-fw me-2"></i> Trang Quản Trị</a></li>
                                         <li><hr class="dropdown-divider opacity-25"></li>
                                     }
+                                    <!-- Tìm đến đoạn này trong _Layout.cshtml -->
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile"><i class="fa-regular fa-id-badge fa-fw me-2 text-secondary"></i> Hồ sơ cá nhân</a></li>
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/KhoaHocCuaToi"><i class="fa-solid fa-book-open fa-fw me-2 text-success"></i> Khóa học của tôi</a></li>
+
+                                    <!-- THÊM DÒNG NÀY VÀO -->
+                                    <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/LichSuDonHang"><i class="fa-solid fa-receipt fa-fw me-2 text-warning"></i> Lịch sử đơn hàng</a></li>
+
                                     <li><hr class="dropdown-divider opacity-25"></li>
                                     <li><a class="dropdown-item text-danger fw-bold py-2 rounded-2" href="/Auth/Logout"><i class="fa-solid fa-arrow-right-from-bracket fa-fw me-2"></i> Đăng xuất</a></li>
                                 </ul>

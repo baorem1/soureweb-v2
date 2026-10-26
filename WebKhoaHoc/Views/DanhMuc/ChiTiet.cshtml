@@ -49,6 +49,45 @@
             border-color: #2563eb;
             color: #2563eb;
         }
+
+    /* CSS bổ sung cho Course Card */
+    .course-card {
+        border-radius: 12px;
+        overflow: hidden;
+        transition: all 0.3s ease;
+    }
+
+        .course-card:hover {
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
+            transform: translateY(-3px);
+        }
+
+    .course-img-wrapper {
+        position: relative;
+        padding-top: 56.25%; /* 16:9 */
+        overflow: hidden;
+        background-color: #f1f5f9;
+    }
+
+        .course-img-wrapper img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+    .course-badge {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        color: white;
+        font-size: 0.75rem;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
 </style>
 
 <div class="container py-5">
@@ -63,6 +102,50 @@
     <div class="row">
         <!-- CỘT TRÁI: BỘ LỌC (SIDEBAR) -->
         <div class="col-lg-3 mb-4">
+
+            <!-- FORM LỌC VÀ TÌM KIẾM -->
+            <form method="get" action="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="filter-card p-4 mb-4">
+                <div class="filter-title">Tìm kiếm & Lọc</div>
+
+                <!-- Giữ lại trạng thái sắp xếp khi bấm lọc -->
+                <input type="hidden" name="sortOrder" value="@ViewBag.CurrentSort" />
+
+                <!-- Tìm kiếm từ khóa -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-muted small">Từ khóa</label>
+                    <div class="input-group">
+                        <input type="text" name="searchString" class="form-control" placeholder="Tên khóa học, giảng viên..." value="@ViewBag.SearchString">
+                        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-search"></i></button>
+                    </div>
+                </div>
+
+                <!-- Lọc cấp độ -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-muted small">Cấp độ</label>
+                    <select name="capDo" class="form-select">
+                        <option value="">Tất cả cấp độ</option>
+                        <option value="0" selected="@(ViewBag.CapDo == 0)">Cơ bản</option>
+                        <option value="1" selected="@(ViewBag.CapDo == 1)">Trung cấp</option>
+                        <option value="2" selected="@(ViewBag.CapDo == 2)">Nâng cao</option>
+                    </select>
+                </div>
+
+                <!-- Lọc đánh giá -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold text-muted small">Đánh giá</label>
+                    <select name="rating" class="form-select">
+                        <option value="">Tất cả đánh giá</option>
+                        <option value="5" selected="@(ViewBag.Rating == 5)">5 Sao ⭐</option>
+                        <option value="4" selected="@(ViewBag.Rating == 4)">Từ 4 Sao ⭐</option>
+                        <option value="3" selected="@(ViewBag.Rating == 3)">Từ 3 Sao ⭐</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm">Áp Dụng Bộ Lọc</button>
+                <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="btn btn-link w-100 text-muted btn-sm mt-2 text-decoration-none">Xóa tất cả bộ lọc</a>
+            </form>
+
+            <!-- DANH MỤC KHÓA HỌC -->
             <div class="filter-card p-4 mb-4">
                 <div class="filter-title">Danh mục khóa học</div>
                 <div class="d-flex flex-column">
@@ -79,7 +162,7 @@
                 </div>
             </div>
 
-            <!-- Bộ lọc giá (Demo giao diện) -->
+            <!-- BỘ LỌC GIÁ (Cần bổ sung logic vào Controller nếu muốn hoạt động) -->
             <div class="filter-card p-4">
                 <div class="filter-title">Mức giá</div>
                 <div class="form-check mb-2">
@@ -95,6 +178,7 @@
                     <label class="form-check-label" for="pricePaid">Có phí</label>
                 </div>
             </div>
+
         </div>
 
         <!-- CỘT PHẢI: DANH SÁCH KHÓA HỌC -->
@@ -102,13 +186,14 @@
             <!-- Thanh sắp xếp -->
             <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3 flex-wrap gap-2">
                 <div class="d-flex gap-2">
-                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=popular"
+                    <!-- Nối thêm các tham số lọc hiện tại vào link sắp xếp để không bị mất bộ lọc -->
+                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=popular&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
                        class="sort-btn @(ViewBag.CurrentSort == null || ViewBag.CurrentSort == "popular" ? "active" : "")">Phổ biến nhất</a>
 
-                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=rating"
+                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=rating&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
                        class="sort-btn @(ViewBag.CurrentSort == "rating" ? "active" : "")">Rating cao nhất</a>
 
-                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=newest"
+                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=newest&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
                        class="sort-btn @(ViewBag.CurrentSort == "newest" ? "active" : "")">Mới nhất</a>
                 </div>
                 <div class="fw-bold text-dark">
@@ -123,7 +208,7 @@
                     foreach (var item in Model)
                     {
                         <div class="col-md-6 col-xl-4">
-                            <div class="course-card h-100 d-flex flex-column shadow-sm border-0">
+                            <div class="course-card h-100 d-flex flex-column shadow-sm border-0 bg-white">
                                 <div class="course-img-wrapper">
                                     <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + item.TenKhoaHoc : item.AnhBia)" alt="@item.TenKhoaHoc">
 
@@ -154,12 +239,10 @@
                                                 }
                                                 else if (i == saoDay && saoLe == 1)
                                                 {
-
                                                     <i class="bi bi-star-half"></i>
                                                 }
                                                 else
                                                 {
-
                                                     <i class="bi bi-star"></i>
                                                 }
                                             }
@@ -191,9 +274,11 @@
                 else
                 {
                     <div class="col-12">
-                        <div class="alert alert-warning text-center py-4">
-                            <i class="bi bi-info-circle fs-4 mb-2 d-block"></i>
-                            Chưa có khóa học nào trong danh mục này.
+                        <div class="alert alert-warning text-center py-5 shadow-sm rounded-4">
+                            <i class="bi bi-search fs-1 mb-3 d-block text-muted"></i>
+                            <h5 class="fw-bold">Không tìm thấy khóa học nào!</h5>
+                            <p class="mb-0">Thử thay đổi từ khóa hoặc bộ lọc của bạn xem sao nhé.</p>
+                            <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="btn btn-outline-primary mt-3 rounded-pill px-4">Xóa Bộ Lọc</a>
                         </div>
                     </div>
                 }

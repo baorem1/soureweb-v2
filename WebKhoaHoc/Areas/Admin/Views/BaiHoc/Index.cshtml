@@ -32,8 +32,9 @@
                 <th width="5%">Bài</th>
                 <th width="25%">Tiêu đề</th>
                 <th width="10%">Video</th>
-                <th width="25%">Tài liệu</th>
+                <th width="20%">Tài liệu</th>
                 <th width="10%">Thời lượng</th>
+                <th width="10%">Học thử</th> <!-- Cột hiển thị trạng thái học thử -->
                 <th width="10%" class="text-end">Thao tác</th>
             </tr>
         </thead>
@@ -67,11 +68,21 @@
                             }
                         </td>
                         <td>@item.ThoiLuong phút</td>
+                        <td>
+                            @if (item.HocThu)
+                            {
+                                <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i> Có</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Không</span>
+                            }
+                        </td>
                         <td class="text-end">
                             <div class="d-flex justify-content-end gap-1">
-                                <!-- Nút Sửa -->
+                                <!-- Nút Sửa (Truyền thêm tham số HocThu dưới dạng chuỗi 'true'/'false') -->
                                 <button class="btn btn-sm btn-primary"
-                                        onclick="openEditModal(@item.Id, '@Html.Raw(item.TieuDe.Replace("'", "\\'"))', '@Html.Raw(item.VideoUrl)', '@Html.Raw(item.NoiDung?.Replace("'", "\\'").Replace("\n", "\\n"))', @item.ThoiLuong)">
+                                        onclick="openEditModal(@item.Id, '@Html.Raw(item.TieuDe.Replace("'", "\\'"))', '@Html.Raw(item.VideoUrl)', '@Html.Raw(item.NoiDung?.Replace("'", "\\'").Replace("\n", "\\n"))', @item.ThoiLuong, '@item.HocThu.ToString().ToLower()')">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
 
@@ -89,7 +100,7 @@
             }
             else
             {
-                <tr><td colspan="6" class="text-center text-muted py-4">Chưa có bài học nào.</td></tr>
+                <tr><td colspan="7" class="text-center text-muted py-4">Chưa có bài học nào.</td></tr>
             }
         </tbody>
     </table>
@@ -125,6 +136,10 @@
                 <div class="mb-3">
                     <label class="form-label fw-bold">Thời lượng (Phút) (*)</label>
                     <input type="number" name="thoiLuong" class="form-control" value="10" min="1" required>
+                </div>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="hocThu" value="true" id="add_hocThu">
+                    <label class="form-check-label fw-bold text-success" for="add_hocThu">Cho phép học thử miễn phí</label>
                 </div>
             </div>
             <div class="modal-footer border-top-0 pt-0">
@@ -167,6 +182,10 @@
                     <label class="form-label fw-bold">Thời lượng (Phút) (*)</label>
                     <input type="number" name="thoiLuong" id="edit_thoiluong" class="form-control" min="1" required>
                 </div>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="hocThu" value="true" id="edit_hocThu">
+                    <label class="form-check-label fw-bold text-success" for="edit_hocThu">Cho phép học thử miễn phí</label>
+                </div>
             </div>
             <div class="modal-footer border-top-0 pt-0">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
@@ -178,12 +197,16 @@
 
 @section Scripts {
     <script>
-        function openEditModal(id, tieude, video, noidung, thoiluong) {
+        // Cập nhật hàm openEditModal để nhận thêm tham số hocThu
+        function openEditModal(id, tieude, video, noidung, thoiluong, hocThu) {
             document.getElementById('edit_id').value = id;
             document.getElementById('edit_tieude').value = tieude;
             document.getElementById('edit_video').value = video;
             document.getElementById('edit_noidung').value = noidung;
             document.getElementById('edit_thoiluong').value = thoiluong;
+
+            // Gán trạng thái cho checkbox Học thử
+            document.getElementById('edit_hocThu').checked = (hocThu === 'true');
 
             var editModal = new bootstrap.Modal(document.getElementById('editModal'));
             editModal.show();

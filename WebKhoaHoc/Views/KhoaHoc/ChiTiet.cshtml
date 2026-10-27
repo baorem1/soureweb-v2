@@ -3,6 +3,9 @@
     ViewData["Title"] = Model.TenKhoaHoc;
     var danhGias = ViewBag.DanhGias as List<WebKhoaHoc.Models.DanhGia>;
     bool daMua = ViewBag.DaMua != null && (bool)ViewBag.DaMua;
+
+    // Tìm bài học thử đầu tiên (nếu có)
+    var baiHocThu = Model.ChuongHocs?.SelectMany(c => c.BaiHocs).FirstOrDefault(b => b.HocThu);
 }
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
@@ -184,6 +187,10 @@
                                         <div class="lesson-item">
                                             <i class="bi bi-play-circle"></i>
                                             <span>@bai.TieuDe</span>
+                                            @if (bai.HocThu)
+                                            {
+                                                <span class="badge bg-success ms-2" style="font-size: 0.65rem;">Học thử</span>
+                                            }
                                             <span class="ms-auto text-muted small">@bai.ThoiLuong phút</span>
                                         </div>
                                     }
@@ -296,7 +303,14 @@
 
                     <!-- Giá bán -->
                     <div class="mb-4">
-                        @if (Model.GiaKhuyenMai.HasValue && Model.GiaKhuyenMai > 0 && Model.GiaKhuyenMai < Model.GiaGoc)
+                        @if (Model.LaMienPhi || Model.GiaBan == 0)
+                        {
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <h2 class="text-success fw-bold mb-0">Miễn phí</h2>
+                                <span class="badge bg-success fs-6">Free</span>
+                            </div>
+                        }
+                        else if (Model.GiaKhuyenMai.HasValue && Model.GiaKhuyenMai > 0 && Model.GiaKhuyenMai < Model.GiaGoc)
                         {
                             <div class="d-flex align-items-center gap-3 mb-2">
                                 <h2 class="text-danger fw-bold mb-0">@String.Format("{0:N0}đ", Model.GiaKhuyenMai)</h2>
@@ -313,16 +327,30 @@
                         }
                     </div>
 
-                    <!-- Nút Thêm vào giỏ -->
+                    <!-- Nút Đăng ký / Thêm vào giỏ -->
                     @if (!daMua)
                     {
-                        <form action="/GioHang/Them" method="post">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="khoaHocId" value="@Model.Id" />
-                            <button type="submit" class="btn btn-add-cart w-100 mb-3">
-                                <i class="bi bi-cart-plus me-2"></i> Thêm vào giỏ hàng
-                            </button>
-                        </form>
+                        @if (Model.LaMienPhi || Model.GiaBan == 0)
+                        {
+                            <!-- Nút Đăng ký học miễn phí -->
+                            <form action="/GioHang/DangKyMienPhi" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="khoaHocId" value="@Model.Id" />
+                                <button type="submit" class="btn btn-success w-100 fw-bold py-3 rounded-3 mb-3 text-white fs-5 shadow-sm">
+                                    <i class="bi bi-play-circle-fill me-2"></i> Học Ngay (Miễn phí)
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form action="/GioHang/Them" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="khoaHocId" value="@Model.Id" />
+                                <button type="submit" class="btn btn-add-cart w-100 mb-3">
+                                    <i class="bi bi-cart-plus me-2"></i> Thêm vào giỏ hàng
+                                </button>
+                            </form>
+                        }
                     }
                     else
                     {
@@ -331,9 +359,19 @@
                         </a>
                     }
 
-                    <button class="btn btn-outline-danger w-100 fw-bold py-3 rounded-3 mb-4">
-                        Học thử miễn phí
-                    </button>
+                    <!-- NÚT HỌC THỬ (ĐÃ CẬP NHẬT LOGIC) -->
+                    @if (baiHocThu != null)
+                    {
+                        <a href="/HocTap/Index/@Model.Id?baiHocId=@baiHocThu.Id" class="btn btn-outline-danger w-100 fw-bold py-3 rounded-3 mb-4">
+                            <i class="bi bi-play-circle me-2"></i> Học thử miễn phí
+                        </a>
+                    }
+                    else
+                    {
+                        <button class="btn btn-outline-secondary w-100 fw-bold py-3 rounded-3 mb-4" disabled title="Khóa học này chưa có bài học thử">
+                            <i class="bi bi-lock me-2"></i> Chưa có bài học thử
+                        </button>
+                    }
 
                     <!-- Quyền lợi khóa học -->
                     <h6 class="fw-bold mb-3">Khóa học bao gồm:</h6>

@@ -67,14 +67,24 @@
                 </select>
             </div>
 
+            <!-- KHU VỰC GIÁ VÀ MIỄN PHÍ -->
+            <div class="col-md-12 mb-3">
+                <div class="form-check form-switch bg-light p-3 rounded border">
+                    <input class="form-check-input ms-0 me-2" type="checkbox" name="LaMienPhi" value="true" id="laMienPhi" onchange="togglePriceInputs()">
+                    <label class="form-check-label fw-bold text-success" for="laMienPhi">
+                        <i class="fa-solid fa-gift me-1"></i> Đây là khóa học MIỄN PHÍ (Giá sẽ tự động về 0)
+                    </label>
+                </div>
+            </div>
+
             <div class="col-md-6 mb-3">
                 <label class="form-label fw-bold">Giá Gốc (VNĐ) <span class="text-danger">*</span></label>
-                <input type="number" class="form-control" name="GiaGoc" required placeholder="VD: 1000000">
+                <input type="number" class="form-control" id="giaGoc" name="GiaGoc" required placeholder="VD: 1000000">
             </div>
 
             <div class="col-md-6 mb-3">
                 <label class="form-label fw-bold">Giá Khuyến Mãi (VNĐ)</label>
-                <input type="number" class="form-control" name="GiaKhuyenMai" placeholder="Để trống nếu không giảm giá">
+                <input type="number" class="form-control" id="giaKhuyenMai" name="GiaKhuyenMai" placeholder="Để trống nếu không giảm giá">
             </div>
 
             <div class="col-12 mb-3">
@@ -82,13 +92,11 @@
                 <textarea class="form-control" name="MoTaNgan" rows="2" placeholder="Tóm tắt nội dung..."></textarea>
             </div>
 
-            <!-- BỔ SUNG: Tổng thời lượng -->
             <div class="col-md-6 mb-3">
                 <label class="form-label fw-bold">Tổng thời lượng (Phút)</label>
                 <input type="number" class="form-control" name="ThoiLuong" value="0" placeholder="VD: 120">
             </div>
 
-            <!-- BỔ SUNG: Mô tả chi tiết -->
             <div class="col-12 mb-3">
                 <label class="form-label fw-bold">Mô Tả Chi Tiết Khóa Học</label>
                 <textarea class="form-control" name="MoTaChiTiet" rows="4" placeholder="Giới thiệu chi tiết về khóa học, lộ trình, quyền lợi..."></textarea>
@@ -117,6 +125,7 @@
 
 @section Scripts {
     <script>
+        // Hàm tự động tạo Slug
         function generateSlug() {
             let title = document.getElementById('tenKhoaHoc').value;
             let slug = title.toLowerCase();
@@ -130,5 +139,22 @@
             slug = slug.replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-');
             document.getElementById('slug').value = slug;
         }
+
+        // Hàm ẩn/hiện ô nhập giá khi tick Miễn phí
+        function togglePriceInputs() {
+            let isFree = document.getElementById('laMienPhi').checked;
+            let inputGiaGoc = document.getElementById('giaGoc');
+            let inputGiaKhuyenMai = document.getElementById('giaKhuyenMai');
+
+            if (isFree) {
+                inputGiaGoc.value = 0;
+                inputGiaKhuyenMai.value = '';
+                inputGiaGoc.disabled = true;
+                inputGiaKhuyenMai.disabled = true;
+            } else {
+                inputGiaGoc.disabled = false;
+                inputGiaKhuyenMai.disabled = false;
+            }
+        }
     </script>
-}   
+}

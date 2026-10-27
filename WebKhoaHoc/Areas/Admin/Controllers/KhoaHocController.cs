@@ -79,6 +79,14 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
             if (ModelState.IsValid)
             {
+                // Xử lý logic Miễn phí
+                model.LaMienPhi = Request.Form["LaMienPhi"].ToString().ToLower() == "true";
+                if (model.LaMienPhi)
+                {
+                    model.GiaGoc = 0;
+                    model.GiaKhuyenMai = 0;
+                }
+
                 if (fileAnhBia != null) model.AnhBia = await UploadImage(fileAnhBia);
 
                 if (string.IsNullOrEmpty(model.Slug))
@@ -124,6 +132,14 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 var kh = await _context.KhoaHocs.FindAsync(model.Id);
                 if (kh != null)
                 {
+                    // Xử lý logic Miễn phí
+                    model.LaMienPhi = Request.Form["LaMienPhi"].ToString().ToLower() == "true";
+                    if (model.LaMienPhi)
+                    {
+                        model.GiaGoc = 0;
+                        model.GiaKhuyenMai = 0;
+                    }
+
                     kh.TenKhoaHoc = model.TenKhoaHoc;
                     kh.Slug = model.Slug;
                     kh.MoTaNgan = model.MoTaNgan;
@@ -131,6 +147,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     kh.ThoiLuong = model.ThoiLuong;
                     kh.GiaGoc = model.GiaGoc;
                     kh.GiaKhuyenMai = model.GiaKhuyenMai;
+                    kh.LaMienPhi = model.LaMienPhi; // Lưu trạng thái miễn phí
                     kh.DanhMucId = model.DanhMucId;
                     kh.GiangVienId = model.GiangVienId;
                     kh.CapDo = model.CapDo;

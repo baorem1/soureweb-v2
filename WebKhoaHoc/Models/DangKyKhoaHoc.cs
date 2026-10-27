@@ -17,6 +17,8 @@ namespace WebKhoaHoc.Models
 
         [Display(Name = "Ngày đăng ký")]
         public DateTime NgayDangKy { get; set; } = DateTime.Now;
+        [Display(Name = "Bài học cuối cùng")]
+        public int? BaiHocCuoiCungId { get; set; }
 
         public int? DonHangId { get; set; }
 

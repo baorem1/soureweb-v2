@@ -333,7 +333,8 @@ namespace WebKhoaHoc.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("DonGia")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<int>("DonHangId")
                         .HasColumnType("int");
@@ -383,6 +384,9 @@ namespace WebKhoaHoc.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("BaiHocCuoiCungId")
+                        .HasColumnType("int");
 
                     b.Property<int?>("DonHangId")
                         .HasColumnType("int");
@@ -523,13 +527,16 @@ namespace WebKhoaHoc.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SoTienGiam")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<decimal>("ThanhTien")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<decimal>("TongTien")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<int>("TrangThai")
                         .HasColumnType("int");
@@ -682,13 +689,18 @@ namespace WebKhoaHoc.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("GiaGoc")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<decimal?>("GiaKhuyenMai")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<int>("GiangVienId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("LaMienPhi")
+                        .HasColumnType("bit");
 
                     b.Property<string>("MoTaChiTiet")
                         .HasColumnType("nvarchar(max)");

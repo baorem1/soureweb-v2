@@ -64,7 +64,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // POST: Thêm Bài học mới
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(int chuongId, string tieuDe, string videoUrl, string noiDung, int thoiLuong, IFormFile? fileTaiLieu)
+        public async Task<IActionResult> Create(int chuongId, string tieuDe, string videoUrl, string noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieu)
         {
             if (string.IsNullOrEmpty(tieuDe))
             {
@@ -81,6 +81,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 VideoUrl = videoUrl,
                 NoiDung = noiDung,
                 ThoiLuong = thoiLuong,
+                HocThu = hocThu, // LƯU TRẠNG THÁI HỌC THỬ
                 ThuTu = _context.BaiHocs.Count(b => b.ChuongHocId == chuongId) + 1
             };
 
@@ -108,7 +109,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // POST: Cập nhật Bài học (SỬA)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, int chuongId, string tieuDe, string videoUrl, string noiDung, int thoiLuong, IFormFile? fileTaiLieuMoi)
+        public async Task<IActionResult> Edit(int id, int chuongId, string tieuDe, string videoUrl, string noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieuMoi)
         {
             var baiHoc = await _context.BaiHocs.Include(b => b.TaiLieus).FirstOrDefaultAsync(b => b.Id == id);
             if (baiHoc != null)
@@ -117,6 +118,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 baiHoc.VideoUrl = videoUrl;
                 baiHoc.NoiDung = string.IsNullOrEmpty(noiDung) ? " " : noiDung;
                 baiHoc.ThoiLuong = thoiLuong;
+                baiHoc.HocThu = hocThu; // CẬP NHẬT TRẠNG THÁI HỌC THỬ
 
                 // Nếu có upload tài liệu mới thì thay thế tài liệu cũ
                 if (fileTaiLieuMoi != null)

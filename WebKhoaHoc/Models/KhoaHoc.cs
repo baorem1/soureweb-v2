@@ -57,6 +57,8 @@ namespace WebKhoaHoc.Models
 
         [Display(Name = "Giảng viên")]
         public int GiangVienId { get; set; }
+        [Display(Name = "Khóa học miễn phí")]
+        public bool LaMienPhi { get; set; } = false;
 
         [ForeignKey("DanhMucId")]
         public virtual DanhMuc DanhMuc { get; set; }

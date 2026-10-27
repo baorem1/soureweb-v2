@@ -56,9 +56,11 @@ namespace WebKhoaHoc.Controllers
             ViewBag.CapDo = capDo;
             ViewBag.TenCapDo = tenCapDo;
 
-            // Lấy danh sách khóa học đã mua
+            // Lấy danh sách khóa học đã mua kèm theo danh sách Chương, Bài học để tính %
             var myCourses = await _context.DangKyKhoaHocs
                 .Include(d => d.KhoaHoc)
+                    .ThenInclude(k => k.ChuongHocs)
+                        .ThenInclude(c => c.BaiHocs)
                 .Where(d => d.UserId == user.Id)
                 .OrderByDescending(d => d.NgayDangKy)
                 .ToListAsync();
@@ -136,15 +138,30 @@ namespace WebKhoaHoc.Controllers
         public async Task<IActionResult> KhoaHocCuaToi()
         {
             var user = await _userManager.GetUserAsync(User);
+
+            // Include thêm Chương và Bài học để đếm tổng số bài
             var myCourses = _context.DangKyKhoaHocs
                 .Include(d => d.KhoaHoc)
+                    .ThenInclude(k => k.ChuongHocs)
+                        .ThenInclude(c => c.BaiHocs)
                 .Where(d => d.UserId == user.Id)
                 .ToList();
+
+            // Tính % tiến độ cho từng khóa học
+            var tienDos = new Dictionary<int, int>();
+            foreach (var item in myCourses)
+            {
+                int tongSoBai = item.KhoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs).Count();
+                int soBaiDaHoc = _context.TienDoHocs.Count(t => t.UserId == user.Id && t.DaHoanThanh == true && t.BaiHoc.ChuongHoc.KhoaHocId == item.KhoaHocId);
+                int phanTram = tongSoBai > 0 ? (soBaiDaHoc * 100 / tongSoBai) : 0;
+                tienDos[item.KhoaHocId] = phanTram;
+            }
+            ViewBag.TienDos = tienDos;
 
             return View(myCourses);
         }
 
-        // 4. Xem lịch sử mua hàng (MỚI THÊM)
+        // 4. Xem lịch sử mua hàng
         public async Task<IActionResult> LichSuDonHang()
         {
             var user = await _userManager.GetUserAsync(User);

@@ -4,6 +4,8 @@
     var currentBaiHoc = ViewBag.CurrentBaiHoc as WebKhoaHoc.Models.BaiHoc;
     var daHocXong = ViewBag.DaHocXong as List<int>;
     var tatCaBaiHoc = ViewBag.TatCaBaiHoc as List<WebKhoaHoc.Models.BaiHoc>;
+    bool daMua = ViewBag.DaMua != null && (bool)ViewBag.DaMua;
+    int phanTram = ViewBag.PhanTram != null ? (int)ViewBag.PhanTram : 0;
 }
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
@@ -68,6 +70,22 @@
         </div>
     </div>
 
+    <!-- THANH TIẾN ĐỘ -->
+    @if (daMua)
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold text-dark small"><i class="bi bi-graph-up-arrow text-primary me-1"></i> Tiến độ khóa học</span>
+                <span class="fw-bold text-primary">@phanTram%</span>
+            </div>
+            <div class="progress" style="height: 10px; border-radius: 10px;">
+                <div class="progress-bar bg-primary progress-bar-striped progress-bar-animated" role="progressbar"
+                     style="width: @phanTram%; border-radius: 10px;"
+                     aria-valuenow="@phanTram" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+        </div>
+    }
+
     <div class="row">
         <!-- CỘT TRÁI: VIDEO VÀ NỘI DUNG BÀI HỌC -->
         <div class="col-lg-8 mb-4">
@@ -78,7 +96,6 @@
                     <div class="video-container">
                         @if (!string.IsNullOrEmpty(currentBaiHoc.VideoUrl))
                         {
-                            // Lấy ID video từ link youtube để nhúng
                             string videoId = "";
                             if (currentBaiHoc.VideoUrl.Contains("v="))
                             {
@@ -101,26 +118,41 @@
 
                     <!-- Tên bài học & Nút đánh dấu -->
                     <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
-                        <h5 class="fw-bold mb-0">@currentBaiHoc.TieuDe</h5>
+                        <h5 class="fw-bold mb-0">
+                            @currentBaiHoc.TieuDe
+                            @if (currentBaiHoc.HocThu && !daMua)
+                            {
+                                <span class="badge bg-success ms-2 fs-6">Đang học thử</span>
+                            }
+                        </h5>
 
-                        @if (daHocXong != null && daHocXong.Contains(currentBaiHoc.Id))
+                        @if (daMua)
                         {
-                            <span class="badge bg-success px-3 py-2 rounded-pill"><i class="bi bi-check-circle me-1"></i> Đã hoàn thành</span>
+                            @if (daHocXong != null && daHocXong.Contains(currentBaiHoc.Id))
+                            {
+                                <span class="badge bg-success px-3 py-2 rounded-pill"><i class="bi bi-check-circle me-1"></i> Đã hoàn thành</span>
+                            }
+                            else
+                            {
+                                <form action="/HocTap/HoanThanhBaiHoc" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="baiHocId" value="@currentBaiHoc.Id" />
+                                    <input type="hidden" name="khoaHocId" value="@khoaHoc.Id" />
+                                    <button type="submit" class="btn btn-primary btn-sm fw-bold rounded-pill px-4">
+                                        Đánh dấu đã học xong
+                                    </button>
+                                </form>
+                            }
                         }
                         else
                         {
-                            <form action="/HocTap/HoanThanhBaiHoc" method="post">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="baiHocId" value="@currentBaiHoc.Id" />
-                                <input type="hidden" name="khoaHocId" value="@khoaHoc.Id" />
-                                <button type="submit" class="btn btn-primary btn-sm fw-bold rounded-pill px-4">
-                                    Đánh dấu đã học xong
-                                </button>
-                            </form>
+                            <a href="/KhoaHoc/ChiTiet/@khoaHoc.Id" class="btn btn-danger btn-sm fw-bold rounded-pill px-4">
+                                <i class="bi bi-cart-plus me-1"></i> Mua khóa học để mở khóa
+                            </a>
                         }
                     </div>
 
-                    <!-- BỔ SUNG: TÀI LIỆU ĐÍNH KÈM -->
+                    <!-- TÀI LIỆU ĐÍNH KÈM -->
                     @if (currentBaiHoc.TaiLieus != null && currentBaiHoc.TaiLieus.Any())
                     {
                         <div class="mb-4 p-3 bg-light rounded-3 border">
@@ -177,17 +209,35 @@
                                     bool isActive = (currentBaiHoc != null && currentBaiHoc.Id == bai.Id);
                                     bool isDone = (daHocXong != null && daHocXong.Contains(bai.Id));
 
-                                    <a href="/HocTap/Index/@khoaHoc.Id?baiHocId=@bai.Id" class="sidebar-lesson @(isActive ? "active" : "")">
-                                        @if (isDone)
-                                        {
-                                            <i class="bi bi-check-circle-fill text-success lesson-icon"></i>
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-play-circle lesson-icon"></i>
-                                        }
-                                        <span class="text-truncate" style="max-width: 85%;">@bai.TieuDe</span>
-                                    </a>
+                                    // Logic Khóa bài học
+                                    if (!daMua && !bai.HocThu)
+                                    {
+                                        // Chưa mua + Không phải bài học thử -> Hiện ổ khóa
+                                        <div class="sidebar-lesson text-muted" style="opacity: 0.6; cursor: not-allowed; background: #f8f9fa;">
+                                            <i class="bi bi-lock-fill lesson-icon"></i>
+                                            <span class="text-truncate" style="max-width: 85%;">@bai.TieuDe</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        // Đã mua HOẶC là bài học thử -> Cho phép click
+                                        <a href="/HocTap/Index/@khoaHoc.Id?baiHocId=@bai.Id" class="sidebar-lesson @(isActive ? "active" : "")">
+                                            @if (isDone)
+                                            {
+                                                <i class="bi bi-check-circle-fill text-success lesson-icon"></i>
+                                            }
+                                            else
+                                            {
+                                                <i class="bi bi-play-circle lesson-icon"></i>
+                                            }
+                                            <span class="text-truncate" style="max-width: 70%;">@bai.TieuDe</span>
+
+                                            @if (bai.HocThu)
+                                            {
+                                                <span class="badge bg-success ms-auto" style="font-size: 0.6rem;">Học thử</span>
+                                            }
+                                        </a>
+                                    }
                                 }
                             }
                         }

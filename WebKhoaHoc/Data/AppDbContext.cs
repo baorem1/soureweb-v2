@@ -17,7 +17,7 @@ namespace WebKhoaHoc.Data
         public DbSet<DanhGia> DanhGias { get; set; }
         public DbSet<DanhMuc> DanhMucs { get; set; }
         public DbSet<DonHang> DonHangs { get; set; }
-        public DbSet<ChiTietDonHang> ChiTietDonHangs { get; set; } // THÊM DÒNG NÀY
+        public DbSet<ChiTietDonHang> ChiTietDonHangs { get; set; }
         public DbSet<GiangVien> GiangViens { get; set; }
         public DbSet<GioHangChiTiet> GioHangChiTiets { get; set; }
         public DbSet<HoiThoai> HoiThoais { get; set; }
@@ -27,5 +27,40 @@ namespace WebKhoaHoc.Data
         public DbSet<TaiLieu> TaiLieus { get; set; }
         public DbSet<TienDoHoc> TienDoHocs { get; set; }
         public DbSet<TinNhan> TinNhans { get; set; }
+
+        // =========================================================
+        // CẤU HÌNH PRECISION CHO CÁC TRƯỜNG DECIMAL
+        // =========================================================
+        protected override void OnModelCreating(ModelBuilder builder)
+        {
+            base.OnModelCreating(builder);
+
+            // Cấu hình cho bảng KhoaHoc
+            builder.Entity<KhoaHoc>()
+                .Property(k => k.GiaGoc)
+                .HasPrecision(18, 0); // 18 chữ số, 0 số thập phân
+
+            builder.Entity<KhoaHoc>()
+                .Property(k => k.GiaKhuyenMai)
+                .HasPrecision(18, 0);
+
+            // Cấu hình cho bảng DonHang
+            builder.Entity<DonHang>()
+                .Property(d => d.TongTien)
+                .HasPrecision(18, 0);
+
+            builder.Entity<DonHang>()
+                .Property(d => d.SoTienGiam)
+                .HasPrecision(18, 0);
+
+            builder.Entity<DonHang>()
+                .Property(d => d.ThanhTien)
+                .HasPrecision(18, 0);
+
+            // Cấu hình cho bảng ChiTietDonHang
+            builder.Entity<ChiTietDonHang>()
+                .Property(c => c.DonGia)
+                .HasPrecision(18, 0);
+        }
     }
 }

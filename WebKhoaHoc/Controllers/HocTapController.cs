@@ -25,47 +25,65 @@ namespace WebKhoaHoc.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
 
-            // 1. Kiểm tra xem user đã mua khóa học này chưa
-            var daMua = _context.DangKyKhoaHocs.Any(d => d.UserId == user.Id && d.KhoaHocId == id);
-            if (!daMua)
-            {
-                TempData["Error"] = "Bạn chưa sở hữu khóa học này!";
-                return RedirectToAction("KhoaHocCuaToi", "Profile");
-            }
-
-            // 2. Lấy thông tin khóa học, chương, bài học VÀ TÀI LIỆU ĐÍNH KÈM
+            // 1. Lấy thông tin khóa học, chương, bài học VÀ TÀI LIỆU ĐÍNH KÈM
             var khoaHoc = _context.KhoaHocs
+                .Include(k => k.GiangVien)
                 .Include(k => k.ChuongHocs)
                     .ThenInclude(c => c.BaiHocs)
-                        .ThenInclude(b => b.TaiLieus) // BẮT BUỘC PHẢI CÓ DÒNG NÀY ĐỂ LẤY TÀI LIỆU
+                        .ThenInclude(b => b.TaiLieus)
                 .FirstOrDefault(k => k.Id == id);
 
             if (khoaHoc == null) return NotFound();
 
-            // 3. Xác định bài học đang xem (nếu không chọn thì lấy bài đầu tiên)
+            // 2. Lấy danh sách tất cả bài học
             var allBaiHocs = khoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs).OrderBy(b => b.ThuTu).ToList();
 
+            // 3. Xác định bài học đang xem (nếu không chọn thì lấy bài đầu tiên)
             BaiHoc currentBaiHoc = null;
             if (baiHocId.HasValue)
             {
                 currentBaiHoc = allBaiHocs.FirstOrDefault(b => b.Id == baiHocId.Value);
             }
-
             if (currentBaiHoc == null && allBaiHocs.Any())
             {
                 currentBaiHoc = allBaiHocs.First();
             }
 
-            // 4. Lấy danh sách các bài đã học xong của user này trong khóa này
+            // 4. KIỂM TRA QUYỀN TRUY CẬP
+            var dangKy = _context.DangKyKhoaHocs.FirstOrDefault(d => d.UserId == user.Id && d.KhoaHocId == id);
+            bool daMua = dangKy != null;
+
+            // Nếu CHƯA MUA VÀ bài đang xem KHÔNG PHẢI là bài học thử -> Đuổi về trang chi tiết
+            if (!daMua && (currentBaiHoc == null || !currentBaiHoc.HocThu))
+            {
+                TempData["Error"] = "Bạn chưa sở hữu khóa học này! Vui lòng đăng ký mua để xem toàn bộ bài học.";
+                return RedirectToAction("ChiTiet", "KhoaHoc", new { id = id });
+            }
+
+            // 5. LƯU BÀI HỌC CUỐI CÙNG (Nếu đã mua khóa học)
+            if (daMua && currentBaiHoc != null)
+            {
+                dangKy.BaiHocCuoiCungId = currentBaiHoc.Id;
+                _context.Update(dangKy);
+                await _context.SaveChangesAsync();
+            }
+
+            // 6. Lấy danh sách các bài đã học xong và tính % tiến độ
             var daHocXong = _context.TienDoHocs
                 .Where(t => t.UserId == user.Id && t.DaHoanThanh == true)
                 .Select(t => t.BaiHocId)
                 .ToList();
 
+            int tongSoBai = allBaiHocs.Count;
+            int soBaiDaHoc = daHocXong.Count(bId => allBaiHocs.Any(b => b.Id == bId));
+            int phanTram = tongSoBai > 0 ? (soBaiDaHoc * 100 / tongSoBai) : 0;
+
             ViewBag.KhoaHoc = khoaHoc;
             ViewBag.CurrentBaiHoc = currentBaiHoc;
             ViewBag.DaHocXong = daHocXong;
             ViewBag.TatCaBaiHoc = allBaiHocs;
+            ViewBag.DaMua = daMua;
+            ViewBag.PhanTram = phanTram;
 
             return View();
         }
@@ -76,6 +94,14 @@ namespace WebKhoaHoc.Controllers
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
+
+            // Chặn người dùng chưa mua không cho đánh dấu
+            var daMua = _context.DangKyKhoaHocs.Any(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
+            if (!daMua)
+            {
+                TempData["Error"] = "Bạn cần mua khóa học để lưu tiến độ!";
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiHocId });
+            }
 
             var tienDo = _context.TienDoHocs
                 .FirstOrDefault(t => t.UserId == user.Id && t.BaiHocId == baiHocId);
@@ -100,8 +126,39 @@ namespace WebKhoaHoc.Controllers
             await _context.SaveChangesAsync();
             TempData["Success"] = "Đã đánh dấu hoàn thành bài học!";
 
-            // Load lại trang học tập
+            // Tự động tìm bài tiếp theo để chuyển
+            var khoaHoc = _context.KhoaHocs
+                .Include(k => k.ChuongHocs)
+                    .ThenInclude(c => c.BaiHocs)
+                .FirstOrDefault(k => k.Id == khoaHocId);
+
+            var allBai = khoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs).OrderBy(b => b.ThuTu).ToList();
+            var baiTiepTheo = allBai.SkipWhile(b => b.Id != baiHocId).Skip(1).FirstOrDefault();
+
+            if (baiTiepTheo != null)
+            {
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiTiepTheo.Id });
+            }
+
             return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiHocId });
+        }
+
+        // GET: Hàm xử lý nút "Tiếp tục học" từ trang Khóa học của tôi
+        public async Task<IActionResult> TiepTucHoc(int khoaHocId)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            var dangKy = _context.DangKyKhoaHocs.FirstOrDefault(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
+            if (dangKy == null) return RedirectToAction("KhoaHocCuaToi", "Profile");
+
+            // Nếu đã có bài học cuối cùng thì vào bài đó, nếu chưa thì vào bài đầu tiên
+            if (dangKy.BaiHocCuoiCungId.HasValue)
+            {
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = dangKy.BaiHocCuoiCungId.Value });
+            }
+
+            return RedirectToAction("Index", new { id = khoaHocId });
         }
     }
 }

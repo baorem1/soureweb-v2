@@ -95,7 +95,7 @@
                 </div>
             </div>
 
-            <!-- Khóa học của tôi -->
+            <!-- Khóa học của tôi (Bản thu gọn) -->
             <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h5 class="fw-bold text-dark mb-0">Khóa Học Của Tôi</h5>
@@ -105,16 +105,27 @@
                 <div class="row g-3">
                     @if (ViewBag.MyCourses != null)
                     {
-                        foreach (var item in ViewBag.MyCourses as List<WebKhoaHoc.Models.DangKyKhoaHoc>)
+                        var myCourses = ViewBag.MyCourses as List<WebKhoaHoc.Models.DangKyKhoaHoc>;
+                        foreach (var item in myCourses.Take(4)) // Chỉ hiện 4 khóa gần nhất
                         {
+                            // Tính % tiến độ nhanh cho từng khóa
+                            int tongSoBai = item.KhoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs).Count();
+                            int soBaiDaHoc = item.KhoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs)
+                                .Count(b => b.TienDoHocs != null && b.TienDoHocs.Any(t => t.UserId == Model.Id && t.DaHoanThanh));
+                            int phanTram = tongSoBai > 0 ? (soBaiDaHoc * 100 / tongSoBai) : 0;
+
                             <div class="col-md-6">
                                 <div class="card border-0 bg-light rounded-4 p-3 h-100">
-                                    <div class="d-flex align-items-center">
+                                    <div class="d-flex align-items-center mb-2">
                                         <img src="@(string.IsNullOrEmpty(item.KhoaHoc.AnhBia) ? "https://via.placeholder.com/80" : item.KhoaHoc.AnhBia)" class="rounded me-3" style="width: 80px; height: 50px; object-fit: cover;">
                                         <div>
                                             <h6 class="fw-bold text-dark mb-1 text-truncate" style="max-width: 200px;">@item.KhoaHoc.TenKhoaHoc</h6>
-                                            <small class="text-muted">Đã đăng ký: @item.NgayDangKy.ToString("dd/MM/yyyy")</small>
+                                            <small class="text-muted" style="font-size: 0.75rem;">Đã đăng ký: @item.NgayDangKy.ToString("dd/MM/yyyy")</small>
                                         </div>
+                                    </div>
+                                    <!-- Thanh tiến độ nhỏ -->
+                                    <div class="progress mt-2" style="height: 5px;">
+                                        <div class="progress-bar @(phanTram == 100 ? "bg-success" : "bg-primary")" role="progressbar" style="width: @phanTram%;"></div>
                                     </div>
                                 </div>
                             </div>

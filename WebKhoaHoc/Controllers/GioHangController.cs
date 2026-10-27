@@ -218,5 +218,66 @@ namespace WebKhoaHoc.Controllers
             TempData["Success"] = "Thanh toán thành công! Bạn đã sở hữu khóa học.";
             return RedirectToAction("KhoaHocCuaToi", "Profile");
         }
+
+        // 6. ĐĂNG KÝ KHÓA HỌC MIỄN PHÍ (MỚI THÊM)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DangKyMienPhi(int khoaHocId)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            // Kiểm tra xem đã sở hữu chưa
+            var daMua = _context.DangKyKhoaHocs.Any(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
+            if (daMua)
+            {
+                TempData["Error"] = "Bạn đã sở hữu khóa học này rồi!";
+                return RedirectToAction("ChiTiet", "KhoaHoc", new { id = khoaHocId });
+            }
+
+            // Tạo đơn hàng ảo (giá 0) để lưu vào lịch sử
+            var donHang = new DonHang
+            {
+                UserId = user.Id,
+                NgayDat = DateTime.Now,
+                TongTien = 0,
+                ThanhTien = 0,
+                TrangThai = TrangThaiDonHang.DaThanhToan,
+                PhuongThucThanhToan = "Miễn phí",
+                NgayThanhToan = DateTime.Now,
+                HoTenNguoiNhan = user.HoTen,
+                EmailNguoiNhan = user.Email,
+                SoDienThoaiNguoiNhan = user.PhoneNumber,
+                MaGiaoDich = "FREE-" + Guid.NewGuid().ToString().Substring(0, 6).ToUpper(),
+
+                // THÊM 2 DÒNG NÀY ĐỂ TRÁNH LỖI NULL
+                GhiChu = "",
+                DiaChiXuatHoaDon = "Không có (Khóa học miễn phí)"
+            };
+            _context.DonHangs.Add(donHang);
+            await _context.SaveChangesAsync();
+
+            // Thêm chi tiết đơn hàng
+            _context.ChiTietDonHangs.Add(new ChiTietDonHang
+            {
+                DonHangId = donHang.Id,
+                KhoaHocId = khoaHocId,
+                DonGia = 0
+            });
+
+            // Cấp quyền học
+            _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc
+            {
+                UserId = user.Id,
+                KhoaHocId = khoaHocId,
+                DonHangId = donHang.Id,
+                NgayDangKy = DateTime.Now
+            });
+
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Đăng ký khóa học miễn phí thành công! Bắt đầu học thôi.";
+            return RedirectToAction("Index", "HocTap", new { id = khoaHocId });
+        }
     }
-}   
+}

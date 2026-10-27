@@ -16,12 +16,16 @@ namespace WebKhoaHoc.Controllers
         private readonly AppDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly MoMoService _momoService;
+        private readonly IConfiguration _config;
+        private readonly IWebHostEnvironment _env;
 
-        public GioHangController(AppDbContext context, UserManager<ApplicationUser> userManager, MoMoService momoService)
+        public GioHangController(AppDbContext context, UserManager<ApplicationUser> userManager, MoMoService momoService, IConfiguration config, IWebHostEnvironment env)
         {
             _context = context;
             _userManager = userManager;
             _momoService = momoService;
+            _config = config;
+            _env = env;
         }
 
         // 1. Xem Giỏ Hàng
@@ -126,17 +130,34 @@ namespace WebKhoaHoc.Controllers
             return Json(new { success = true, phanTram = ma.PhanTram, message = $"Áp dụng thành công! Giảm {ma.PhanTram}%" });
         }
 
-        // 5. XỬ LÝ ĐẶT HÀNG (POST) - THANH TOÁN THƯỜNG (MOCK)
+        // HÀM PHỤ TRỢ KIỂM TRA THÔNG TIN ĐẦU VÀO
+        private bool KiemTraThongTin(string hoTen, string soDienThoai, string email, string diaChi)
+        {
+            return !string.IsNullOrWhiteSpace(hoTen) &&
+                   !string.IsNullOrWhiteSpace(soDienThoai) &&
+                   !string.IsNullOrWhiteSpace(email) &&
+                   !string.IsNullOrWhiteSpace(diaChi);
+        }
+
+        // 5. XỬ LÝ ĐẶT HÀNG (MOCK) - ĐÃ CHẶN Ở PRODUCTION
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> XuLyThanhToan(string phuongThuc, string hoTen, string soDienThoai, string email, string diaChi, string maGiamGiaCode)
         {
-            var user = await _userManager.GetUserAsync(User);
-            var cartItems = _context.GioHangChiTiets
-                .Include(g => g.KhoaHoc)
-                .Where(g => g.UserId == user.Id)
-                .ToList();
+            if (!_env.IsDevelopment())
+            {
+                TempData["Error"] = "Chức năng thanh toán mô phỏng đã bị vô hiệu hóa!";
+                return RedirectToAction("ThanhToan");
+            }
 
+            if (!KiemTraThongTin(hoTen, soDienThoai, email, diaChi))
+            {
+                TempData["Error"] = "Vui lòng điền đầy đủ thông tin!";
+                return RedirectToAction("ThanhToan");
+            }
+
+            var user = await _userManager.GetUserAsync(User);
+            var cartItems = _context.GioHangChiTiets.Include(g => g.KhoaHoc).Where(g => g.UserId == user.Id).ToList();
             if (cartItems.Count == 0) return RedirectToAction("Index", "Home");
 
             decimal tongTienGoc = cartItems.Sum(g => g.KhoaHoc.GiaBan);
@@ -145,13 +166,11 @@ namespace WebKhoaHoc.Controllers
 
             if (!string.IsNullOrEmpty(maGiamGiaCode))
             {
-                var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maGiamGiaCode);
-                if (ma != null && ma.KichHoat == true && ma.NgayHetHan >= DateTime.Now && ma.SoLuong > 0)
+                var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maGiamGiaCode && m.KichHoat && m.NgayHetHan >= DateTime.Now && m.SoLuong > 0);
+                if (ma != null)
                 {
                     soTienGiam = tongTienGoc * ma.PhanTram / 100;
                     maGiamGiaId = ma.Id;
-                    ma.SoLuong -= 1;
-                    _context.Update(ma);
                 }
                 else
                 {
@@ -183,22 +202,20 @@ namespace WebKhoaHoc.Controllers
             _context.DonHangs.Add(donHang);
             await _context.SaveChangesAsync();
 
+            if (maGiamGiaId.HasValue)
+            {
+                var ma = await _context.MaGiamGias.FindAsync(maGiamGiaId.Value);
+                if (ma != null)
+                {
+                    ma.SoLuong -= 1;
+                    _context.Update(ma);
+                }
+            }
+
             foreach (var item in cartItems)
             {
-                _context.ChiTietDonHangs.Add(new ChiTietDonHang
-                {
-                    DonHangId = donHang.Id,
-                    KhoaHocId = item.KhoaHocId,
-                    DonGia = item.KhoaHoc.GiaBan
-                });
-
-                _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc
-                {
-                    UserId = user.Id,
-                    KhoaHocId = item.KhoaHocId,
-                    DonHangId = donHang.Id,
-                    NgayDangKy = DateTime.Now
-                });
+                _context.ChiTietDonHangs.Add(new ChiTietDonHang { DonHangId = donHang.Id, KhoaHocId = item.KhoaHocId, DonGia = item.KhoaHoc.GiaBan });
+                _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc { UserId = user.Id, KhoaHocId = item.KhoaHocId, DonHangId = donHang.Id, NgayDangKy = DateTime.Now });
             }
 
             _context.GioHangChiTiets.RemoveRange(cartItems);
@@ -242,20 +259,8 @@ namespace WebKhoaHoc.Controllers
             _context.DonHangs.Add(donHang);
             await _context.SaveChangesAsync();
 
-            _context.ChiTietDonHangs.Add(new ChiTietDonHang
-            {
-                DonHangId = donHang.Id,
-                KhoaHocId = khoaHocId,
-                DonGia = 0
-            });
-
-            _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc
-            {
-                UserId = user.Id,
-                KhoaHocId = khoaHocId,
-                DonHangId = donHang.Id,
-                NgayDangKy = DateTime.Now
-            });
+            _context.ChiTietDonHangs.Add(new ChiTietDonHang { DonHangId = donHang.Id, KhoaHocId = khoaHocId, DonGia = 0 });
+            _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc { UserId = user.Id, KhoaHocId = khoaHocId, DonHangId = donHang.Id, NgayDangKy = DateTime.Now });
 
             await _context.SaveChangesAsync();
 
@@ -270,6 +275,12 @@ namespace WebKhoaHoc.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ThanhToanChuyenKhoan(string hoTen, string soDienThoai, string email, string diaChi, string maGiamGiaCode)
         {
+            if (!KiemTraThongTin(hoTen, soDienThoai, email, diaChi))
+            {
+                TempData["Error"] = "Vui lòng điền đầy đủ thông tin!";
+                return RedirectToAction("ThanhToan");
+            }
+
             var user = await _userManager.GetUserAsync(User);
             var cartItems = _context.GioHangChiTiets.Include(g => g.KhoaHoc).Where(g => g.UserId == user.Id).ToList();
             if (cartItems.Count == 0) return RedirectToAction("Index", "Home");
@@ -285,8 +296,6 @@ namespace WebKhoaHoc.Controllers
                 {
                     soTienGiam = tongTienGoc * ma.PhanTram / 100;
                     maGiamGiaId = ma.Id;
-                    ma.SoLuong -= 1;
-                    _context.Update(ma);
                 }
                 else
                 {
@@ -320,11 +329,11 @@ namespace WebKhoaHoc.Controllers
             {
                 _context.ChiTietDonHangs.Add(new ChiTietDonHang { DonHangId = donHang.Id, KhoaHocId = item.KhoaHocId, DonGia = item.KhoaHoc.GiaBan });
             }
-            await _context.SaveChangesAsync();
+
+            // XÓA GIỎ HÀNG KHI TẠO ĐƠN VIETQR THÀNH CÔNG
             _context.GioHangChiTiets.RemoveRange(cartItems);
             await _context.SaveChangesAsync();
 
-            // Tạo link VietQR (Đổi thông tin ngân hàng của bạn ở đây)
             string addInfo = "EDUTECH " + donHang.Id;
             string bankId = "MB";
             string accountNo = "0362923085";
@@ -349,6 +358,12 @@ namespace WebKhoaHoc.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ThanhToanMoMo(string hoTen, string soDienThoai, string email, string diaChi, string maGiamGiaCode)
         {
+            if (!KiemTraThongTin(hoTen, soDienThoai, email, diaChi))
+            {
+                TempData["Error"] = "Vui lòng điền đầy đủ thông tin!";
+                return RedirectToAction("ThanhToan");
+            }
+
             var user = await _userManager.GetUserAsync(User);
             var cartItems = _context.GioHangChiTiets.Include(g => g.KhoaHoc).Where(g => g.UserId == user.Id).ToList();
             if (cartItems.Count == 0) return RedirectToAction("Index", "Home");
@@ -364,8 +379,6 @@ namespace WebKhoaHoc.Controllers
                 {
                     soTienGiam = tongTienGoc * ma.PhanTram / 100;
                     maGiamGiaId = ma.Id;
-                    ma.SoLuong -= 1;
-                    _context.Update(ma);
                 }
                 else
                 {
@@ -399,17 +412,14 @@ namespace WebKhoaHoc.Controllers
             {
                 _context.ChiTietDonHangs.Add(new ChiTietDonHang { DonHangId = donHang.Id, KhoaHocId = item.KhoaHocId, DonGia = item.KhoaHoc.GiaBan });
             }
-            await _context.SaveChangesAsync();
-            _context.GioHangChiTiets.RemoveRange(cartItems);
+            // KHÔNG XÓA GIỎ HÀNG Ở ĐÂY, VÌ NẾU KHÁCH HỦY THÌ CÒN GIỎ
             await _context.SaveChangesAsync();
 
             string orderId = $"{donHang.Id}_{DateTime.Now.Ticks}";
             string orderInfo = $"Thanh toan don hang #{donHang.Id} - EduTech";
             long amount = (long)thanhTien;
 
-            // LẤY LINK CLOUDFLARE (Nhớ đổi thành link hiện tại của bạn)
-            string domain = "https://yard-bold-roller-diet.trycloudflare.com".TrimEnd('/');
-
+            string domain = _config["MoMo:BaseUrl"].TrimEnd('/');
             string returnUrl = $"{domain}/GioHang/MoMoReturn";
             string notifyUrl = $"{domain}/GioHang/MoMoIPN";
 
@@ -433,6 +443,7 @@ namespace WebKhoaHoc.Controllers
         }
 
         // 8. MOMO CHUYỂN HƯỚNG VỀ (RETURN URL)
+        [AllowAnonymous]
         public async Task<IActionResult> MoMoReturn(string orderId, int resultCode)
         {
             if (resultCode != 0 && !string.IsNullOrEmpty(orderId))
@@ -460,6 +471,7 @@ namespace WebKhoaHoc.Controllers
         }
 
         // 9. MOMO GỌI NGẦM VÀO SERVER BÁO KẾT QUẢ (IPN URL)
+        [AllowAnonymous]
         [HttpPost]
         public async Task<IActionResult> MoMoIPN()
         {
@@ -468,7 +480,15 @@ namespace WebKhoaHoc.Controllers
                 var body = await reader.ReadToEndAsync();
                 var data = JsonConvert.DeserializeObject<dynamic>(body);
 
-                if (data != null && data.resultCode == 0)
+                string rawData = $"accessKey={_config["MoMo:AccessKey"]}&amount={data.amount}&extraData={data.extraData}&message={data.message}&orderId={data.orderId}&orderInfo={data.orderInfo}&orderType={data.orderType}&partnerCode={data.partnerCode}&payType={data.payType}&requestId={data.requestId}&responseTime={data.responseTime}&resultCode={data.resultCode}&transId={data.transId}";
+                string signature = data.signature;
+
+                if (!_momoService.VerifySignature(signature, rawData))
+                {
+                    return BadRequest("Chữ ký không hợp lệ!");
+                }
+
+                if (data.resultCode == 0)
                 {
                     string orderIdStr = data.orderId.ToString();
                     string[] parts = orderIdStr.Split('_');
@@ -476,11 +496,29 @@ namespace WebKhoaHoc.Controllers
                     if (parts.Length > 0 && int.TryParse(parts[0], out int donHangId))
                     {
                         var donHang = await _context.DonHangs.FindAsync(donHangId);
+
                         if (donHang != null && donHang.TrangThai == TrangThaiDonHang.ChoThanhToan)
                         {
+                            long amountPaid = data.amount;
+                            if (amountPaid != (long)donHang.ThanhTien)
+                            {
+                                return BadRequest("Số tiền thanh toán không khớp!");
+                            }
+
                             donHang.TrangThai = TrangThaiDonHang.DaThanhToan;
                             donHang.NgayThanhToan = DateTime.Now;
+                            donHang.MaGiaoDich = data.transId.ToString();
                             _context.Update(donHang);
+
+                            if (donHang.MaGiamGiaId.HasValue)
+                            {
+                                var ma = await _context.MaGiamGias.FindAsync(donHang.MaGiamGiaId.Value);
+                                if (ma != null && ma.SoLuong > 0)
+                                {
+                                    ma.SoLuong -= 1;
+                                    _context.Update(ma);
+                                }
+                            }
 
                             var chiTiets = _context.ChiTietDonHangs.Where(c => c.DonHangId == donHangId).ToList();
                             foreach (var item in chiTiets)
@@ -498,6 +536,7 @@ namespace WebKhoaHoc.Controllers
                                 }
                             }
 
+                            // XÓA GIỎ HÀNG KHI MOMO BÁO THÀNH CÔNG
                             var cartItems = _context.GioHangChiTiets.Where(g => g.UserId == donHang.UserId).ToList();
                             if (cartItems.Any())
                             {
@@ -526,12 +565,18 @@ namespace WebKhoaHoc.Controllers
                 return RedirectToAction("LichSuDonHang", "Profile");
             }
 
+            // KIỂM TRA QUÁ 100 PHÚT (1h40)
+            if (donHang.NgayDat.AddMinutes(100) < DateTime.Now)
+            {
+                TempData["Error"] = "Đơn hàng đã quá hạn thanh toán. Vui lòng đặt lại đơn mới!";
+                return RedirectToAction("LichSuDonHang", "Profile");
+            }
+
             string orderId = $"{donHang.Id}_{DateTime.Now.Ticks}";
             string orderInfo = $"Thanh toan lai don hang #{donHang.Id} - EduTech";
             long amount = (long)donHang.ThanhTien;
 
-            // LẤY LINK CLOUDFLARE (Nhớ đổi thành link hiện tại của bạn)
-            string domain = "https://yard-bold-roller-diet.trycloudflare.com".TrimEnd('/');
+            string domain = _config["MoMo:BaseUrl"].TrimEnd('/');
             string returnUrl = $"{domain}/GioHang/MoMoReturn";
             string notifyUrl = $"{domain}/GioHang/MoMoIPN";
 
@@ -551,7 +596,7 @@ namespace WebKhoaHoc.Controllers
             return RedirectToAction("LichSuDonHang", "Profile");
         }
 
-        // 12. THANH TOÁN LẠI ĐƠN HÀNG CHUYỂN KHOẢN
+        // 12. THANH TOÁN LẠI ĐƠN HÀNG CHUYỂN KHOẢN (KHÔNG BAO GIỜ BỊ HỦY)
         public async Task<IActionResult> ThanhToanLaiChuyenKhoan(int donHangId)
         {
             var donHang = await _context.DonHangs.FindAsync(donHangId);
@@ -560,6 +605,8 @@ namespace WebKhoaHoc.Controllers
                 TempData["Error"] = "Đơn hàng không hợp lệ hoặc đã được xử lý!";
                 return RedirectToAction("LichSuDonHang", "Profile");
             }
+
+            // ĐÃ XÓA ĐOẠN KIỂM TRA THỜI GIAN Ở ĐÂY VÌ VIETQR KHÔNG BAO GIỜ BỊ HỦY TỰ ĐỘNG
 
             string addInfo = "EDUTECH " + donHang.Id;
             string bankId = "MB";

@@ -172,17 +172,36 @@
                         }
                         else if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoThanhToan)
                         {
-                            <span class="text-muted small fst-italic me-3 d-none d-md-inline"><i class="bi bi-info-circle me-1"></i> Đơn hàng đang chờ thanh toán</span>
-
-                            <!-- Nút Thanh Toán Lại -->
-                            @if (item.PhuongThucThanhToan.Contains("MoMo"))
+                            // KIỂM TRA PHƯƠNG THỨC THANH TOÁN
+                            if (item.PhuongThucThanhToan.Contains("MoMo"))
                             {
-                                <a href="/GioHang/ThanhToanLaiMoMo?donHangId=@item.Id" class="btn btn-danger btn-sm fw-bold rounded-pill px-4">
-                                    <i class="bi bi-wallet me-1"></i> Thanh toán lại qua MoMo
-                                </a>
+                                // ĐƠN MOMO: CÓ ĐẾM NGƯỢC 100 PHÚT
+                                var thoiGianHetHan = item.NgayDat.AddMinutes(100);
+                                var conLai = thoiGianHetHan - DateTime.Now;
+
+                                if (conLai.TotalSeconds > 0)
+                                {
+                                    <span class="text-muted small fst-italic me-3 d-none d-md-inline">
+                                        <i class="bi bi-clock-history me-1"></i> Hết hạn sau:
+                                        <span class="countdown-timer fw-bold text-danger" data-time="@thoiGianHetHan.ToString("yyyy-MM-ddTHH:mm:ss")"></span>
+                                    </span>
+
+                                    <a href="/GioHang/ThanhToanLaiMoMo?donHangId=@item.Id" class="btn btn-danger btn-sm fw-bold rounded-pill px-4">
+                                        <i class="bi bi-wallet me-1"></i> Thanh toán lại qua MoMo
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="text-danger small fst-italic me-3"><i class="bi bi-x-circle me-1"></i> Đơn hàng đã hết hạn thanh toán</span>
+                                }
                             }
                             else if (item.PhuongThucThanhToan.Contains("Chuyển khoản"))
                             {
+                                // ĐƠN VIETQR: KHÔNG CÓ ĐẾM NGƯỢC, CHỜ ADMIN DUYỆT
+                                <span class="text-muted small fst-italic me-3 d-none d-md-inline">
+                                    <i class="bi bi-info-circle me-1"></i> Vui lòng chuyển khoản và chờ Admin duyệt đơn.
+                                </span>
+
                                 <a href="/GioHang/ThanhToanLaiChuyenKhoan?donHangId=@item.Id" class="btn btn-primary btn-sm fw-bold rounded-pill px-4">
                                     <i class="bi bi-qr-code me-1"></i> Thanh toán lại (VietQR)
                                 </a>
@@ -207,3 +226,36 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // Hàm đếm ngược
+            function startCountdown(element) {
+                let endTime = new Date(element.getAttribute('data-time')).getTime();
+
+                let x = setInterval(function () {
+                    let now = new Date().getTime();
+                    let distance = endTime - now;
+
+                    if (distance < 0) {
+                        clearInterval(x);
+                        element.innerHTML = "Đã hết hạn";
+                        // Tự động tải lại trang để ẩn nút thanh toán sau 2 giây
+                        setTimeout(() => { location.reload(); }, 2000);
+                        return;
+                    }
+
+                    let minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                    let seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+                    element.innerHTML = `${minutes} phút ${seconds} giây`;
+                }, 1000);
+            }
+
+            // Khởi chạy cho tất cả các đồng hồ trên trang
+            let timers = document.querySelectorAll('.countdown-timer');
+            timers.forEach(timer => startCountdown(timer));
+        });
+    </script>
+}

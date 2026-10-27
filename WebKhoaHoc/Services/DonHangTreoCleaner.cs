@@ -29,12 +29,13 @@ namespace WebKhoaHoc.Services
 
                     try
                     {
-                        // Tìm các đơn MoMo đang chờ thanh toán mà đã tạo quá 15 phút
+                        // Tìm các đơn MoMo đang chờ thanh toán quá 100 phút (1h40)
                         var thoiGianHienTai = DateTime.Now;
                         var donHangTreos = await context.DonHangs
+                            .Include(d => d.MaGiamGia) // Lấy kèm mã giảm giá để hoàn lại
                             .Where(d => d.TrangThai == TrangThaiDonHang.ChoThanhToan
-                                     && d.PhuongThucThanhToan == "Ví MoMo"
-                                     && d.NgayDat < thoiGianHienTai.AddMinutes(-15))
+                                     && d.PhuongThucThanhToan.Contains("MoMo") // CHỈ QUÉT ĐƠN MOMO
+                                     && d.NgayDat < thoiGianHienTai.AddMinutes(-100)) // 100 phút
                             .ToListAsync();
 
                         if (donHangTreos.Any())
@@ -42,7 +43,14 @@ namespace WebKhoaHoc.Services
                             foreach (var don in donHangTreos)
                             {
                                 don.TrangThai = TrangThaiDonHang.DaHuy;
-                                don.GhiChu = "Tự động hủy do quá hạn thanh toán (15 phút).";
+                                don.GhiChu = "Tự động hủy do quá hạn thanh toán (100 phút).";
+
+                                // HOÀN LẠI MÃ GIẢM GIÁ NẾU ĐÃ DÙNG
+                                if (don.MaGiamGiaId.HasValue && don.MaGiamGia != null)
+                                {
+                                    don.MaGiamGia.SoLuong += 1; // Cộng trả lại 1 lượt
+                                    context.Update(don.MaGiamGia);
+                                }
                             }
                             context.UpdateRange(donHangTreos);
                             await context.SaveChangesAsync();
@@ -50,7 +58,6 @@ namespace WebKhoaHoc.Services
                     }
                     catch (Exception ex)
                     {
-                        // Log lỗi nếu cần
                         Console.WriteLine("Lỗi quét đơn treo: " + ex.Message);
                     }
                 }

@@ -18,7 +18,13 @@ namespace WebKhoaHoc.Services
             _httpClient = httpClient;
             _config = config;
         }
-
+        // Hàm xác minh chữ ký IPN từ MoMo
+        public bool VerifySignature(string signature, string rawData)
+        {
+            var secretKey = _config["MoMo:SecretKey"];
+            var computedSignature = ComputeHmacSha256(rawData, secretKey);
+            return computedSignature == signature;
+        }
         public async Task<string> CreatePaymentUrl(string orderId, string orderInfo, long amount, string returnUrl, string notifyUrl)
         {
             var requestId = Guid.NewGuid().ToString();

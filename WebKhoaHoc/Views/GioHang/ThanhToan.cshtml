@@ -115,6 +115,13 @@
         // Hàm xử lý khi bấm nút Thanh toán
         function submitPayment() {
             let form = document.getElementById('paymentForm');
+
+            // KIỂM TRA DỮ LIỆU BẮT BUỘC
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return; // Nếu thiếu thông tin thì dừng lại
+            }
+
             let phuongThuc = document.querySelector('input[name="phuongThuc"]:checked').value;
 
             if (phuongThuc === 'Ví MoMo') {

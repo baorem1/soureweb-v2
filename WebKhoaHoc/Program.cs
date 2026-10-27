@@ -13,17 +13,21 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// 2. Đăng ký Email Service
+// 2. Đăng ký Email Service và MoMo Service
 builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddHttpClient<MoMoService>();
 
-// 3. Cấu hình Session
+// 3. Đăng ký Background Service (Máy quét đơn treo)
+builder.Services.AddHostedService<DonHangTreoCleaner>();
+
+// 4. Cấu hình Session
 builder.Services.AddSession(options => {
     options.IdleTimeout = TimeSpan.FromMinutes(15);
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
 });
 
-// 4. CẤU HÌNH IDENTITY
+// 5. CẤU HÌNH IDENTITY
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
     options.Password.RequireDigit = false;
     options.Password.RequireLowercase = false;
@@ -35,7 +39,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
 
-// 5. CẤU HÌNH ĐĂNG NHẬP GOOGLE
+// 6. CẤU HÌNH ĐĂNG NHẬP GOOGLE
 builder.Services.AddAuthentication()
 .AddGoogle(options =>
 {
@@ -43,15 +47,10 @@ builder.Services.AddAuthentication()
     options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
     options.BackchannelTimeout = TimeSpan.FromMinutes(2);
 
-    // =========================================================
-    // BƯỚC QUAN TRỌNG NHẤT: LẤY LINK ẢNH TỪ GOOGLE
-    // =========================================================
     options.Events.OnCreatingTicket = (context) =>
     {
-        // Lấy trường "picture" từ JSON thô của Google
         if (context.User.TryGetProperty("picture", out var picture))
         {
-            // Nhét link ảnh vào Claim để Controller có thể đọc được
             context.Identity?.AddClaim(new Claim("picture", picture.GetString()));
         }
         return Task.CompletedTask;

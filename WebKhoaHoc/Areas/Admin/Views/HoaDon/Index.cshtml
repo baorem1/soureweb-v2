@@ -14,7 +14,17 @@
 
 @if (TempData["Success"] != null)
 {
-    <div class="alert alert-success">@TempData["Success"]</div>
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-circle-check me-2"></i> @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-2"></i> @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
 }
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
@@ -44,25 +54,50 @@
                             </td>
                             <td>@item.NgayDat.ToString("dd/MM/yyyy HH:mm")</td>
                             <td class="text-danger fw-bold">@String.Format("{0:N0} đ", item.ThanhTien)</td>
-                            <td>@item.PhuongThucThanhToan</td>
+                            <td>
+                                @if (item.PhuongThucThanhToan.Contains("MoMo"))
+                                {
+                                    <i class="fa-solid fa-wallet text-danger me-1"></i>
+                                }
+                                else if (item.PhuongThucThanhToan.Contains("Chuyển khoản"))
+                                {
+                                    <i class="fa-solid fa-building-columns text-primary me-1"></i>
+                                }
+                                @item.PhuongThucThanhToan
+                            </td>
                             <td>
                                 @if (item.TrangThai == TrangThaiDonHang.DaThanhToan)
                                 {
-                                    <span class="badge bg-success">Đã thanh toán</span>
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success">Đã thanh toán</span>
                                 }
                                 else if (item.TrangThai == TrangThaiDonHang.ChoThanhToan)
                                 {
-                                    <span class="badge bg-warning text-dark">Chờ thanh toán</span>
+                                    <span class="badge bg-warning bg-opacity-10 text-warning border border-warning">Chờ thanh toán</span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-danger">Đã hủy</span>
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger">Đã hủy</span>
                                 }
                             </td>
                             <td class="text-end">
-                                <a href="/Admin/HoaDon/ChiTiet/@item.Id" class="btn btn-sm btn-info text-white" title="Xem chi tiết">
-                                    <i class="fa-solid fa-eye"></i>
-                                </a>
+                                <div class="d-flex justify-content-end gap-1">
+                                    <!-- Nút Duyệt Đơn (Chỉ hiện khi đơn đang chờ thanh toán) -->
+                                    @if (item.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                                    {
+                                        <form action="/Admin/HoaDon/DuyetDonHang" method="post" class="d-inline" onsubmit="return confirm('Bạn đã kiểm tra tài khoản và xác nhận nhận được tiền cho đơn hàng này?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <button type="submit" class="btn btn-sm btn-success fw-bold" title="Duyệt đơn và cấp quyền học">
+                                                <i class="fa-solid fa-check me-1"></i> Duyệt
+                                            </button>
+                                        </form>
+                                    }
+
+                                    <!-- Nút Xem chi tiết -->
+                                    <a href="/Admin/HoaDon/ChiTiet/@item.Id" class="btn btn-sm btn-info text-white" title="Xem chi tiết">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     }

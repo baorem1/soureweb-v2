@@ -12,10 +12,10 @@
             <div class="card border-0 shadow-sm rounded-4 p-4">
                 <h4 class="fw-bold mb-4 border-bottom pb-2">Thông tin đăng ký</h4>
 
-                <form action="/GioHang/XuLyThanhToan" method="post" id="paymentForm">
+                <!-- Form không có action cố định, sẽ dùng JS để submit -->
+                <form id="paymentForm" method="post">
                     @Html.AntiForgeryToken()
 
-                    <!-- THẺ ẨN QUAN TRỌNG: Dùng để gửi mã giảm giá lên Server -->
                     <input type="hidden" name="maGiamGiaCode" id="maGiamGiaCodeInput" value="" />
 
                     <div class="mb-3">
@@ -33,38 +33,33 @@
                     <div class="mb-3">
                         <label class="form-label fw-bold">Địa chỉ <span class="text-danger">*</span></label>
                         <input type="text" name="diaChi" class="form-control" placeholder="Số nhà, đường, phường, quận..." required>
-                        <small class="text-muted fst-italic">Địa chỉ là bắt buộc để xuất hóa đơn theo Điều 1 Nghị định 70/2025/NĐ-CP</small>
+                        <small class="text-muted fst-italic">Địa chỉ là bắt buộc để xuất hóa đơn.</small>
                     </div>
 
                     <!-- CHỌN PHƯƠNG THỨC THANH TOÁN -->
                     <h4 class="fw-bold mt-5 mb-3 border-bottom pb-2">Chọn cách thanh toán</h4>
                     <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" style="border: 1px solid #ffcdd2 !important; background-color: #fff9f9;">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <div>
-                                <h5 class="fw-bold text-danger mb-1"><i class="fa-solid fa-bolt me-2"></i>Thanh toán Online</h5>
-                                <small class="text-muted">QR ngân hàng hoặc Ví MoMo</small>
-                            </div>
-                            <span class="badge bg-danger rounded-pill fs-6 py-2 px-3">Giảm thêm 20k</span>
-                        </div>
 
-                        <label class="card border-0 shadow-sm rounded-3 p-3 mb-2 cursor-pointer" style="cursor: pointer;">
+                        <!-- MoMo -->
+                        <label class="card border-0 shadow-sm rounded-3 p-3 mb-3" style="cursor: pointer;">
                             <div class="d-flex align-items-center">
-                                <input type="radio" name="phuongThuc" value="QR Ngân hàng" class="form-check-input me-3" checked style="width: 20px; height: 20px;">
-                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-qrcode fs-4 text-dark"></i></div>
+                                <input type="radio" name="phuongThuc" value="Ví MoMo" class="form-check-input me-3" checked style="width: 20px; height: 20px;">
+                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-wallet fs-4 text-danger"></i></div>
                                 <div>
-                                    <h6 class="fw-bold mb-0">Quét QR ngân hàng <span class="badge bg-info text-dark ms-2">Khuyên dùng</span></h6>
-                                    <small class="text-muted">Mở app ngân hàng bất kỳ và quét mã.</small>
+                                    <h6 class="fw-bold mb-0">Ví MoMo</h6>
+                                    <small class="text-muted">Thanh toán qua cổng MoMo</small>
                                 </div>
                             </div>
                         </label>
 
+                        <!-- Chuyển khoản VietQR -->
                         <label class="card border-0 shadow-sm rounded-3 p-3 mb-2" style="cursor: pointer;">
                             <div class="d-flex align-items-center">
-                                <input type="radio" name="phuongThuc" value="Ví MoMo" class="form-check-input me-3" style="width: 20px; height: 20px;">
-                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-wallet fs-4 text-danger"></i></div>
+                                <input type="radio" name="phuongThuc" value="Chuyển khoản" class="form-check-input me-3" style="width: 20px; height: 20px;">
+                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-building-columns fs-4 text-primary"></i></div>
                                 <div>
-                                    <h6 class="fw-bold mb-0">Ví MoMo</h6>
-                                    <small class="text-muted">Trả ngay hoặc Trả sau</small>
+                                    <h6 class="fw-bold mb-0">Chuyển khoản ngân hàng (VietQR)</h6>
+                                    <small class="text-muted">Quét mã QR qua app ngân hàng</small>
                                 </div>
                             </div>
                         </label>
@@ -102,8 +97,8 @@
                     <span class="fs-3 text-danger fw-bold" id="tongCong">@String.Format("{0:N0}đ", tongTien)</span>
                 </div>
 
-                <!-- NÚT XÁC NHẬN -->
-                <button type="submit" form="paymentForm" class="btn btn-danger w-100 py-3 fw-bold fs-5 rounded-pill">
+                <!-- NÚT XÁC NHẬN THANH TOÁN -->
+                <button type="button" onclick="submitPayment()" class="btn btn-danger w-100 py-3 fw-bold fs-5 rounded-pill">
                     Xác nhận Thanh toán
                 </button>
             </div>
@@ -113,9 +108,24 @@
 
 @section Scripts {
     <script>
-        // Lấy tổng tiền từ C# truyền sang, đảm bảo là kiểu số (number)
+        // Lấy tổng tiền từ C# truyền sang
         let tongTienGoc = Number('@ViewBag.TongTien');
         let tienGiam = 0;
+
+        // Hàm xử lý khi bấm nút Thanh toán
+        function submitPayment() {
+            let form = document.getElementById('paymentForm');
+            let phuongThuc = document.querySelector('input[name="phuongThuc"]:checked').value;
+
+            if (phuongThuc === 'Ví MoMo') {
+                form.action = '/GioHang/ThanhToanMoMo';
+            } else if (phuongThuc === 'Chuyển khoản') {
+                form.action = '/GioHang/ThanhToanChuyenKhoan';
+            } else {
+                form.action = '/GioHang/XuLyThanhToan';
+            }
+            form.submit();
+        }
 
         function applyCoupon() {
             let code = document.getElementById('couponCode').value;
@@ -126,7 +136,6 @@
                 return;
             }
 
-            // Gửi AJAX lên Server để kiểm tra mã
             let formData = new FormData();
             formData.append('maCode', code);
 
@@ -140,16 +149,11 @@
                         tienGiam = tongTienGoc * data.phanTram / 100;
                         msgBox.innerHTML = `<span class='text-success'><i class='fa-solid fa-check'></i> ${data.message}</span>`;
                         updateTotal();
-
-                        // QUAN TRỌNG: Gán mã vào thẻ input ẩn để gửi lên Server khi bấm Thanh toán
                         document.getElementById('maGiamGiaCodeInput').value = code;
                     } else {
-                        // Nếu mã sai, reset tiền giảm về 0
                         msgBox.innerHTML = `<span class='text-danger'><i class='fa-solid fa-xmark'></i> ${data.message}</span>`;
                         tienGiam = 0;
                         updateTotal();
-
-                        // Nếu mã sai, xóa trống thẻ input ẩn
                         document.getElementById('maGiamGiaCodeInput').value = "";
                     }
                 })
@@ -160,8 +164,6 @@
 
         function updateTotal() {
             let tongCong = tongTienGoc - tienGiam;
-
-            // Format tiền tệ VNĐ
             document.getElementById('giamGia').innerText = "-" + tienGiam.toLocaleString('vi-VN') + "đ";
             document.getElementById('tongCong').innerText = tongCong.toLocaleString('vi-VN') + "đ";
         }

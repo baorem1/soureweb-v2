@@ -49,6 +49,9 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var diemTrungBinh = tongDanhGia > 0 ? await _context.DanhGias.AverageAsync(d => d.SoSao) : 0;
             ViewBag.TongDanhGia = tongDanhGia;
             ViewBag.DiemTrungBinh = Math.Round(diemTrungBinh, 1);
+            ViewBag.HoiThoaiCanNhanVien = await _context.HoiThoais
+                .CountAsync(h => h.TrangThai == TrangThaiHoiThoai.CanNhanVien);
+            ViewBag.TongHoiThoai = await _context.HoiThoais.CountAsync();
 
             // 3. Top 5 Khóa Học Bán Chạy Nhất (Trong khoảng thời gian đã chọn)
             var topKhoaHoc = await _context.DangKyKhoaHocs

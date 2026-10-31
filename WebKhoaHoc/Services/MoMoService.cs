@@ -22,8 +22,12 @@ namespace WebKhoaHoc.Services
         public bool VerifySignature(string signature, string rawData)
         {
             var secretKey = _config["MoMo:SecretKey"];
+            if (string.IsNullOrWhiteSpace(secretKey) || string.IsNullOrWhiteSpace(signature)) return false;
+
             var computedSignature = ComputeHmacSha256(rawData, secretKey);
-            return computedSignature == signature;
+            return CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(computedSignature),
+                Encoding.UTF8.GetBytes(signature));
         }
         public async Task<string> CreatePaymentUrl(string orderId, string orderInfo, long amount, string returnUrl, string notifyUrl)
         {

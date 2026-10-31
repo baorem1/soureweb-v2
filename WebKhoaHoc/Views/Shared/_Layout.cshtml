@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@ViewData["Title"] - EduTech</title>
+    <title>@ViewData["Title"] - spaceX-VN</title>
 
     <!-- Font và Thư viện CSS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,17 +13,122 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <style>
-            /* Tùy chỉnh Theme EduTech Hiện Đại */
+        /* ================= CẤU HÌNH HEADER & SUB-NAV THEO MẪU ================= */
+        .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .header-subnav-bar {
+            background-color: #ffffff;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 7px 0;
+        }
+
+        .sub-nav-scroll {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        .sub-nav-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Nút Nâng Cấp Hội Viên - chuẩn theo mẫu ảnh */
+        .btn-hoi-vien {
+            background: #ffa600;
+            background: linear-gradient(135deg, #ffa800 0%, #ff9800 100%);
+            color: #0f172a !important;
+            font-weight: 700;
+            font-size: 0.94rem;
+            padding: 6px 18px;
+            border-radius: 50px;
+            display: inline-flex;
+            align-items: center;
+            box-shadow: 0 4px 14px rgba(255, 168, 0, 0.38);
+            transition: all 0.2s ease;
+            border: none;
+            flex-shrink: 0;
+            text-decoration: none;
+        }
+
+        .btn-hoi-vien:hover {
+            background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(255, 152, 0, 0.5);
+            color: #000000 !important;
+        }
+
+        .btn-hoi-vien i.fa-crown {
+            color: #0f172a;
+            font-size: 0.9rem;
+        }
+
+        /* Badge GIẢM GIÁ màu đỏ */
+        .badge-giam-gia {
+            background-color: #dc2626;
+            color: #ffffff;
+            font-size: 0.65rem;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 8px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            line-height: 1.2;
+            box-shadow: 0 1px 3px rgba(220, 38, 38, 0.4);
+        }
+
+        /* Các link lọc giá khóa học */
+        .sub-nav-item {
+            color: #334155;
+            font-weight: 600;
+            font-size: 0.93rem;
+            text-decoration: none;
+            padding: 5px 8px;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .sub-nav-item:hover {
+            color: #d97706;
+            background-color: #f8fafc;
+        }
+
+        .sub-nav-item.active {
+            color: #d97706;
+            font-weight: 700;
+            background-color: #fffbeb;
+        }
+
+        /* Vách ngăn mỏng | */
+        .sub-nav-divider {
+            display: inline-block;
+            width: 1px;
+            height: 18px;
+            background-color: #cbd5e1;
+            margin: 0 2px;
+            flex-shrink: 0;
+        }
+            /* Theme spaceX-VN: xanh không gian và vàng nổi bật */
             body {
                 font-family: 'Inter', sans-serif;
-                background-color: #f8fafc;
-                color: #334155;
+                background-color: #f4f7fc;
+                color: #172b4d;
             }
 
             /* Cấu hình Navbar */
             .clinical-navbar {
-                background-color: #1e293b !important;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                background: linear-gradient(110deg, #061638 0%, #0c2b61 100%) !important;
+                box-shadow: 0 4px 18px rgba(4, 18, 53, 0.3);
                 position: sticky;
                 top: 0;
                 z-index: 1030;
@@ -31,18 +136,20 @@
 
                 .clinical-navbar .navbar-brand {
                     font-weight: 800;
+                    letter-spacing: 0.02em;
                     color: #ffffff !important;
                 }
 
-                .clinical-navbar .brand-icon-wrapper {
-                    background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%);
-                    color: white;
-                    border-radius: 12px;
-                    padding: 8px 12px;
+                .clinical-navbar .brand-logo {
+                    width: 40px;
+                    height: 40px;
+                    object-fit: cover;
+                    border-radius: 50%;
+                    border: 1px solid rgba(255, 196, 59, 0.55);
                 }
 
                 .clinical-navbar .nav-link {
-                    color: #cbd5e1 !important;
+                    color: #d7e3fa !important;
                     font-weight: 600;
                     border-radius: 8px;
                     transition: all 0.2s ease;
@@ -52,8 +159,42 @@
 
                     .clinical-navbar .nav-link:hover {
                         color: #ffffff !important;
-                        background-color: rgba(255, 255, 255, 0.1);
+                        background-color: rgba(255, 194, 55, 0.18);
                     }
+
+            .clinical-navbar .navbar-toggler {
+                border-color: rgba(255, 255, 255, 0.35) !important;
+            }
+
+            .header-subnav-bar {
+                background: #0b2452;
+                border-bottom-color: rgba(255, 255, 255, 0.12);
+            }
+
+            .sub-nav-item {
+                color: #d7e3fa;
+            }
+
+            .sub-nav-item:hover,
+            .sub-nav-item.active {
+                color: #ffc43b;
+                background-color: rgba(255, 196, 59, 0.12);
+            }
+
+            .sub-nav-divider {
+                background-color: rgba(255, 255, 255, 0.25);
+            }
+
+            .dropdown-user,
+            .dropdown-mega .dropdown-menu {
+                border-color: #d7e3fa;
+                box-shadow: 0 18px 40px rgba(4, 18, 53, 0.22);
+            }
+
+            .dropdown-user .dropdown-item:hover {
+                background-color: #eef4ff;
+                color: #0b3b82 !important;
+            }
 
             /* Mega Menu Danh Mục Khóa Học */
             .dropdown-mega .dropdown-menu {
@@ -149,7 +290,43 @@
                 z-index: 9998;
                 display: flex;
                 flex-direction: column;
-                gap: 15px;
+                align-items: flex-end;
+            }
+
+            .support-menu {
+                display: none;
+                flex-direction: column;
+                align-items: flex-end;
+                gap: 10px;
+                margin-bottom: 12px;
+            }
+
+            .support-menu.show {
+                display: flex;
+            }
+
+            .support-option {
+                display: inline-flex;
+                align-items: center;
+                gap: 9px;
+                padding: 8px 13px;
+                border-radius: 999px;
+                background: #ffffff;
+                color: #102858;
+                font-size: 0.82rem;
+                font-weight: 700;
+                text-decoration: none;
+                box-shadow: 0 8px 22px rgba(4, 18, 53, 0.2);
+                white-space: nowrap;
+            }
+
+            .support-option:hover {
+                color: #0b3b82;
+                transform: translateX(-3px);
+            }
+
+            .support-option i {
+                font-size: 1.05rem;
             }
 
             .contact-btn {
@@ -186,9 +363,14 @@
             }
 
             .shop-chat-btn {
-                background-color: #0d6efd;
+                background: linear-gradient(135deg, #ffc43b, #f39b22);
+                color: #071a41;
                 animation: pulse-ring 2s infinite;
                 cursor: pointer;
+            }
+
+            .shop-chat-btn:hover {
+                color: #071a41;
             }
 
             .chat-window {
@@ -203,11 +385,13 @@
                 flex-direction: column;
                 z-index: 9999;
                 overflow: hidden;
-                border: 1px solid #dee2e6;
+                border: 1px solid #b8cbed;
+                box-shadow: 0 20px 50px rgba(4, 18, 53, 0.3) !important;
             }
 
             .chat-header {
                 padding: 12px 15px;
+                background: linear-gradient(110deg, #061638, #0c2b61) !important;
             }
 
             .chat-body {
@@ -218,6 +402,25 @@
                 gap: 12px;
                 display: flex;
                 flex-direction: column;
+            }
+
+            .site-footer {
+                background: linear-gradient(135deg, #061638, #0b2452) !important;
+                border-top-color: #ffc43b !important;
+            }
+
+            @@media (max-width: 576px) {
+                .floating-contact {
+                    right: 16px;
+                    bottom: 18px;
+                }
+
+                .chat-window {
+                    right: 12px;
+                    bottom: 88px;
+                    width: calc(100vw - 24px);
+                    height: min(480px, 70vh);
+                }
             }
 
             .chat-footer {
@@ -291,14 +494,15 @@
     @if (ViewData["HideMenu"] == null)
     {
         <!-- ================= THÀNH ĐIỀU HƯỚNG (NAVBAR) ================= -->
-        <nav class="navbar navbar-expand-lg clinical-navbar py-3">
+        <!-- ================= SITE HEADER ================= -->
+        <header class="site-header">
+            <!-- ================= THÀNH ĐIỀU HƯỚNG CHÍNH (NAVBAR) ================= -->
+            <nav class="navbar navbar-expand-lg clinical-navbar py-2 py-lg-3">
             <div class="container">
                 <!-- Logo -->
                 <a class="navbar-brand d-flex align-items-center" href="/">
-                    <div class="brand-icon-wrapper me-3">
-                        <i class="fa-solid fa-graduation-cap"></i>
-                    </div>
-                    <span>EduTech <span class="text-info fs-6 ms-1">• Academy</span></span>
+                    <img class="brand-logo me-3" src="~/uploads/avatars/avt.png" alt="spaceX-VN" />
+                    <span>spaceX-VN <span class="text-info fs-6 ms-1">• Academy</span></span>
                 </a>
 
                 <button class="navbar-toggler shadow-none p-2 rounded-3 border-light" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
@@ -392,7 +596,6 @@
 
                         <li class="nav-item d-none d-lg-block border-start border-2 border-secondary mx-2 opacity-50" style="height: 20px;"></li>
 
-                        <li class="nav-item"><a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#loTrinhModal"><i class="fa-solid fa-route text-success me-1"></i> Lộ Trình</a></li>
                         <li class="nav-item"><a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#hopDongModal"><i class="fa-solid fa-shield-halved text-primary me-1"></i> Chính Sách</a></li>
 
                         @if (User.Identity.IsAuthenticated)
@@ -445,7 +648,7 @@
                                     }
                                     <!-- Tìm đến đoạn này trong _Layout.cshtml -->
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile"><i class="fa-regular fa-id-badge fa-fw me-2 text-secondary"></i> Hồ sơ cá nhân</a></li>
-                                    <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/KhoaHocCuaToi"><i class="fa-solid fa-book-open fa-fw me-2 text-success"></i> Khóa học của tôi</a></li>
+                                    <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/KhoaHocCuaToi"><i class="fa-solid fa-route fa-fw me-2 text-success"></i> Lộ trình &amp; tiến độ học tập</a></li>
 
                                     <!-- THÊM DÒNG NÀY VÀO -->
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/LichSuDonHang"><i class="fa-solid fa-receipt fa-fw me-2 text-warning"></i> Lịch sử đơn hàng</a></li>
@@ -469,6 +672,37 @@
                 </div>
             </div>
         </nav>
+
+        <!-- THANH SUB-HEADER ĐIỀU HƯỚNG DANH MỤC & GIÁ THEO MẪU ẢNH -->
+        @{
+            var currentPriceFilter = Context.Request.Query["priceFilter"].ToString().ToLower();
+        }
+        <div class="header-subnav-bar">
+            <div class="container">
+                <div class="sub-nav-scroll">
+                    <!-- Nút Nâng Cấp Hội Viên -->
+                    <a href="#" class="btn-hoi-vien" data-bs-toggle="modal" data-bs-target="#hoiVienModal">
+                        <i class="fa-solid fa-crown me-2"></i>
+                        <span>Nâng Cấp Hội Viên</span>
+                        <span class="badge-giam-gia">GIẢM GIÁ</span>
+                    </a>
+
+                    <!-- Các liên kết điều hướng -->
+                    <a href="/Home/Index?priceFilter=free#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "free" ? "active" : "")">Khóa Học Free</a>
+                    <a href="/Home/Index?priceFilter=combo#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "combo" ? "active" : "")">COMBO</a>
+
+                    <!-- Vạch phân cách | -->
+                    <span class="sub-nav-divider"></span>
+
+                    <a href="/Home/Index?priceFilter=99k#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "99k" ? "active" : "")">Khóa Học 99K</a>
+                    <a href="/Home/Index?priceFilter=149k#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "149k" ? "active" : "")">Khóa Học 149K</a>
+                    <a href="/Home/Index?priceFilter=199k#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "199k" ? "active" : "")">Khóa Học 199K</a>
+                    <a href="/Home/Index?priceFilter=over199k#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "over199k" ? "active" : "")">Khóa Học Trên 199K</a>
+                    <a href="/Home/Index#khoa-hoc-uu-dai" class="sub-nav-item">Full Khóa Học</a>
+                </div>
+            </div>
+        </div>
+    </header>
     }
 
     <!-- ================= NỘI DUNG TỪNG TRANG SẼ RENDER Ở ĐÂY ================= -->
@@ -479,20 +713,24 @@
 
     <!-- ================= FLOATING CONTACT & CHAT ================= -->
     <div class="floating-contact">
-        <a href="https://www.facebook.com/tieubao1910" target="_blank" class="contact-btn fb-btn shadow" title="Chat Facebook">
-            <i class="fa-brands fa-facebook-messenger"></i>
-        </a>
-        <a href="https://zalo.me/0362923085" target="_blank" class="contact-btn zalo-btn shadow" title="Chat Zalo">
-            <span class="zalo-text">Zalo</span>
-        </a>
-
-        @if (User.Identity.IsAuthenticated)
-        {
-            <button onclick="toggleChat()" class="contact-btn shop-chat-btn shadow border-0 position-relative" title="Hỏi đáp AI / Giảng viên">
-                <i class="fa-solid fa-headset"></i>
-                <span id="chatNotifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none border border-light" style="font-size: 0.6rem; padding: 4px 6px;">!</span>
-            </button>
-        }
+        <div class="support-menu" id="supportMenu">
+            <a href="https://www.facebook.com/tieubao1910" target="_blank" class="support-option" rel="noopener">
+                <i class="fa-brands fa-facebook-messenger text-primary"></i> Facebook Messenger
+            </a>
+            <a href="https://zalo.me/0362923085" target="_blank" class="support-option" rel="noopener">
+                <span class="zalo-text text-primary">Zalo</span> Nhắn tin tư vấn
+            </a>
+            @if (User.Identity.IsAuthenticated)
+            {
+                <button onclick="toggleChat(); toggleSupportMenu(false);" class="support-option border-0" type="button">
+                    <i class="fa-solid fa-robot text-warning"></i> Chat AI / giảng viên
+                </button>
+            }
+        </div>
+        <button onclick="toggleSupportMenu()" class="contact-btn shop-chat-btn shadow border-0 position-relative" title="Liên hệ hỗ trợ" type="button" aria-label="Mở lựa chọn hỗ trợ">
+            <i class="fa-solid fa-headset"></i>
+            <span id="chatNotifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none border border-light" style="font-size: 0.6rem; padding: 4px 6px;">!</span>
+        </button>
     </div>
 
     @if (User.Identity.IsAuthenticated)
@@ -504,7 +742,7 @@
                         <i class="fa-solid fa-robot"></i>
                     </div>
                     <div>
-                        <h6 class="mb-0 fw-bold text-white" id="chatName">TRỢ LÝ AI EDUTECH</h6>
+                        <h6 class="mb-0 fw-bold text-white" id="chatName">TRỢ LÝ AI SPACEX-VN</h6>
                         <small class="text-light" style="font-size: 0.75rem;">Sẵn sàng hỗ trợ học tập</small>
                     </div>
                 </div>
@@ -532,13 +770,13 @@
     }
 
     <!-- ================= FOOTER ================= -->
-    <footer class="bg-dark text-light pt-5 pb-3 border-top border-4 border-primary mt-auto">
+    <footer class="site-footer text-light pt-5 pb-3 border-top border-4 mt-auto">
         <div class="container">
             <div class="row">
                 <div class="col-md-4 mb-4">
                     <h5 class="fw-bold text-primary mb-3 d-flex align-items-center">
                         <i class="fa-solid fa-graduation-cap bg-white text-primary rounded-circle p-2 me-2 shadow-sm fs-5"></i>
-                        EDUTECH
+                        SPACEX-VN
                     </h5>
                     <p class="text-white-50 small pe-md-4" style="line-height: 1.8;">
                         Hệ thống học tập trực tuyến hàng đầu, giúp bạn nâng cao kỹ năng và thăng tiến trong sự nghiệp một cách nhanh chóng với sự hỗ trợ của công nghệ AI.
@@ -577,7 +815,7 @@
             <hr class="border-secondary opacity-50 my-4">
             <div class="row align-items-center">
                 <div class="col-md-6 text-center text-md-start small text-white-50 pb-2">
-                    &copy; @DateTime.Now.Year EduTech Web. Tích hợp AI Agent. All rights reserved.<br>Đồ án cơ sở thực hiện bởi: <strong class="text-white">Lý Tiểu Bảo</strong>.
+                    &copy; @DateTime.Now.Year spaceX-VN. Tích hợp AI Agent. All rights reserved.<br>Đồ án cơ sở thực hiện bởi: <strong class="text-white">Lý Tiểu Bảo</strong>.
                 </div>
                 <div class="col-md-6 text-center text-md-end mt-3 mt-md-0">
                     <i class="fa-solid fa-database text-muted fs-4 mx-2" title="SQL Server"></i>
@@ -589,6 +827,75 @@
     </footer>
 
     <!-- ================= CÁC MODAL HỆ THỐNG ================= -->
+    <!-- Modal Nâng Cấp Hội Viên VIP -->
+    <div class="modal fade" id="hoiVienModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content overflow-hidden border-0 shadow-lg" style="border-radius: 20px;">
+                <div class="modal-header border-0 p-4 text-white position-relative" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                    <div>
+                        <span class="badge bg-danger text-white mb-2 fw-bold px-2 py-1" style="font-size: 0.75rem;">ƯU ĐÃI ĐẶC QUYỀN HỘI VIÊN</span>
+                        <h4 class="modal-title fw-bolder mb-1"><i class="fa-solid fa-crown me-2"></i>NÂNG CẤP HỘI VIÊN VIP</h4>
+                        <p class="mb-0 text-white-50 small">Truy cập không giới hạn kho khóa học lập trình thực chiến đỉnh cao</p>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-4 shadow-none" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4 p-md-5 bg-light bg-opacity-50">
+                    <div class="row g-3 mb-4">
+                        <!-- Gói 1: Tháng -->
+                        <div class="col-md-4">
+                            <div class="card h-100 border-2 rounded-4 p-3 text-center bg-white shadow-sm">
+                                <h6 class="fw-bold text-muted mb-2">GÓI 1 THÁNG</h6>
+                                <div class="text-primary fw-bolder fs-4 mb-1">199.000đ</div>
+                                <del class="text-muted small">399.000đ</del>
+                                <ul class="list-unstyled small text-start my-3 d-flex flex-column gap-2 text-muted">
+                                    <li><i class="fa-solid fa-check text-success me-1"></i> Học tất cả khóa cơ bản</li>
+                                    <li><i class="fa-solid fa-check text-success me-1"></i> AI trợ lý giải đáp 24/7</li>
+                                    <li><i class="fa-solid fa-check text-success me-1"></i> Hạn dùng: 30 ngày</li>
+                                </ul>
+                                <button class="btn btn-outline-warning w-100 fw-bold mt-auto rounded-pill" onclick="alert('Vui lòng liên hệ bộ phận hỗ trợ hoặc Zalo để kích hoạt gói VIP!')">Đăng Ký</button>
+                            </div>
+                        </div>
+                        <!-- Gói 2: Năm (HOT) -->
+                        <div class="col-md-4">
+                            <div class="card h-100 border-warning border-3 rounded-4 p-3 text-center position-relative bg-white shadow" style="transform: scale(1.03);">
+                                <span class="position-absolute top-0 start-50 translate-middle badge rounded-pill bg-danger fw-bold px-3 py-1" style="font-size: 0.7rem;">
+                                    ⭐ PHỔ BIẾN NHẤT
+                                </span>
+                                <h6 class="fw-bold text-warning mb-2 mt-1">GÓI 1 NĂM (VIP PRO)</h6>
+                                <div class="text-danger fw-bolder fs-3 mb-1">599.000đ</div>
+                                <del class="text-muted small">1.200.000đ</del>
+                                <ul class="list-unstyled small text-start my-3 d-flex flex-column gap-2">
+                                    <li><i class="fa-solid fa-check-circle text-success me-1"></i> <strong>Full 100+ Khóa học</strong></li>
+                                    <li><i class="fa-solid fa-check-circle text-success me-1"></i> Tặng kho Source code đồ án</li>
+                                    <li><i class="fa-solid fa-check-circle text-success me-1"></i> Mentor giải đáp trực tiếp</li>
+                                    <li><i class="fa-solid fa-check-circle text-success me-1"></i> Cấp chứng nhận hoàn thành</li>
+                                </ul>
+                                <button class="btn btn-warning w-100 fw-bold mt-auto rounded-pill text-dark shadow-sm" onclick="alert('Vui lòng liên hệ hotline/Zalo 0362923085 để kích hoạt gói VIP Năm!')">Nâng Cấp Ngay</button>
+                            </div>
+                        </div>
+                        <!-- Gói 3: Trọn Đời -->
+                        <div class="col-md-4">
+                            <div class="card h-100 border-2 rounded-4 p-3 text-center bg-white shadow-sm">
+                                <h6 class="fw-bold text-muted mb-2">TRỌN ĐỜI (LIFETIME)</h6>
+                                <div class="text-dark fw-bolder fs-4 mb-1">1.299.000đ</div>
+                                <del class="text-muted small">2.999.000đ</del>
+                                <ul class="list-unstyled small text-start my-3 d-flex flex-column gap-2 text-muted">
+                                    <li><i class="fa-solid fa-check text-success me-1"></i> Quyền truy cập <strong>Vĩnh viễn</strong></li>
+                                    <li><i class="fa-solid fa-check text-success me-1"></i> Tự động nhận khóa học mới</li>
+                                    <li><i class="fa-solid fa-check text-success me-1"></i> Vào nhóm kín VIP kết nối việc làm</li>
+                                </ul>
+                                <button class="btn btn-outline-dark w-100 fw-bold mt-auto rounded-pill" onclick="alert('Vui lòng liên hệ hotline/Zalo 0362923085 để sở hữu gói VIP Trọn Đời!')">Sở Hữu Trọn Đời</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-center pt-2 border-top">
+                        <small class="text-muted">Cần hỗ trợ tư vấn gói hội viên? Liên hệ Hotline / Zalo: <strong class="text-primary">0362.923.085</strong></small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Lộ Trình -->
     <div class="modal fade" id="loTrinhModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -766,17 +1073,72 @@
             let chatOpen = false;
             let chatBody = document.getElementById('chatBody');
             let currentChatMode = 'ai';
+            let supportConversationId = Number(sessionStorage.getItem('spaceXSupportConversationId')) || null;
+            let lastRenderedStaffMessageId = 0;
+            let supportPollTimer = null;
+
+            function escapeChatText(value) {
+                return String(value).replace(/[&<>'"]/g, character => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+                }[character]));
+            }
+
+            function pollSupportMessages() {
+                if (!supportConversationId || !chatBody) return;
+                fetch(`/Support/messages/${supportConversationId}`)
+                    .then(response => response.ok ? response.json() : [])
+                    .then(messages => {
+                        messages.filter(message => message.Role === 2 && message.Id > lastRenderedStaffMessageId)
+                            .forEach(message => {
+                                chatBody.innerHTML += `<div class="msg-bubble them ai-msg"><div class="text shadow-sm"><i class="fa-solid fa-headset text-warning"></i> <b class="text-white">CSKH spaceX-VN:</b><br>${escapeChatText(message.NoiDung)}</div></div>`;
+                                lastRenderedStaffMessageId = message.Id;
+                            });
+                        if (messages.some(message => message.Role === 2 && message.Id > 0)) {
+                            chatBody.scrollTop = chatBody.scrollHeight;
+                        }
+                    })
+                    .catch(() => null);
+            }
+
+            function startSupportPolling() {
+                pollSupportMessages();
+                if (!supportPollTimer) supportPollTimer = setInterval(pollSupportMessages, 5000);
+            }
+
+            function stopSupportPolling() {
+                if (supportPollTimer) {
+                    clearInterval(supportPollTimer);
+                    supportPollTimer = null;
+                }
+            }
+
+            function saveSupportMessage(endpoint, message) {
+                return fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ conversationId: supportConversationId, message: message || null })
+                }).then(response => response.ok ? response.json() : null)
+                  .then(data => {
+                      if (data && data.conversationId) {
+                          supportConversationId = data.conversationId;
+                          sessionStorage.setItem('spaceXSupportConversationId', supportConversationId);
+                      }
+                      return data;
+                  })
+                  .catch(() => null);
+            }
 
             function switchChatMode() {
                 currentChatMode = (currentChatMode === 'ai') ? 'human' : 'ai';
                 if (currentChatMode === 'human') {
+                    saveSupportMessage('/Support/handoff', 'Khách hàng yêu cầu được nhân viên hỗ trợ trực tiếp.');
                     document.getElementById('chatName').innerText = 'GIẢNG VIÊN HỖ TRỢ';
                     document.getElementById('chatAvatar').innerHTML = '<i class="fa-solid fa-headset"></i>';
                     document.getElementById('btnMode').innerHTML = '<i class="fa-solid fa-robot"></i> Gọi AI';
                     document.getElementById('btnMode').className = 'btn btn-sm btn-light fw-bold text-primary shadow-sm border-0';
                     chatBody.innerHTML += `<div class="text-center text-muted small my-3"><span class="badge bg-secondary p-2 shadow-sm">Đã chuyển sang nhánh Giảng viên.</span></div>`;
                 } else {
-                    document.getElementById('chatName').innerText = 'TRỢ LÝ AI EDUTECH';
+                    document.getElementById('chatName').innerText = 'TRỢ LÝ AI SPACEX-VN';
                     document.getElementById('chatAvatar').innerHTML = '<i class="fa-solid fa-robot"></i>';
                     document.getElementById('btnMode').innerHTML = '<i class="fa-solid fa-chalkboard-user"></i> Gặp Giảng viên';
                     document.getElementById('btnMode').className = 'btn btn-sm btn-warning fw-bold text-dark shadow-sm border-0';
@@ -785,13 +1147,23 @@
                 chatBody.scrollTop = chatBody.scrollHeight;
             }
 
+             function toggleSupportMenu(forceState) {
+                 const menu = document.getElementById('supportMenu');
+                 if (!menu) return;
+                 const shouldShow = typeof forceState === 'boolean'
+                     ? forceState
+                     : !menu.classList.contains('show');
+                 menu.classList.toggle('show', shouldShow);
+             }
+
             function toggleChat() {
                 let chatWin = document.getElementById('chatWindow');
                 if (chatWin.style.display === 'flex') {
-                    chatWin.style.display = 'none'; chatOpen = false;
+                    chatWin.style.display = 'none'; chatOpen = false; stopSupportPolling();
                 } else {
                     chatWin.style.display = 'flex'; chatOpen = true;
-                    if (chatBody.innerHTML === '') chatBody.innerHTML = '<div class="text-center text-muted mt-4 small">Trợ lý EduTech xin chào! Mình có thể giúp gì cho bạn?</div>';
+                     if (chatBody.innerHTML === '') chatBody.innerHTML = '<div class="text-center text-muted mt-4 small">Trợ lý spaceX-VN xin chào! Mình có thể giúp gì cho bạn?</div>';
+                     startSupportPolling();
                 }
             }
 
@@ -804,8 +1176,12 @@
                 chatBody.scrollTop = chatBody.scrollHeight;
                 input.value = '';
 
+                saveSupportMessage('/Support/send', txt);
+
+                if (currentChatMode === 'human') return;
+
                 setTimeout(() => {
-                    chatBody.innerHTML += `<div class="msg-bubble them ai-msg"><div class="text shadow-sm"><i class="fa-solid fa-robot text-warning"></i> <b class="text-white">AI EduTech:</b><br>Hệ thống đã ghi nhận câu hỏi của bạn (Đang chờ tích hợp API AI C#).</div></div>`;
+                    chatBody.innerHTML += `<div class="msg-bubble them ai-msg"><div class="text shadow-sm"><i class="fa-solid fa-robot text-warning"></i> <b class="text-white">AI spaceX-VN:</b><br>Hệ thống đã ghi nhận câu hỏi của bạn (Đang chờ tích hợp API AI C#).</div></div>`;
                     chatBody.scrollTop = chatBody.scrollHeight;
                 }, 1000);
             }

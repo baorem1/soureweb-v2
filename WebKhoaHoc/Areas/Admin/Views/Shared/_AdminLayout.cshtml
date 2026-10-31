@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@ViewData["Title"] - EduTech Admin</title>
+    <title>@ViewData["Title"] - spaceX-VN Admin</title>
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -12,13 +12,13 @@
     <style>
             body {
                 font-family: 'Inter', sans-serif;
-                background-color: #f8fafc;
-                color: #334155;
+                background-color: #f4f7fc;
+                color: #172b4d;
             }
 
             /* Sidebar */
             .admin-sidebar-card {
-                background: #0B192C;
+                background: linear-gradient(180deg, #061638 0%, #0b2452 100%);
                 min-height: 100vh;
                 border-radius: 0;
                 position: fixed;
@@ -46,6 +46,13 @@
                 padding: 2rem;
                 min-height: 100vh;
             }
+
+            .admin-brand-logo {
+                width: 58px;
+                height: 58px;
+                object-fit: cover;
+                border-radius: 16px;
+            }
     </style>
 </head>
 <body>
@@ -53,11 +60,9 @@
     <!-- SIDEBAR ADMIN -->
     <div class="admin-sidebar-card p-3 shadow-lg">
         <div class="text-center mb-4 pt-3 border-bottom border-secondary pb-4">
-            <div class="bg-white rounded-circle d-inline-flex p-3 mb-3 shadow-sm">
-                <i class="fa-solid fa-user-shield fs-3 text-primary"></i>
-            </div>
-            <h6 class="text-white fw-bold mb-0">HỆ THỐNG QUẢN TRỊ</h6>
-            <small class="text-info text-uppercase fw-bold" style="font-size: 0.7rem;">Admin Panel</small>
+            <img src="~/uploads/avatars/avt.png" alt="spaceX-VN" class="admin-brand-logo mb-3 shadow-sm" />
+            <h6 class="text-white fw-bold mb-0">SPACEX-VN</h6>
+            <small class="text-warning text-uppercase fw-bold" style="font-size: 0.7rem;">Admin Panel</small>
         </div>
 
         <div class="nav flex-column nav-pills mt-2">
@@ -94,6 +99,10 @@
 
             <a href="/Admin/DoanhThu" class="nav-link text-white @(currentController == "DoanhThu" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
                 <i class="fa-solid fa-wallet fa-fw me-2"></i> Doanh Thu
+            </a>
+
+            <a href="/Admin/ChamSocKhachHang" class="nav-link text-white @(currentController == "ChamSocKhachHang" ? "active bg-warning text-dark shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-headset fa-fw me-2"></i> CSKH & Hội thoại
             </a>
 
             <div class="mt-4 pt-4 border-top border-secondary">

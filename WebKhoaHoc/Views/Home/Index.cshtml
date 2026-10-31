@@ -6,25 +6,40 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
 
 <style>
+    body {
+        background: #061638;
+        color: #d7e3fa;
+        background-image: radial-gradient(circle at 12% 18%, rgba(35, 91, 178, 0.18) 0 1px, transparent 2px), radial-gradient(circle at 80% 60%, rgba(255, 196, 59, 0.13) 0 1px, transparent 2px);
+        background-size: 180px 180px, 240px 240px;
+    }
+
+    main {
+        background: linear-gradient(180deg, #061638 0%, #081d43 72%, #061638 100%);
+    }
+
     /* 1. Hero Banner */
     .hero-banner {
-        background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+        background: radial-gradient(circle at 75% 15%, rgba(50, 111, 210, 0.55), transparent 42%), linear-gradient(125deg, #0b2452 0%, #123d84 55%, #0c2b61 100%);
+        border: 1px solid #2d63aa;
         border-radius: 16px;
-        padding: 5rem 3rem 7rem 3rem; /* Tăng padding bottom để chừa chỗ cho thanh search đè lên */
+        padding: 5rem 3rem 6rem 3rem;
         margin-top: 1.5rem;
         color: white;
-        box-shadow: 0 20px 40px -10px rgba(124, 58, 237, 0.3);
+        box-shadow: 0 24px 55px -20px rgba(0, 0, 0, 0.75), inset 0 0 80px rgba(73, 142, 255, 0.12);
+        overflow: hidden;
+        position: relative;
     }
 
     .feature-card {
-        background: rgba(255, 255, 255, 0.95);
+        background: rgba(5, 23, 58, 0.72);
+        border: 1px solid rgba(98, 158, 238, 0.35);
         border-radius: 12px;
         padding: 1rem 1.25rem;
         margin-bottom: 1rem;
         display: flex;
         align-items: center;
-        color: #1e293b;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        color: #ffffff;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
         transition: transform 0.3s ease;
     }
 
@@ -34,9 +49,9 @@
 
     .feature-icon {
         font-size: 1.75rem;
-        color: #6d28d9;
+        color: #ffc43b;
         margin-right: 1rem;
-        background: #ede9fe;
+        background: rgba(255, 196, 59, 0.16);
         padding: 0.5rem;
         border-radius: 10px;
     }
@@ -49,20 +64,20 @@
     }
 
     .search-bar-inner {
-        background: #ffffff;
+        background: #102b5b;
         border-radius: 50px;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
         padding: 8px 8px 8px 25px;
         display: flex;
         align-items: center;
-        border: 1px solid #e2e8f0;
+        border: 1px solid #3566a6;
     }
 
     .search-input-group {
         flex-grow: 1;
         display: flex;
         align-items: center;
-        border-right: 1px solid #e2e8f0;
+        border-right: 1px solid rgba(215, 227, 250, 0.22);
         padding-right: 15px;
     }
 
@@ -81,22 +96,22 @@
         display: flex;
         align-items: center;
         padding: 0 15px;
-        border-right: 1px solid #e2e8f0;
+        border-right: 1px solid rgba(215, 227, 250, 0.22);
     }
 
         .search-select-group select {
             border: none;
             box-shadow: none;
             cursor: pointer;
-            color: #64748b;
+            color: #d7e3fa;
             font-weight: 500;
             background: transparent;
             outline: none;
         }
 
     .search-btn-submit {
-        background: #2563eb;
-        color: white;
+        background: #ffc43b;
+        color: #071a41;
         border: none;
         border-radius: 40px;
         padding: 12px 30px;
@@ -105,13 +120,14 @@
     }
 
         .search-btn-submit:hover {
-            background: #1d4ed8;
+            background: #f3a927;
             transform: scale(1.02);
         }
 
     /* 3. Category Card */
     .category-card {
-        border-color: #e2e8f0 !important;
+        border-color: #254c83 !important;
+        background: #0c2551 !important;
         transition: all 0.2s ease-in-out;
         cursor: pointer;
     }
@@ -128,11 +144,11 @@
 
     /* 4. Course Card (Gitiho Style) */
     .course-card {
-        border: 1px solid #e2e8f0;
+        border: 1px solid #254c83;
         border-radius: 12px;
         overflow: hidden;
         transition: all 0.3s ease;
-        background: #fff;
+        background: #0c2551;
         display: flex;
         flex-direction: column;
     }
@@ -145,7 +161,7 @@
     .course-img-wrapper {
         position: relative;
         padding-top: 56.25%;
-        background-color: #f1f5f9;
+        background-color: #081d43;
         overflow: hidden;
     }
 
@@ -172,7 +188,7 @@
 
     /* Nút lọc danh mục */
     .filter-nav .nav-link {
-        color: #475569;
+        color: #b8cbed;
         font-weight: 600;
         border-bottom: 3px solid transparent;
         padding: 10px 15px;
@@ -184,13 +200,55 @@
     }
 
         .filter-nav .nav-link.active {
-            color: #dc2626;
-            border-bottom-color: #dc2626;
+            color: #ffc43b;
+            border-bottom-color: #ffc43b;
         }
 
         .filter-nav .nav-link:hover {
-            color: #dc2626;
+            color: #ffc43b;
         }
+
+    .hero-banner h2,
+    .hero-banner .text-info {
+        color: #ffc43b !important;
+    }
+
+    .feature-card small,
+    .category-card .text-muted,
+    .category-card .text-secondary,
+    .text-muted {
+        color: #a9bee4 !important;
+    }
+
+    .course-card .text-dark,
+    .category-card .text-dark,
+    .container > h3.text-dark,
+    .container > h4.text-dark {
+        color: #ffffff !important;
+    }
+
+    .container.text-center.border-bottom {
+        border-color: rgba(118, 157, 216, 0.3) !important;
+    }
+
+    @@media (max-width: 767.98px) {
+        .hero-banner {
+            padding: 3rem 1.5rem 4rem;
+        }
+
+        .hero-banner h1 {
+            font-size: 2.15rem;
+        }
+
+        .search-bar-inner {
+            border-radius: 18px;
+            padding: 10px;
+        }
+
+        .search-input-group {
+            border-right: 0;
+        }
+    }
 </style>
 
 <!-- 1. HERO BANNER -->

@@ -18,6 +18,17 @@ builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddHttpClient<MoMoService>();
 builder.Services.AddHttpClient<IAdminAgentService, AzureAdminAgentService>();
 
+// Đăng ký Chatbot OpenRouter
+builder.Services.AddHttpClient<IChatbotService, OpenRouterChatbotService>();
+builder.Services.AddHttpClient<IMessengerChatbotService, GroqMessengerChatbotService>(client =>
+    client.Timeout = TimeSpan.FromSeconds(45));
+builder.Services.AddHttpClient<IFacebookMessengerService, FacebookMessengerService>(client =>
+    client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddScoped<SupportReplyProcessor>();
+builder.Services.AddSingleton<SupportReplyQueue>();
+builder.Services.AddSingleton<ISupportReplyQueue>(services => services.GetRequiredService<SupportReplyQueue>());
+builder.Services.AddHostedService<SupportReplyQueue>(services => services.GetRequiredService<SupportReplyQueue>());
+
 // 3. Đăng ký Background Service (Máy quét đơn treo)
 builder.Services.AddHostedService<DonHangTreoCleaner>();
 
@@ -67,6 +78,14 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddHttpClient("FacebookAttachment", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+})
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false
+});
 
 var app = builder.Build();
 

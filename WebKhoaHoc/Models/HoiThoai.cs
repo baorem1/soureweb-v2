@@ -27,7 +27,7 @@ namespace WebKhoaHoc.Models
 
         /// <summary>Nếu khách đã đăng nhập trên web thì liên kết với tài khoản.</summary>
         [StringLength(450)]
-        public string UserId { get; set; }
+        public string? UserId { get; set; }
 
         public int? CauHinhKenhId { get; set; }
 
@@ -42,7 +42,7 @@ namespace WebKhoaHoc.Models
         public DateTime ThoiGianCapNhat { get; set; } = DateTime.Now;
 
         [ForeignKey("UserId")]
-        public virtual ApplicationUser User { get; set; }
+        public virtual ApplicationUser? User { get; set; }
 
         [ForeignKey("CauHinhKenhId")]
         public virtual CauHinhKenh CauHinhKenh { get; set; }

@@ -658,7 +658,6 @@ namespace WebKhoaHoc.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("UserId")
-                        .IsRequired()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
@@ -788,6 +787,9 @@ namespace WebKhoaHoc.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("CongKhai")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("KichHoat")
                         .HasColumnType("bit");
 
@@ -887,6 +889,9 @@ namespace WebKhoaHoc.Migrations
                     b.Property<int>("HoiThoaiId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("TraLoiChoTinNhanId")
+                        .HasColumnType("int");
+
                     b.Property<string>("LoiGui")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -918,6 +923,8 @@ namespace WebKhoaHoc.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("HoiThoaiId");
+
+                    b.HasIndex("TraLoiChoTinNhanId");
 
                     b.ToTable("TinNhans");
                 });
@@ -1103,8 +1110,7 @@ namespace WebKhoaHoc.Migrations
                     b.HasOne("WebKhoaHoc.Models.ApplicationUser", "User")
                         .WithMany("HoiThoais")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("CauHinhKenh");
 
@@ -1171,6 +1177,11 @@ namespace WebKhoaHoc.Migrations
 
             modelBuilder.Entity("WebKhoaHoc.Models.TinNhan", b =>
                 {
+                    b.HasOne("WebKhoaHoc.Models.TinNhan", null)
+                        .WithMany()
+                        .HasForeignKey("TraLoiChoTinNhanId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("WebKhoaHoc.Models.HoiThoai", "HoiThoai")
                         .WithMany("TinNhans")
                         .HasForeignKey("HoiThoaiId")

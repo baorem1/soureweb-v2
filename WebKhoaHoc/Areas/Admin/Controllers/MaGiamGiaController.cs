@@ -66,6 +66,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 try
                 {
                     model.KichHoat = Request.Form["KichHoat"].ToString().ToLower() == "true";
+                    model.CongKhai = Request.Form["CongKhai"].ToString().ToLower() == "true";
                     _context.MaGiamGias.Add(model);
                     _context.SaveChanges();
 
@@ -103,6 +104,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     mg.NgayHetHan = model.NgayHetHan;
                     mg.SoLuong = model.SoLuong;
                     mg.KichHoat = Request.Form["KichHoat"].ToString().ToLower() == "true";
+                    mg.CongKhai = Request.Form["CongKhai"].ToString().ToLower() == "true";
 
                     _context.SaveChanges();
                     TempData["Success"] = $"Đã cập nhật mã: {model.Ma}";

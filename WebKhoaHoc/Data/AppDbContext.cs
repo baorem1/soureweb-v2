@@ -70,6 +70,18 @@ namespace WebKhoaHoc.Data
             builder.Entity<TienDoHoc>()
                 .HasIndex(t => new { t.UserId, t.BaiHocId })
                 .IsUnique();
+
+            builder.Entity<HoiThoai>()
+                .HasOne(hoiThoai => hoiThoai.User)
+                .WithMany(user => user.HoiThoais)
+                .HasForeignKey(hoiThoai => hoiThoai.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<TinNhan>()
+                .HasOne<TinNhan>()
+                .WithMany()
+                .HasForeignKey(message => message.TraLoiChoTinNhanId)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

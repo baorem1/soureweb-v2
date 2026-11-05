@@ -28,6 +28,7 @@ namespace WebKhoaHoc.Models.ViewModels
         public int Id { get; set; }
         public VaiTroTinNhan SenderRole { get; set; }
         public string Content { get; set; } = string.Empty;
+        public string? ImageUrl { get; set; }
         public DateTime SentAt { get; set; }
         public bool SentSuccessfully { get; set; }
     }
@@ -36,5 +37,12 @@ namespace WebKhoaHoc.Models.ViewModels
     {
         public int? ConversationId { get; set; }
         public string? Message { get; set; }
+    }
+
+    public class SupportImageMessageRequest
+    {
+        public int? ConversationId { get; set; }
+        public string? Message { get; set; }
+        public IFormFile? Image { get; set; }
     }
 }

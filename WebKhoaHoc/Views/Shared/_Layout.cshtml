@@ -377,14 +377,16 @@
                 position: fixed;
                 bottom: 100px;
                 right: 25px;
-                width: 350px;
-                height: 480px;
+                width: min(440px, calc(100vw - 32px));
+                height: min(680px, calc(100vh - 130px));
+                min-height: 420px;
                 background: #fff;
                 border-radius: 15px;
                 display: none;
                 flex-direction: column;
                 z-index: 9999;
                 overflow: hidden;
+                overscroll-behavior: contain;
                 border: 1px solid #b8cbed;
                 box-shadow: 0 20px 50px rgba(4, 18, 53, 0.3) !important;
             }
@@ -402,6 +404,7 @@
                 gap: 12px;
                 display: flex;
                 flex-direction: column;
+                scroll-behavior: auto;
             }
 
             .site-footer {
@@ -416,17 +419,66 @@
                 }
 
                 .chat-window {
-                    right: 12px;
-                    bottom: 88px;
-                    width: calc(100vw - 24px);
-                    height: min(480px, 70vh);
+                    right: 10px;
+                    bottom: 82px;
+                    width: calc(100vw - 20px);
+                    height: min(680px, calc(100dvh - 100px));
+                    min-height: min(420px, calc(100dvh - 100px));
                 }
             }
 
             .chat-footer {
-                padding: 12px;
+                padding: 14px;
                 background: white;
                 border-top: 1px solid #ddd;
+            }
+
+            .chat-suggestions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 0 4px 10px;
+            }
+
+            .chat-suggestion {
+                border: 1px solid #bfd2f3;
+                border-radius: 999px;
+                background: #fff;
+                color: #174581;
+                padding: 7px 12px;
+                font-size: 0.85rem;
+                text-align: left;
+            }
+
+            .chat-suggestion:hover {
+                background: #eaf2ff;
+                border-color: #7aa6ec;
+            }
+
+            .chat-image-preview {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin-bottom: 10px;
+                padding: 8px;
+                border-radius: 12px;
+                background: #f1f5fb;
+            }
+
+            .chat-image-preview img {
+                width: 52px;
+                height: 52px;
+                object-fit: cover;
+                border-radius: 8px;
+            }
+
+            .chat-image-message {
+                display: block;
+                max-width: 240px;
+                max-height: 260px;
+                margin-bottom: 6px;
+                border-radius: 10px;
+                object-fit: contain;
             }
 
             .msg-bubble {
@@ -714,7 +766,7 @@
     <!-- ================= FLOATING CONTACT & CHAT ================= -->
     <div class="floating-contact">
         <div class="support-menu" id="supportMenu">
-            <a href="https://www.facebook.com/tieubao1910" target="_blank" class="support-option" rel="noopener">
+            <a href="https://www.facebook.com/profile.php?id=61595965483664" target="_blank" class="support-option" rel="noopener noreferrer">
                 <i class="fa-brands fa-facebook-messenger text-primary"></i> Facebook Messenger
             </a>
             <a href="https://zalo.me/0362923085" target="_blank" class="support-option" rel="noopener">
@@ -723,7 +775,7 @@
             @if (User.Identity.IsAuthenticated)
             {
                 <button onclick="toggleChat(); toggleSupportMenu(false);" class="support-option border-0" type="button">
-                    <i class="fa-solid fa-robot text-warning"></i> Chat AI / giảng viên
+                    <i class="fa-solid fa-robot text-warning"></i> Chat với trợ lý AI
                 </button>
             }
         </div>
@@ -747,8 +799,8 @@
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <button class="btn btn-sm btn-warning fw-bold text-dark shadow-sm border-0" onclick="switchChatMode()" id="btnMode" style="font-size: 0.7rem; padding: 3px 8px;">
-                        <i class="fa-solid fa-chalkboard-user"></i> Gặp Giảng viên
+                    <button onclick="startNewSupportConversation()" class="btn btn-sm btn-outline-light border-0" type="button" aria-label="Bắt đầu cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
+                        <i class="fa-solid fa-rotate-right"></i>
                     </button>
                     <button onclick="toggleChat()" class="btn-close btn-close-white" aria-label="Close"></button>
                 </div>
@@ -757,12 +809,22 @@
             <div class="chat-body d-flex flex-column" id="chatBody"></div>
 
             <div class="chat-footer">
+                <div class="chat-image-preview d-none" id="chatImagePreview">
+                    <img id="chatImagePreviewImg" alt="Ảnh đã chọn">
+                    <span class="small text-muted flex-grow-1">Ảnh sẽ được gửi cho AI xem · có thể dán Ctrl+V</span>
+                    <button type="button" class="btn-close" aria-label="Bỏ ảnh" onclick="removeSelectedChatImage()"></button>
+                </div>
+                <div class="chat-suggestions" id="chatSuggestions">
+                    <button class="chat-suggestion" type="button" data-chat-prompt="Mình mới bắt đầu học lập trình, nên học khóa nào?">🌱 Mới bắt đầu</button>
+                    <button class="chat-suggestion" type="button" data-chat-prompt="Tư vấn giúp mình khóa học phù hợp với mục tiêu và ngân sách">🎯 Tư vấn theo nhu cầu</button>
+                    <button class="chat-suggestion" type="button" data-chat-prompt="Có khóa học nào miễn phí hoặc giá thấp không?">💰 Khóa học tiết kiệm</button>
+                </div>
                 <form id="chatForm" class="d-flex gap-2 align-items-center" onsubmit="sendMsg(event)">
-                    <input type="file" id="chatImageInput" accept="image/*" style="display: none;" onchange="uploadImage(this)">
+                    <input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="uploadImage(this)">
                     <button type="button" class="btn btn-light text-secondary rounded-circle shadow-sm flex-shrink-0 border" style="width: 40px; height: 40px;" onclick="document.getElementById('chatImageInput').click();">
                         <i class="fa-solid fa-image"></i>
                     </button>
-                    <input type="text" id="chatInput" class="form-control rounded-pill border-secondary" placeholder="Nhập câu hỏi khóa học..." autocomplete="off" required>
+                    <input type="text" id="chatInput" class="form-control rounded-pill border-secondary" placeholder="Nhập câu hỏi hoặc gửi ảnh..." autocomplete="off">
                     <button type="submit" class="btn btn-primary rounded-circle flex-shrink-0" style="width: 40px; height: 40px;"><i class="fa-solid fa-paper-plane"></i></button>
                 </form>
             </div>
@@ -782,7 +844,7 @@
                         Hệ thống học tập trực tuyến hàng đầu, giúp bạn nâng cao kỹ năng và thăng tiến trong sự nghiệp một cách nhanh chóng với sự hỗ trợ của công nghệ AI.
                     </p>
                     <div class="d-flex gap-3 mt-4">
-                        <a href="#" class="text-light fs-5 footer-link"><i class="fa-brands fa-facebook"></i></a>
+                        <a href="https://www.facebook.com/profile.php?id=61595965483664" target="_blank" rel="noopener noreferrer" class="text-light fs-5 footer-link" aria-label="Facebook spaceX-VN"><i class="fa-brands fa-facebook"></i></a>
                         <a href="#" class="text-light fs-5 footer-link"><i class="fa-brands fa-youtube"></i></a>
                         <a href="#" class="text-light fs-5 footer-link"><i class="fa-solid fa-envelope"></i></a>
                     </div>
@@ -1072,10 +1134,20 @@
     <script>
             let chatOpen = false;
             let chatBody = document.getElementById('chatBody');
-            let currentChatMode = 'ai';
-            let supportConversationId = Number(sessionStorage.getItem('spaceXSupportConversationId')) || null;
-            let lastRenderedStaffMessageId = 0;
+            let supportConversationId = null;
+            let lastRenderedMessageId = 0;
+            let oldestRenderedMessageId = 0;
             let supportPollTimer = null;
+            let supportHistoryLoaded = false;
+            let supportHistoryLoadPromise = null;
+            let hasOlderSupportMessages = false;
+            let isLoadingOlderSupportMessages = false;
+            let selectedChatImage = null;
+            let selectedChatImageUrl = null;
+            let isSendingChatMessage = false;
+            let isPollingSupportMessages = false;
+            let pendingTypingIds = [];
+            const supportMessagesPageSize = 20;
 
             function escapeChatText(value) {
                 return String(value).replace(/[&<>'"]/g, character => ({
@@ -1083,26 +1155,207 @@
                 }[character]));
             }
 
-            function pollSupportMessages() {
-                if (!supportConversationId || !chatBody) return;
-                fetch(`/Support/messages/${supportConversationId}`)
-                    .then(response => response.ok ? response.json() : [])
-                    .then(messages => {
-                        messages.filter(message => message.Role === 2 && message.Id > lastRenderedStaffMessageId)
-                            .forEach(message => {
-                                chatBody.innerHTML += `<div class="msg-bubble them ai-msg"><div class="text shadow-sm"><i class="fa-solid fa-headset text-warning"></i> <b class="text-white">CSKH spaceX-VN:</b><br>${escapeChatText(message.NoiDung)}</div></div>`;
-                                lastRenderedStaffMessageId = message.Id;
-                            });
-                        if (messages.some(message => message.Role === 2 && message.Id > 0)) {
-                            chatBody.scrollTop = chatBody.scrollHeight;
+            function renderSupportMessage(message, prepend = false) {
+                const content = String(message.noiDung || '');
+                const isOldError = content.startsWith('[LỖI ') ||
+                    content.startsWith('LỖI API RỒI:') ||
+                    content.startsWith('Xin lỗi, trợ lý AI đang tạm thời không khả dụng.');
+                if (message.role === 1 && isOldError) return false;
+
+                let html = '';
+                if (message.role === 0) {
+                    const imageMatch = content.match(/^\[\[image:([a-f0-9]{32}\.(?:jpg|png|webp))\]\]\s*/i);
+                    const text = imageMatch ? content.slice(imageMatch[0].length) : content;
+                    const image = imageMatch
+                        ? `<img class="chat-image-message" src="/Support/image/${message.id}" alt="Ảnh khách gửi" loading="lazy">`
+                        : '';
+                    html = `<div class="msg-bubble me"><div class="text shadow-sm">${image}${escapeChatText(text)}</div></div>`;
+                } else if (message.role === 1) {
+                    html = `<div class="msg-bubble them ai-msg"><div class="text shadow-sm"><i class="fa-solid fa-robot text-warning"></i> <b class="text-white">AI spaceX-VN:</b><br>${escapeChatText(content)}</div></div>`;
+                } else if (message.role === 2) {
+                    html = `<div class="msg-bubble them ai-msg"><div class="text shadow-sm"><i class="fa-solid fa-headset text-warning"></i> <b class="text-white">CSKH spaceX-VN:</b><br>${escapeChatText(content)}</div></div>`;
+                }
+
+                if (!html) return false;
+                if (prepend) chatBody.insertAdjacentHTML('afterbegin', html);
+                else chatBody.insertAdjacentHTML('beforeend', html);
+                return true;
+            }
+
+            async function pollSupportMessages() {
+                if (!supportConversationId || !chatBody || !supportHistoryLoaded || isPollingSupportMessages) return;
+                const requestedConversationId = supportConversationId;
+                const wasNearBottom = chatBody.scrollHeight - chatBody.scrollTop - chatBody.clientHeight < 80;
+                isPollingSupportMessages = true;
+                try {
+                    const response = await fetch(`/Support/messages/${requestedConversationId}?afterId=${lastRenderedMessageId}`);
+                    if (!response.ok) return;
+                    const messages = await response.json();
+                    if (requestedConversationId !== supportConversationId) return;
+
+                    let addedMessage = false;
+                    messages.forEach(message => {
+                        if (message.id <= lastRenderedMessageId) return;
+                        if (message.role === 1 && pendingTypingIds.length > 0) {
+                            const typingId = pendingTypingIds.shift();
+                            document.getElementById(typingId)?.remove();
                         }
-                    })
-                    .catch(() => null);
+                        if (message.role !== 0) addedMessage = renderSupportMessage(message) || addedMessage;
+                        lastRenderedMessageId = message.id;
+                    });
+
+                    if (addedMessage && wasNearBottom) chatBody.scrollTop = chatBody.scrollHeight;
+                } catch (error) {
+                    console.error('Không thể tải tin nhắn hỗ trợ mới.', error);
+                } finally {
+                    isPollingSupportMessages = false;
+                }
+            }
+
+            async function loadOlderSupportMessages() {
+                if (!supportConversationId || !hasOlderSupportMessages || isLoadingOlderSupportMessages)
+                    return;
+
+                isLoadingOlderSupportMessages = true;
+                const requestedConversationId = supportConversationId;
+                const oldScrollHeight = chatBody.scrollHeight;
+                const oldScrollTop = chatBody.scrollTop;
+                try {
+                    const response = await fetch(`/Support/messages/${requestedConversationId}?beforeId=${oldestRenderedMessageId}`);
+                    if (!response.ok) return;
+                    const messages = await response.json();
+                    if (requestedConversationId !== supportConversationId) return;
+
+                    messages.slice().reverse().forEach(message => renderSupportMessage(message, true));
+                    if (messages.length > 0) {
+                        oldestRenderedMessageId = messages[0].id;
+                        chatBody.scrollTop = oldScrollTop + chatBody.scrollHeight - oldScrollHeight;
+                    }
+                    hasOlderSupportMessages = messages.length === supportMessagesPageSize;
+                } catch (error) {
+                    console.error('Không thể tải lịch sử chat cũ.', error);
+                } finally {
+                    isLoadingOlderSupportMessages = false;
+                }
+            }
+
+            async function loadSupportHistory() {
+                const response = await fetch(`/Support/messages/${supportConversationId}`);
+                if (!response.ok) throw new Error('Không thể tải lịch sử chat.');
+                const messages = await response.json();
+                chatBody.innerHTML = '';
+                messages.forEach(message => renderSupportMessage(message));
+                if (messages.length > 0) {
+                    oldestRenderedMessageId = messages[0].id;
+                    lastRenderedMessageId = messages[messages.length - 1].id;
+                    document.getElementById('chatSuggestions').classList.add('d-none');
+                    chatBody.scrollTop = chatBody.scrollHeight;
+                } else {
+                    renderChatWelcome();
+                }
+                hasOlderSupportMessages = messages.length === supportMessagesPageSize;
+                supportHistoryLoaded = true;
+            }
+
+            function renderChatWelcome() {
+                chatBody.innerHTML = '<div class="text-center text-muted mt-4 small">Chào bạn! Mình có thể giúp chọn khóa học phù hợp với mục tiêu của bạn.</div>';
+                document.getElementById('chatSuggestions').classList.remove('d-none');
+            }
+
+            async function initializeSupportConversation() {
+                const response = await fetch('/Support/current');
+                if (!response.ok) throw new Error('Không thể mở cuộc trò chuyện đã lưu.');
+                const data = await response.json();
+                supportConversationId = data.conversationId;
+                await loadSupportHistory();
             }
 
             function startSupportPolling() {
-                pollSupportMessages();
-                if (!supportPollTimer) supportPollTimer = setInterval(pollSupportMessages, 5000);
+                if (!supportHistoryLoadPromise) {
+                    supportHistoryLoadPromise = initializeSupportConversation()
+                        .catch(error => {
+                            console.error(error);
+                            chatBody.innerHTML = '<div class="msg-bubble them ai-msg"><div class="text shadow-sm">Không thể tải cuộc trò chuyện đã lưu. Vui lòng thử tải lại trang.</div></div>';
+                        })
+                        .finally(() => {
+                            supportHistoryLoadPromise = null;
+                        });
+                }
+                if (!supportPollTimer) {
+                    supportPollTimer = setInterval(pollSupportMessages, 1200);
+                }
+            }
+
+            document.getElementById('chatSuggestions')?.addEventListener('click', event => {
+                const suggestion = event.target.closest('[data-chat-prompt]');
+                if (!suggestion) return;
+                document.getElementById('chatInput').value = suggestion.dataset.chatPrompt;
+                document.getElementById('chatForm').requestSubmit();
+            });
+
+            function uploadImage(input) {
+                const image = input.files?.[0];
+                if (!image) return;
+                if (isSendingChatMessage) {
+                    input.value = '';
+                    return;
+                }
+                if (!['image/jpeg', 'image/png', 'image/webp'].includes(image.type)) {
+                    input.value = '';
+                    alert('Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP.');
+                    return;
+                }
+                if (image.size > 5 * 1024 * 1024) {
+                    input.value = '';
+                    alert('Ảnh không được vượt quá 5 MB.');
+                    return;
+                }
+
+                selectChatImage(image);
+            }
+
+            function selectChatImage(image) {
+                if (selectedChatImageUrl) URL.revokeObjectURL(selectedChatImageUrl);
+                selectedChatImage = image;
+                selectedChatImageUrl = URL.createObjectURL(image);
+                document.getElementById('chatImagePreviewImg').src = selectedChatImageUrl;
+                document.getElementById('chatImagePreview').classList.remove('d-none');
+            }
+
+            document.getElementById('chatInput')?.addEventListener('paste', event => {
+                const imageItem = Array.from(event.clipboardData?.items || [])
+                    .find(item => item.type.startsWith('image/'));
+                if (!imageItem) return;
+
+                const image = imageItem.getAsFile();
+                if (!image) return;
+                event.preventDefault();
+
+                const extensionByType = {
+                    'image/jpeg': 'jpg',
+                    'image/png': 'png',
+                    'image/webp': 'webp'
+                };
+                const extension = extensionByType[image.type];
+                if (!extension) {
+                    alert('Ảnh trong clipboard phải là JPEG, PNG hoặc WebP.');
+                    return;
+                }
+                if (image.size > 5 * 1024 * 1024) {
+                    alert('Ảnh không được vượt quá 5 MB.');
+                    return;
+                }
+                if (isSendingChatMessage) return;
+
+                selectChatImage(new File([image], `pasted-image.${extension}`, { type: image.type }));
+            });
+
+            function removeSelectedChatImage() {
+                if (selectedChatImageUrl) URL.revokeObjectURL(selectedChatImageUrl);
+                selectedChatImage = null;
+                selectedChatImageUrl = null;
+                document.getElementById('chatImageInput').value = '';
+                document.getElementById('chatImagePreview').classList.add('d-none');
             }
 
             function stopSupportPolling() {
@@ -1112,49 +1365,20 @@
                 }
             }
 
-            function saveSupportMessage(endpoint, message) {
-                return fetch(endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ conversationId: supportConversationId, message: message || null })
-                }).then(response => response.ok ? response.json() : null)
-                  .then(data => {
-                      if (data && data.conversationId) {
-                          supportConversationId = data.conversationId;
-                          sessionStorage.setItem('spaceXSupportConversationId', supportConversationId);
-                      }
-                      return data;
-                  })
-                  .catch(() => null);
+            if (chatBody) {
+                chatBody.addEventListener('scroll', () => {
+                    if (chatBody.scrollTop < 40) loadOlderSupportMessages();
+                });
             }
 
-            function switchChatMode() {
-                currentChatMode = (currentChatMode === 'ai') ? 'human' : 'ai';
-                if (currentChatMode === 'human') {
-                    saveSupportMessage('/Support/handoff', 'Khách hàng yêu cầu được nhân viên hỗ trợ trực tiếp.');
-                    document.getElementById('chatName').innerText = 'GIẢNG VIÊN HỖ TRỢ';
-                    document.getElementById('chatAvatar').innerHTML = '<i class="fa-solid fa-headset"></i>';
-                    document.getElementById('btnMode').innerHTML = '<i class="fa-solid fa-robot"></i> Gọi AI';
-                    document.getElementById('btnMode').className = 'btn btn-sm btn-light fw-bold text-primary shadow-sm border-0';
-                    chatBody.innerHTML += `<div class="text-center text-muted small my-3"><span class="badge bg-secondary p-2 shadow-sm">Đã chuyển sang nhánh Giảng viên.</span></div>`;
-                } else {
-                    document.getElementById('chatName').innerText = 'TRỢ LÝ AI SPACEX-VN';
-                    document.getElementById('chatAvatar').innerHTML = '<i class="fa-solid fa-robot"></i>';
-                    document.getElementById('btnMode').innerHTML = '<i class="fa-solid fa-chalkboard-user"></i> Gặp Giảng viên';
-                    document.getElementById('btnMode').className = 'btn btn-sm btn-warning fw-bold text-dark shadow-sm border-0';
-                    chatBody.innerHTML += `<div class="text-center text-muted small my-3"><span class="badge bg-primary p-2 shadow-sm">Đã kết nối lại AI!</span></div>`;
-                }
-                chatBody.scrollTop = chatBody.scrollHeight;
+            function toggleSupportMenu(forceState) {
+                const menu = document.getElementById('supportMenu');
+                if (!menu) return;
+                const shouldShow = typeof forceState === 'boolean'
+                    ? forceState
+                    : !menu.classList.contains('show');
+                menu.classList.toggle('show', shouldShow);
             }
-
-             function toggleSupportMenu(forceState) {
-                 const menu = document.getElementById('supportMenu');
-                 if (!menu) return;
-                 const shouldShow = typeof forceState === 'boolean'
-                     ? forceState
-                     : !menu.classList.contains('show');
-                 menu.classList.toggle('show', shouldShow);
-             }
 
             function toggleChat() {
                 let chatWin = document.getElementById('chatWindow');
@@ -1162,28 +1386,127 @@
                     chatWin.style.display = 'none'; chatOpen = false; stopSupportPolling();
                 } else {
                     chatWin.style.display = 'flex'; chatOpen = true;
-                     if (chatBody.innerHTML === '') chatBody.innerHTML = '<div class="text-center text-muted mt-4 small">Trợ lý spaceX-VN xin chào! Mình có thể giúp gì cho bạn?</div>';
-                     startSupportPolling();
+                    if (chatBody.innerHTML === '') renderChatWelcome();
+                    startSupportPolling();
                 }
             }
 
-            function sendMsg(e) {
+            async function startNewSupportConversation() {
+                try {
+                    const response = await fetch('/Support/new', { method: 'POST' });
+                    if (!response.ok) throw new Error('Không thể tạo cuộc trò chuyện mới.');
+                    const data = await response.json();
+
+                    supportConversationId = data.conversationId;
+                    lastRenderedMessageId = 0;
+                    oldestRenderedMessageId = 0;
+                    supportHistoryLoaded = true;
+                    supportHistoryLoadPromise = null;
+                    hasOlderSupportMessages = false;
+                    isLoadingOlderSupportMessages = false;
+                    pendingTypingIds.forEach(id => document.getElementById(id)?.remove());
+                    pendingTypingIds = [];
+                    renderChatWelcome();
+                } catch (error) {
+                    console.error(error);
+                    chatBody.innerHTML += '<div class="msg-bubble them ai-msg"><div class="text shadow-sm">Không thể bắt đầu cuộc trò chuyện mới. Vui lòng thử lại.</div></div>';
+                }
+            }
+
+            async function sendMsg(e) {
                 e.preventDefault();
                 let input = document.getElementById('chatInput');
                 let txt = input.value.trim();
-                if (txt === '') return;
-                chatBody.innerHTML += `<div class="msg-bubble me"><div class="text shadow-sm">${txt}</div><div class="read-status text-light">Đã gửi</div></div>`;
-                chatBody.scrollTop = chatBody.scrollHeight;
+                if (isSendingChatMessage || (txt === '' && !selectedChatImage)) return;
+
+                if (!supportHistoryLoaded) {
+                    startSupportPolling();
+                    if (supportHistoryLoadPromise) await supportHistoryLoadPromise;
+                    if (!supportConversationId || !supportHistoryLoaded) return;
+                }
+
+                isSendingChatMessage = true;
+                const imageBeingSent = selectedChatImage;
+                const localImageUrl = selectedChatImageUrl;
+                const messageText = txt || (imageBeingSent ? 'Hãy mô tả ảnh này giúp mình.' : '');
                 input.value = '';
+                if (imageBeingSent) {
+                    selectedChatImage = null;
+                    selectedChatImageUrl = null;
+                    document.getElementById('chatImageInput').value = '';
+                    document.getElementById('chatImagePreview').classList.add('d-none');
+                }
+                const userBubbleId = `user-message-${Date.now()}`;
+                const pendingImageId = `pending-chat-image-${Date.now()}`;
+                const imageHtml = imageBeingSent
+                    ? `<img class="chat-image-message" id="${pendingImageId}" src="${localImageUrl}" alt="Ảnh bạn gửi">`
+                    : '';
+                chatBody.innerHTML += `<div class="msg-bubble me" id="${userBubbleId}"><div class="text shadow-sm">${imageHtml}${escapeChatText(messageText)}</div><div class="read-status text-light">Đang gửi...</div></div>`;
+                document.getElementById('chatSuggestions').classList.add('d-none');
+                chatBody.scrollTop = chatBody.scrollHeight;
 
-                saveSupportMessage('/Support/send', txt);
+                // Hiệu ứng "Đang gõ..." (typing indicator) chờ AI trả lời
+                let typingId = 'typing-' + Date.now();
+                pendingTypingIds.push(typingId);
+                chatBody.innerHTML += `<div class="msg-bubble them ai-msg" id="${typingId}"><div class="text shadow-sm"><i class="fa-solid fa-ellipsis fa-fade"></i> ${imageBeingSent ? 'Đang xem ảnh và trả lời...' : 'Đang trả lời...'}</div></div>`;
+                chatBody.scrollTop = chatBody.scrollHeight;
 
-                if (currentChatMode === 'human') return;
+                let aiPending = false;
+                try {
+                    let response;
+                    if (imageBeingSent) {
+                        const formData = new FormData();
+                        formData.append('ConversationId', supportConversationId);
+                        formData.append('Message', messageText);
+                        formData.append('Image', imageBeingSent);
+                        response = await fetch('/Support/send-image', { method: 'POST', body: formData });
+                    } else {
+                        response = await fetch('/Support/send', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ conversationId: supportConversationId, message: messageText })
+                        });
+                    }
+                    if (!response.ok) {
+                        const errorBody = await response.json().catch(() => null);
+                        throw new Error(errorBody?.message || 'Không gửi được tin nhắn. Vui lòng thử lại.');
+                    }
 
-                setTimeout(() => {
-                    chatBody.innerHTML += `<div class="msg-bubble them ai-msg"><div class="text shadow-sm"><i class="fa-solid fa-robot text-warning"></i> <b class="text-white">AI spaceX-VN:</b><br>Hệ thống đã ghi nhận câu hỏi của bạn (Đang chờ tích hợp API AI C#).</div></div>`;
+                    const result = await response.json();
+                    aiPending = Boolean(result.aiPending);
+                    supportConversationId = result.conversationId;
+                    if (result.messageId) {
+                        lastRenderedMessageId = Math.max(lastRenderedMessageId, result.messageId);
+                        const pendingImage = document.getElementById(pendingImageId);
+                        if (pendingImage) pendingImage.src = `/Support/image/${result.messageId}`;
+                    }
+                    if (localImageUrl) URL.revokeObjectURL(localImageUrl);
+                    const readStatus = document.querySelector(`#${userBubbleId} .read-status`);
+                    if (readStatus) readStatus.innerText = 'Đã gửi';
+                    await pollSupportMessages();
+                } catch (error) {
+                    pendingTypingIds = pendingTypingIds.filter(id => id !== typingId);
+                    document.getElementById(typingId)?.remove();
+                    if (imageBeingSent && !selectedChatImage) {
+                        selectedChatImage = imageBeingSent;
+                        selectedChatImageUrl = localImageUrl;
+                        document.getElementById('chatImageInput').value = '';
+                        document.getElementById('chatImagePreviewImg').src = localImageUrl;
+                        document.getElementById('chatImagePreview').classList.remove('d-none');
+                    }
+                    if (!input.value) input.value = txt;
+                    const readStatus = document.querySelector(`#${userBubbleId} .read-status`);
+                    if (readStatus) readStatus.innerText = 'Chưa gửi được';
+                    chatBody.innerHTML += `<div class="msg-bubble them ai-msg"><div class="text shadow-sm">${escapeChatText(error.message)}</div></div>`;
+                    console.error('Gửi tin nhắn chat thất bại.', error);
+                } finally {
+                    if (!aiPending) {
+                        pendingTypingIds = pendingTypingIds.filter(id => id !== typingId);
+                        document.getElementById(typingId)?.remove();
+                    }
+                    isSendingChatMessage = false;
                     chatBody.scrollTop = chatBody.scrollHeight;
-                }, 1000);
+                }
             }
     </script>
 

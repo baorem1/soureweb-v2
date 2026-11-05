@@ -30,6 +30,9 @@ namespace WebKhoaHoc.Models
         [Display(Name = "Kích hoạt")]
         public bool KichHoat { get; set; } = true;
 
+        [Display(Name = "Công khai với chatbot")]
+        public bool CongKhai { get; set; }
+
         public virtual ICollection<DonHang> DonHangs { get; set; }
 
         [NotMapped]

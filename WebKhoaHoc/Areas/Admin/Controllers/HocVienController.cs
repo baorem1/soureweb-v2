@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
+using WebKhoaHoc.Models.ViewModels;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
 {
@@ -30,25 +31,59 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         }
 
         // 2. Xem tiến độ học của từng học viên
-        public IActionResult TienDo(int id) // id là KhoaHocId
+        public async Task<IActionResult> TienDo(int id) // id là KhoaHocId
         {
-            var khoaHoc = _context.KhoaHocs
+            var khoaHoc = await _context.KhoaHocs
                 .Include(k => k.ChuongHocs)
                     .ThenInclude(c => c.BaiHocs)
-                .FirstOrDefault(k => k.Id == id);
+                .AsNoTracking()
+                .FirstOrDefaultAsync(k => k.Id == id);
 
             if (khoaHoc == null) return NotFound();
 
             // Lấy tất cả học viên đã mua khóa này và tiến độ của họ
-            var hocViens = _context.DangKyKhoaHocs
+            var hocViens = await _context.DangKyKhoaHocs
                 .Include(d => d.User)
                 .Where(d => d.KhoaHocId == id)
-                .ToList();
+                .AsNoTracking()
+                .ToListAsync();
 
-            ViewBag.KhoaHoc = khoaHoc;
-            ViewBag.HocViens = hocViens;
+            var baiHocIds = khoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs).Select(b => b.Id).ToList();
+            var tienDos = await _context.TienDoHocs
+                .Include(t => t.BaiHoc)
+                .Where(t => baiHocIds.Contains(t.BaiHocId) && t.DaHoanThanh)
+                .AsNoTracking()
+                .ToListAsync();
+            var tongSoBai = baiHocIds.Count;
+            var students = hocViens.Select(hv =>
+            {
+                var completed = tienDos.Where(t => t.UserId == hv.UserId).OrderByDescending(t => t.NgayHoanThanh).ToList();
+                var completedCount = completed.Select(t => t.BaiHocId).Distinct().Count();
+                return new AdminStudentProgressViewModel
+                {
+                    UserId = hv.UserId,
+                    StudentName = hv.User?.HoTen ?? "Học viên",
+                    Email = hv.User?.Email ?? string.Empty,
+                    CompletedLessons = completedCount,
+                    TotalLessons = tongSoBai,
+                    ProgressPercent = tongSoBai == 0 ? 0 : completedCount * 100 / tongSoBai,
+                    LastLessonTitle = completed.FirstOrDefault()?.BaiHoc?.TieuDe,
+                    LastCompletedAt = completed.FirstOrDefault()?.NgayHoanThanh
+                };
+            }).OrderByDescending(x => x.ProgressPercent).ThenBy(x => x.StudentName).ToList();
 
-            return View();
+            var model = new AdminProgressViewModel
+            {
+                CourseId = khoaHoc.Id,
+                CourseName = khoaHoc.TenKhoaHoc,
+                TotalLessons = tongSoBai,
+                TotalStudents = students.Count,
+                CompletedStudents = students.Count(x => x.ProgressPercent == 100),
+                AverageProgress = students.Count == 0 ? 0 : Math.Round(students.Average(x => x.ProgressPercent), 1),
+                Students = students
+            };
+
+            return View(model);
         }
     }
 }

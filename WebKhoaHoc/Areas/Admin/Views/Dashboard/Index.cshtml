@@ -230,12 +230,53 @@
     </div>
 </div>
 
+<div class="card border-0 shadow-sm rounded-4 p-4 mt-4 bg-white">
+    <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+            <i class="fa-solid fa-robot fs-4"></i>
+        </div>
+        <div>
+            <h5 class="fw-bold mb-1">Trợ lý báo cáo cho Admin</h5>
+            <p class="text-muted small mb-0">Hỏi số liệu trong khoảng thời gian đang chọn. Agent chỉ đọc báo cáo và không tự thay đổi dữ liệu.</p>
+        </div>
+    </div>
+    <form id="adminAgentForm">
+        @Html.AntiForgeryToken()
+        <div class="input-group">
+            <input id="adminAgentQuestion" name="question" class="form-control" maxlength="500" required placeholder="Ví dụ: Khóa học nào bán chạy nhất trong kỳ này?" />
+            <button id="adminAgentButton" class="btn btn-primary fw-bold px-4" type="submit"><i class="fa-solid fa-paper-plane me-1"></i> Hỏi Agent</button>
+        </div>
+    </form>
+    <div id="adminAgentAnswer" class="alert alert-light border mt-3 mb-0 d-none" style="white-space: pre-line;"></div>
+</div>
+
 @section Scripts {
     <script>
         // 1. Khởi tạo bộ chọn ngày tháng (Flatpickr)
         flatpickr("#startDate", {
             dateFormat: "Y-m-d",
             maxDate: "today"
+        });
+
+        document.getElementById('adminAgentForm').addEventListener('submit', async function (event) {
+            event.preventDefault();
+            const button = document.getElementById('adminAgentButton');
+            const answer = document.getElementById('adminAgentAnswer');
+            const formData = new FormData(this);
+            formData.append('startDate', document.getElementById('startDate').value);
+            formData.append('endDate', document.getElementById('endDate').value);
+            button.disabled = true;
+            answer.classList.remove('d-none');
+            answer.textContent = 'Agent đang phân tích số liệu...';
+            try {
+                const response = await fetch('/Admin/Dashboard/AskAgent', { method: 'POST', body: formData });
+                const data = await response.json();
+                answer.textContent = data.answer || 'Không nhận được câu trả lời.';
+            } catch {
+                answer.textContent = 'Không thể kết nối tới Agent. Vui lòng thử lại.';
+            } finally {
+                button.disabled = false;
+            }
         });
         flatpickr("#endDate", {
             dateFormat: "Y-m-d",

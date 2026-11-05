@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using System.Globalization;
+using WebKhoaHoc.Services;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
 {
@@ -14,11 +15,13 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     {
         private readonly AppDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IAdminAgentService _adminAgent;
 
-        public DashboardController(AppDbContext context, UserManager<ApplicationUser> userManager)
+        public DashboardController(AppDbContext context, UserManager<ApplicationUser> userManager, IAdminAgentService adminAgent)
         {
             _context = context;
             _userManager = userManager;
+            _adminAgent = adminAgent;
         }
 
         public async Task<IActionResult> Index(DateTime? startDate, DateTime? endDate)
@@ -98,6 +101,45 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 .ToListAsync();
 
             return View();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AskAgent(string question, DateTime? startDate, DateTime? endDate, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(question))
+            {
+                return BadRequest(new { answer = "Vui lòng nhập câu hỏi." });
+            }
+
+            var start = startDate ?? DateTime.Today.AddDays(-7);
+            var end = endDate ?? DateTime.Today.AddDays(1);
+            var doanhThu = await _context.DonHangs
+                .Where(d => d.TrangThai == TrangThaiDonHang.DaThanhToan && d.NgayDat >= start && d.NgayDat < end)
+                .SumAsync(d => d.ThanhTien, cancellationToken);
+            var soDonHang = await _context.DonHangs.CountAsync(d => d.NgayDat >= start && d.NgayDat < end, cancellationToken);
+            var soHocVien = (await _userManager.GetUsersInRoleAsync("Student")).Count;
+            var soKhoaHoc = await _context.KhoaHocs.CountAsync(cancellationToken);
+            var hoiThoaiChoXuLy = await _context.HoiThoais.CountAsync(h => h.TrangThai == TrangThaiHoiThoai.CanNhanVien, cancellationToken);
+            var topCourses = await _context.DangKyKhoaHocs
+                .Where(d => d.NgayDangKy >= start && d.NgayDangKy < end)
+                .Include(d => d.KhoaHoc)
+                .GroupBy(d => d.KhoaHoc.TenKhoaHoc)
+                .Select(g => new { Name = g.Key, Count = g.Count() })
+                .OrderByDescending(x => x.Count)
+                .Take(5)
+                .ToListAsync(cancellationToken);
+
+            var context = $"Khoảng thời gian: {start:dd/MM/yyyy} - {end.AddDays(-1):dd/MM/yyyy}\n" +
+                          $"Doanh thu đã thanh toán: {doanhThu:N0} đ\n" +
+                          $"Số đơn hàng: {soDonHang}\n" +
+                          $"Số học viên: {soHocVien}\n" +
+                          $"Số khóa học: {soKhoaHoc}\n" +
+                          $"Hội thoại cần nhân viên: {hoiThoaiChoXuLy}\n" +
+                          $"Top khóa học: {string.Join(", ", topCourses.Select(x => $"{x.Name} ({x.Count} lượt)"))}";
+
+            var answer = await _adminAgent.AskAsync(question.Trim(), context, cancellationToken);
+            return Json(new { answer });
         }
     }
 }

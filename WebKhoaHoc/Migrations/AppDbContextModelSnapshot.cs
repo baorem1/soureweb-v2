@@ -408,7 +408,8 @@ namespace WebKhoaHoc.Migrations
 
                     b.HasIndex("KhoaHocId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "KhoaHocId")
+                        .IsUnique();
 
                     b.ToTable("DangKyKhoaHocs");
                 });
@@ -866,7 +867,8 @@ namespace WebKhoaHoc.Migrations
 
                     b.HasIndex("BaiHocId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "BaiHocId")
+                        .IsUnique();
 
                     b.ToTable("TienDoHocs");
                 });

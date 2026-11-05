@@ -36,7 +36,10 @@ namespace WebKhoaHoc.Controllers
             if (khoaHoc == null) return NotFound();
 
             // 2. Lấy danh sách tất cả bài học
-            var allBaiHocs = khoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs).OrderBy(b => b.ThuTu).ToList();
+            var allBaiHocs = khoaHoc.ChuongHocs
+                .OrderBy(c => c.ThuTu)
+                .SelectMany(c => c.BaiHocs.OrderBy(b => b.ThuTu))
+                .ToList();
 
             // 3. Xác định bài học đang xem (nếu không chọn thì lấy bài đầu tiên)
             BaiHoc currentBaiHoc = null;
@@ -54,7 +57,7 @@ namespace WebKhoaHoc.Controllers
             bool daMua = dangKy != null;
 
             // Nếu CHƯA MUA VÀ bài đang xem KHÔNG PHẢI là bài học thử -> Đuổi về trang chi tiết
-            if (!daMua && (currentBaiHoc == null || !currentBaiHoc.HocThu))
+            if (!daMua && (currentBaiHoc == null || !currentBaiHoc.HocThu || currentBaiHoc.Id != allBaiHocs.FirstOrDefault()?.Id))
             {
                 TempData["Error"] = "Bạn chưa sở hữu khóa học này! Vui lòng đăng ký mua để xem toàn bộ bài học.";
                 return RedirectToAction("ChiTiet", "KhoaHoc", new { id = id });
@@ -74,6 +77,17 @@ namespace WebKhoaHoc.Controllers
                 .Select(t => t.BaiHocId)
                 .ToList();
 
+            var baiDauTienChuaHoanThanh = allBaiHocs
+                .FirstOrDefault(b => !daHocXong.Contains(b.Id));
+
+            // Người học phải hoàn thành lần lượt từng bài, không thể mở bài phía sau.
+            if (daMua && currentBaiHoc != null && baiDauTienChuaHoanThanh != null
+                && allBaiHocs.IndexOf(currentBaiHoc) > allBaiHocs.IndexOf(baiDauTienChuaHoanThanh))
+            {
+                TempData["Error"] = $"Hãy hoàn thành bài \"{baiDauTienChuaHoanThanh.TieuDe}\" trước.";
+                return RedirectToAction("Index", new { id, baiHocId = baiDauTienChuaHoanThanh.Id });
+            }
+
             int tongSoBai = allBaiHocs.Count;
             int soBaiDaHoc = daHocXong.Count(bId => allBaiHocs.Any(b => b.Id == bId));
             int phanTram = tongSoBai > 0 ? (soBaiDaHoc * 100 / tongSoBai) : 0;
@@ -84,12 +98,14 @@ namespace WebKhoaHoc.Controllers
             ViewBag.TatCaBaiHoc = allBaiHocs;
             ViewBag.DaMua = daMua;
             ViewBag.PhanTram = phanTram;
+            ViewBag.BaiDauTienChuaHoanThanh = baiDauTienChuaHoanThanh;
 
             return View();
         }
 
         // POST: Đánh dấu đã học xong
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> HoanThanhBaiHoc(int baiHocId, int khoaHocId)
         {
             var user = await _userManager.GetUserAsync(User);
@@ -101,6 +117,28 @@ namespace WebKhoaHoc.Controllers
             {
                 TempData["Error"] = "Bạn cần mua khóa học để lưu tiến độ!";
                 return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiHocId });
+            }
+
+            var khoaHoc = await _context.KhoaHocs
+                .Include(k => k.ChuongHocs)
+                    .ThenInclude(c => c.BaiHocs)
+                .FirstOrDefaultAsync(k => k.Id == khoaHocId);
+            var allBai = khoaHoc?.ChuongHocs
+                .OrderBy(c => c.ThuTu)
+                .SelectMany(c => c.BaiHocs.OrderBy(b => b.ThuTu))
+                .ToList();
+
+            if (allBai == null || allBai.All(b => b.Id != baiHocId))
+            {
+                return NotFound();
+            }
+
+            var baiDauTienChuaHoanThanh = allBai.FirstOrDefault(b =>
+                !_context.TienDoHocs.Any(t => t.UserId == user.Id && t.BaiHocId == b.Id && t.DaHoanThanh));
+            if (baiDauTienChuaHoanThanh != null && baiDauTienChuaHoanThanh.Id != baiHocId)
+            {
+                TempData["Error"] = $"Hãy hoàn thành bài \"{baiDauTienChuaHoanThanh.TieuDe}\" trước.";
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiDauTienChuaHoanThanh.Id });
             }
 
             var tienDo = _context.TienDoHocs
@@ -127,12 +165,6 @@ namespace WebKhoaHoc.Controllers
             TempData["Success"] = "Đã đánh dấu hoàn thành bài học!";
 
             // Tự động tìm bài tiếp theo để chuyển
-            var khoaHoc = _context.KhoaHocs
-                .Include(k => k.ChuongHocs)
-                    .ThenInclude(c => c.BaiHocs)
-                .FirstOrDefault(k => k.Id == khoaHocId);
-
-            var allBai = khoaHoc.ChuongHocs.SelectMany(c => c.BaiHocs).OrderBy(b => b.ThuTu).ToList();
             var baiTiepTheo = allBai.SkipWhile(b => b.Id != baiHocId).Skip(1).FirstOrDefault();
 
             if (baiTiepTheo != null)

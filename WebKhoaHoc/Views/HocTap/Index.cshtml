@@ -6,6 +6,7 @@
     var tatCaBaiHoc = ViewBag.TatCaBaiHoc as List<WebKhoaHoc.Models.BaiHoc>;
     bool daMua = ViewBag.DaMua != null && (bool)ViewBag.DaMua;
     int phanTram = ViewBag.PhanTram != null ? (int)ViewBag.PhanTram : 0;
+    var baiDauTienChuaHoanThanh = ViewBag.BaiDauTienChuaHoanThanh as WebKhoaHoc.Models.BaiHoc;
 }
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
@@ -208,11 +209,13 @@
                                 {
                                     bool isActive = (currentBaiHoc != null && currentBaiHoc.Id == bai.Id);
                                     bool isDone = (daHocXong != null && daHocXong.Contains(bai.Id));
+                                    int baiIndex = tatCaBaiHoc.IndexOf(bai);
+                                    int baiChuaHocIndex = baiDauTienChuaHoanThanh == null ? int.MaxValue : tatCaBaiHoc.IndexOf(baiDauTienChuaHoanThanh);
+                                    bool biKhoaTheoThuTu = daMua ? baiIndex > baiChuaHocIndex : baiIndex > 0;
 
                                     // Logic Khóa bài học
-                                    if (!daMua && !bai.HocThu)
+                                    if ((!daMua && (!bai.HocThu || baiIndex > 0)) || biKhoaTheoThuTu)
                                     {
-                                        // Chưa mua + Không phải bài học thử -> Hiện ổ khóa
                                         <div class="sidebar-lesson text-muted" style="opacity: 0.6; cursor: not-allowed; background: #f8f9fa;">
                                             <i class="bi bi-lock-fill lesson-icon"></i>
                                             <span class="text-truncate" style="max-width: 85%;">@bai.TieuDe</span>
@@ -220,7 +223,6 @@
                                     }
                                     else
                                     {
-                                        // Đã mua HOẶC là bài học thử -> Cho phép click
                                         <a href="/HocTap/Index/@khoaHoc.Id?baiHocId=@bai.Id" class="sidebar-lesson @(isActive ? "active" : "")">
                                             @if (isDone)
                                             {

@@ -61,6 +61,15 @@ namespace WebKhoaHoc.Data
             builder.Entity<ChiTietDonHang>()
                 .Property(c => c.DonGia)
                 .HasPrecision(18, 0);
+
+            // Mỗi học viên chỉ có một đăng ký và một tiến độ cho mỗi bài học.
+            builder.Entity<DangKyKhoaHoc>()
+                .HasIndex(d => new { d.UserId, d.KhoaHocId })
+                .IsUnique();
+
+            builder.Entity<TienDoHoc>()
+                .HasIndex(t => new { t.UserId, t.BaiHocId })
+                .IsUnique();
         }
     }
 }

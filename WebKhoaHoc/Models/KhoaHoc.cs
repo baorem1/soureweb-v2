@@ -49,6 +49,9 @@ namespace WebKhoaHoc.Models
         [Display(Name = "Nổi bật")]
         public bool NoiBat { get; set; }
 
+        [Display(Name = "Miễn phí")]
+        public bool LaMienPhi { get; set; }
+
         [Display(Name = "Ngày tạo")]
         public DateTime NgayTao { get; set; } = DateTime.Now;
 
@@ -57,8 +60,6 @@ namespace WebKhoaHoc.Models
 
         [Display(Name = "Giảng viên")]
         public int GiangVienId { get; set; }
-        [Display(Name = "Khóa học miễn phí")]
-        public bool LaMienPhi { get; set; } = false;
 
         [ForeignKey("DanhMucId")]
         public virtual DanhMuc DanhMuc { get; set; }

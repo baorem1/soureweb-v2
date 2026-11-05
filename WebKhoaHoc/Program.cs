@@ -16,6 +16,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // 2. Đăng ký Email Service và MoMo Service
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddHttpClient<MoMoService>();
+builder.Services.AddHttpClient<IAdminAgentService, AzureAdminAgentService>();
 
 // 3. Đăng ký Background Service (Máy quét đơn treo)
 builder.Services.AddHostedService<DonHangTreoCleaner>();
@@ -74,6 +75,9 @@ var app = builder.Build();
 // =========================================================================
 using (var scope = app.Services.CreateScope())
 {
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await dbContext.Database.MigrateAsync();
+
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
@@ -108,6 +112,79 @@ using (var scope = app.Services.CreateScope())
         {
             await userManager.AddToRoleAsync(newAdmin, "Admin");
         }
+    }
+
+    // Dữ liệu mẫu để có thể kiểm thử lộ trình học tuần tự ngay sau khi chạy ứng dụng.
+    var danhMucMau = await dbContext.DanhMucs.FirstOrDefaultAsync(d => d.TenDanhMuc == "Lập trình Web");
+    if (danhMucMau == null)
+    {
+        danhMucMau = new DanhMuc { TenDanhMuc = "Lập trình Web", MoTa = "Các khóa học phát triển website", HienThi = true };
+        dbContext.DanhMucs.Add(danhMucMau);
+        await dbContext.SaveChangesAsync();
+    }
+
+    var giangVienMau = await dbContext.GiangViens.FirstOrDefaultAsync(g => g.Email == "giangvien.mau@edutech.com");
+    if (giangVienMau == null)
+    {
+        giangVienMau = new GiangVien { HoTen = "Nguyễn Minh Anh", Email = "giangvien.mau@edutech.com", MoTa = "Giảng viên lập trình Web" };
+        dbContext.GiangViens.Add(giangVienMau);
+        await dbContext.SaveChangesAsync();
+    }
+
+    var khoaHocMau = await dbContext.KhoaHocs
+        .Include(k => k.ChuongHocs)
+        .ThenInclude(c => c.BaiHocs)
+        .FirstOrDefaultAsync(k => k.Slug == "html-css-co-ban-mau");
+    if (khoaHocMau == null)
+    {
+        khoaHocMau = new KhoaHoc
+        {
+            TenKhoaHoc = "HTML & CSS cơ bản - Học theo lộ trình",
+            Slug = "html-css-co-ban-mau",
+            MoTaNgan = "Thực hành xây dựng giao diện website từ số 0.",
+            MoTaChiTiet = "Khóa học mẫu gồm 2 chương và 6 bài học. Người học phải hoàn thành từng bài trước khi mở bài tiếp theo.",
+            GiaGoc = 499000,
+            GiaKhuyenMai = 0,
+            CapDo = CapDoKhoaHoc.CoBan,
+            ThoiLuong = 150,
+            TrangThai = true,
+            NoiBat = true,
+            LaMienPhi = false,
+            DanhMucId = danhMucMau.Id,
+            GiangVienId = giangVienMau.Id
+        };
+        khoaHocMau.ChuongHocs = new List<ChuongHoc>
+        {
+            new ChuongHoc { TenChuong = "Chương 1: Nền tảng HTML", ThuTu = 1, BaiHocs = new List<BaiHoc>
+            {
+                new BaiHoc { TieuDe = "Bài 1: Làm quen với HTML", ThuTu = 1, ThoiLuong = 20, HocThu = true, VideoUrl = "https://www.youtube.com/watch?v=UB1O30fR-EE", NoiDung = "Tìm hiểu cấu trúc cơ bản của một trang HTML." },
+                new BaiHoc { TieuDe = "Bài 2: Các thẻ HTML thông dụng", ThuTu = 2, ThoiLuong = 25, VideoUrl = "https://www.youtube.com/watch?v=salY_Sm6mv4", NoiDung = "Thực hành các thẻ tiêu đề, đoạn văn, liên kết và hình ảnh." },
+                new BaiHoc { TieuDe = "Bài 3: Tạo biểu mẫu", ThuTu = 3, ThoiLuong = 25, VideoUrl = "https://www.youtube.com/watch?v=fNcJuPIZ2WE", NoiDung = "Tạo form đăng ký đơn giản với HTML." }
+            }},
+            new ChuongHoc { TenChuong = "Chương 2: Trang trí với CSS", ThuTu = 2, BaiHocs = new List<BaiHoc>
+            {
+                new BaiHoc { TieuDe = "Bài 4: CSS selector và màu sắc", ThuTu = 1, ThoiLuong = 25, VideoUrl = "https://www.youtube.com/watch?v=1PnVor36_40", NoiDung = "Áp dụng selector và màu sắc cho trang web." },
+                new BaiHoc { TieuDe = "Bài 5: Bố cục Flexbox", ThuTu = 2, ThoiLuong = 30, VideoUrl = "https://www.youtube.com/watch?v=fYq5PXgSsbE", NoiDung = "Sắp xếp thành phần giao diện bằng Flexbox." },
+                new BaiHoc { TieuDe = "Bài 6: Bài tập tổng kết", ThuTu = 3, ThoiLuong = 25, VideoUrl = "https://www.youtube.com/watch?v=OXGznpKZ_sA", NoiDung = "Xây dựng landing page hoàn chỉnh từ kiến thức đã học." }
+            }}
+        };
+        dbContext.KhoaHocs.Add(khoaHocMau);
+        await dbContext.SaveChangesAsync();
+    }
+
+    // Tài khoản mẫu đã sở hữu khóa học để kiểm thử đầy đủ chức năng tiến độ.
+    var demoEmail = "student@edutech.com";
+    var demoUser = await userManager.FindByEmailAsync(demoEmail);
+    if (demoUser == null)
+    {
+        demoUser = new ApplicationUser { UserName = demoEmail, Email = demoEmail, HoTen = "Học viên mẫu", AnhDaiDien = "", EmailConfirmed = true, NgayTao = DateTime.Now };
+        var result = await userManager.CreateAsync(demoUser, "Student@123");
+        if (result.Succeeded) await userManager.AddToRoleAsync(demoUser, "Student");
+    }
+    if (demoUser != null && khoaHocMau != null && !await dbContext.DangKyKhoaHocs.AnyAsync(d => d.UserId == demoUser.Id && d.KhoaHocId == khoaHocMau.Id))
+    {
+        dbContext.DangKyKhoaHocs.Add(new DangKyKhoaHoc { UserId = demoUser.Id, KhoaHocId = khoaHocMau.Id });
+        await dbContext.SaveChangesAsync();
     }
 }
 

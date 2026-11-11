@@ -30,6 +30,11 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         {
             // Bỏ qua kiểm tra các trường liên kết (để tránh lỗi KhoaHocs is required)
             ModelState.Remove("KhoaHocs");
+            if (string.IsNullOrWhiteSpace(model.MoTa))
+            {
+                ModelState.Remove(nameof(model.MoTa));
+                model.MoTa = string.Empty;
+            }
 
             if (ModelState.IsValid)
             {
@@ -55,6 +60,11 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public IActionResult Edit(DanhMuc model)
         {
             ModelState.Remove("KhoaHocs");
+            if (string.IsNullOrWhiteSpace(model.MoTa))
+            {
+                ModelState.Remove(nameof(model.MoTa));
+                model.MoTa = string.Empty;
+            }
 
             if (ModelState.IsValid)
             {

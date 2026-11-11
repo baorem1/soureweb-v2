@@ -16,6 +16,21 @@ namespace WebKhoaHoc.Services
 
     public sealed class GroqMessengerChatbotService : IMessengerChatbotService
     {
+        private sealed record CourseInfo(
+            int Id,
+            string TenKhoaHoc,
+            string? MoTaNgan,
+            decimal GiaGoc,
+            decimal? GiaKhuyenMai,
+            bool LaMienPhi,
+            CapDoKhoaHoc CapDo,
+            int ThoiLuong,
+            bool NoiBat,
+            string? MoTaChiTiet,
+            string? TenDanhMuc,
+            string? TenGiangVien,
+            string? MoTaGiangVien);
+
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
         private readonly AppDbContext _context;
@@ -33,10 +48,8 @@ namespace WebKhoaHoc.Services
         {
             var latestUserMessage = conversationHistory.LastOrDefault(message => message.Role == "user");
             var userMessage = latestUserMessage?.Content ?? string.Empty;
-            if (IsGreeting(userMessage) &&
-                conversationHistory.Count(message => message.Role == "user") == 1 &&
-                latestUserMessage?.ImageDataUrl is null)
-                return "Chào bạn! Bạn muốn tìm hiểu khóa học nào vậy?";
+            if (IsGreeting(userMessage) && latestUserMessage?.ImageDataUrl is null)
+                return "Chào bạn! Mình vẫn đây nè 😊 Bạn muốn mình tìm khóa học nào?";
 
             var apiKey = _configuration["Groq:ApiKey"];
             if (string.IsNullOrWhiteSpace(apiKey))
@@ -52,8 +65,7 @@ namespace WebKhoaHoc.Services
                 .OrderByDescending(course => course.NoiBat)
                 .ThenBy(course => course.TenKhoaHoc)
                 .Take(30)
-                .Select(course => new
-                {
+                .Select(course => new CourseInfo(
                     course.Id,
                     course.TenKhoaHoc,
                     course.MoTaNgan,
@@ -64,13 +76,12 @@ namespace WebKhoaHoc.Services
                     course.ThoiLuong,
                     course.NoiBat,
                     course.MoTaChiTiet,
-                    TenDanhMuc = course.DanhMuc != null && course.DanhMuc.HienThi ? course.DanhMuc.TenDanhMuc : null,
-                    TenGiangVien = course.GiangVien.HoTen,
-                    MoTaGiangVien = course.GiangVien.MoTa
-                })
+                    course.DanhMuc != null && course.DanhMuc.HienThi ? course.DanhMuc.TenDanhMuc : null,
+                    course.GiangVien.HoTen,
+                    course.GiangVien.MoTa))
                 .ToListAsync(cancellationToken);
 
-            if (TryGetAskedPrice(userMessage, out var askedPrice))
+            if (TryGetAskedPrice(userMessage, courses, out var askedPrice))
             {
                 var matchingCourses = courses
                     .Where(course => (course.LaMienPhi ? 0 : course.GiaKhuyenMai is > 0
@@ -82,6 +93,44 @@ namespace WebKhoaHoc.Services
                 return matchingCourses.Count > 0
                     ? $"Có nha! Khóa {string.Join(", ", matchingCourses.Select(course => course.TenKhoaHoc))} hiện có giá {formattedPrice} VNĐ."
                     : $"Mình chưa thấy khóa học có giá đúng {formattedPrice} VNĐ. Bạn muốn mình gợi ý khóa gần mức giá này không?";
+            }
+
+            var mentionedCourse = FindMentionedCourse(courses, userMessage);
+            if (mentionedCourse is not null)
+                return FormatCourseDetails(mentionedCourse, publicBaseUrl);
+
+            var schoolGrade = Regex.Match(userMessage, @"\blớp\s*(?<grade>\d{1,2})\b", RegexOptions.IgnoreCase);
+            if (schoolGrade.Success)
+            {
+                var gradePattern = $"%lớp {schoolGrade.Groups["grade"].Value}%";
+                var gradeCourses = await _context.KhoaHocs
+                    .AsNoTracking()
+                    .Where(course => course.TrangThai &&
+                        ((course.DanhMuc != null && course.DanhMuc.HienThi &&
+                            EF.Functions.Like(course.DanhMuc.TenDanhMuc, gradePattern)) ||
+                         EF.Functions.Like(course.TenKhoaHoc, gradePattern)))
+                    .OrderByDescending(course => course.NoiBat)
+                    .ThenBy(course => course.TenKhoaHoc)
+                    .Take(3)
+                    .Select(course => new CourseInfo(
+                        course.Id,
+                        course.TenKhoaHoc,
+                        course.MoTaNgan,
+                        course.GiaGoc,
+                        course.GiaKhuyenMai,
+                        course.LaMienPhi,
+                        course.CapDo,
+                        course.ThoiLuong,
+                        course.NoiBat,
+                        course.MoTaChiTiet,
+                        course.DanhMuc != null && course.DanhMuc.HienThi ? course.DanhMuc.TenDanhMuc : null,
+                        course.GiangVien.HoTen,
+                        course.GiangVien.MoTa))
+                    .ToListAsync(cancellationToken);
+                if (gradeCourses.Count > 0)
+                    return "Mình tìm thấy khóa học phù hợp với " +
+                        string.Join("; ", gradeCourses.Select(course => FormatCourseDetails(course, publicBaseUrl))) +
+                        " Bạn muốn xem khóa nào trước?";
             }
 
             var courseIds = courses.Select(course => course.Id).ToList();
@@ -142,7 +191,7 @@ namespace WebKhoaHoc.Services
                     var courseUrl = string.IsNullOrWhiteSpace(publicBaseUrl)
                         ? $"/KhoaHoc/ChiTiet/{course.Id}"
                         : $"{publicBaseUrl}/KhoaHoc/ChiTiet/{course.Id}";
-                    return $"- {course.TenKhoaHoc} (ID {course.Id}): {description}; giá hiện tại {price}{discount}; cấp độ {level}; thời lượng {course.ThoiLuong} phút{category}{instructor}{instructorBio}{rating}{featured}; trang chi tiết {courseUrl}.";
+                    return $"- {course.TenKhoaHoc}: {description}; giá hiện tại {price}{discount}; cấp độ {level}; thời lượng {course.ThoiLuong} phút{category}{instructor}{instructorBio}{rating}{featured}; trang chi tiết {courseUrl}.";
                 }));
 
             var voucherContext = publicVouchers.Count == 0
@@ -159,6 +208,10 @@ Không truy cập hay tiết lộ dữ liệu tài khoản, học viên, đơn h
 Chỉ nêu mã giảm giá được đánh dấu công khai và đang hiệu lực ở trên. Nếu không có mã công khai, hãy nói hiện chưa có mã công khai.
 Khi đề xuất, chọn tối đa 2 khóa phù hợp nhất với mục tiêu, trình độ và ngân sách khách đã nêu, rồi nói ngắn gọn lý do.
 Nếu chưa rõ nhu cầu, hỏi từng câu một; không hỏi lại điều khách đã nói.
+Hãy ghi nhớ mục tiêu, môn học, lớp học, trình độ và ngân sách mà khách đã nêu trong các tin nhắn trước; tuyệt đối không hỏi lại thông tin đã có.
+Phân biệt lớp học phổ thông với giá tiền: cụm như ""lớp 1"", ""lớp 10"" hoặc số nằm trong tên môn/khóa học không phải là giá hay ngân sách. Chỉ nói về giá khi khách hỏi rõ giá, học phí, tiền hoặc ngân sách.
+Khi khách nói tên môn hoặc khóa học cụ thể, đối chiếu với tên khóa học/danh mục trong dữ liệu trước khi trả lời. Chỉ đưa thông tin khớp dữ liệu; không tự đoán ID, giá hay cấp độ.
+Khi khách nêu lĩnh vực rộng như Data, hãy gợi ý khóa phù hợp đang có trong danh sách trước; đừng bắt khách trả lời đồng thời cả trình độ lẫn ngân sách.
 Trả lời thẳng câu hỏi mới nhất bằng 1-3 câu tự nhiên; không tự giới thiệu, không lặp lời chào và không đưa danh sách dài.
 Khi khách hỏi link, hãy đưa đúng đường dẫn trang chi tiết trong dữ liệu của khóa được hỏi. Không nói không có link nếu khóa học có đường dẫn trong danh sách. Nếu chưa xác định được khóa nào, hỏi tên khóa.
 Nếu tin nhắn có ảnh, hãy xem ảnh và trả lời câu hỏi/caption đi kèm dựa trên những gì nhìn thấy. Nếu ảnh mờ hoặc không đọc được, nói rõ phần nào chưa đọc được; không tự nhận là không xem được ảnh nếu ảnh đã được gửi kèm.
@@ -239,9 +292,71 @@ Nếu dữ liệu không có thông tin được hỏi, nói rõ là chưa có t
             return normalized is "chào" or "chào bạn" or "hello" or "hi" or "xin chào" or "alo";
         }
 
-        private static bool TryGetAskedPrice(string message, out decimal price)
+        private static CourseInfo? FindMentionedCourse(IReadOnlyList<CourseInfo> courses, string message)
+        {
+            var normalizedMessage = NormalizeForMatching(message);
+            return courses
+                .Where(course =>
+                {
+                    var normalizedTitle = NormalizeForMatching(course.TenKhoaHoc);
+                    return normalizedTitle.Length >= 5 &&
+                        normalizedMessage.Contains(normalizedTitle, StringComparison.Ordinal);
+                })
+                .OrderByDescending(course => NormalizeForMatching(course.TenKhoaHoc).Length)
+                .FirstOrDefault();
+        }
+
+        private static string FormatCourseDetails(CourseInfo course, string? publicBaseUrl)
+        {
+            var currentPrice = course.GiaKhuyenMai is > 0 ? course.GiaKhuyenMai.Value : course.GiaGoc;
+            var price = course.LaMienPhi || currentPrice == 0
+                ? "Miễn phí"
+                : currentPrice.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + " VNĐ";
+            var level = course.CapDo switch
+            {
+                CapDoKhoaHoc.CoBan => "Cơ bản",
+                CapDoKhoaHoc.TrungCap => "Trung cấp",
+                CapDoKhoaHoc.NangCao => "Nâng cao",
+                _ => "Chưa xác định"
+            };
+            var category = string.IsNullOrWhiteSpace(course.TenDanhMuc)
+                ? string.Empty
+                : $", thuộc danh mục {course.TenDanhMuc}";
+            var instructor = string.IsNullOrWhiteSpace(course.TenGiangVien)
+                ? string.Empty
+                : $", giảng viên {course.TenGiangVien}";
+            var courseUrl = string.IsNullOrWhiteSpace(publicBaseUrl)
+                ? $"/KhoaHoc/ChiTiet/{course.Id}"
+                : $"{publicBaseUrl}/KhoaHoc/ChiTiet/{course.Id}";
+            return $"Khóa “{course.TenKhoaHoc}” hiện có giá {price}, cấp độ {level}, thời lượng {course.ThoiLuong} phút{category}{instructor}. Chi tiết: {courseUrl}.";
+        }
+
+        private static string NormalizeForMatching(string value)
+        {
+            var normalized = value.ToLowerInvariant()
+                .Replace('đ', 'd')
+                .Normalize(NormalizationForm.FormD);
+            var result = new StringBuilder(normalized.Length);
+            foreach (var character in normalized)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+                    result.Append(character);
+            }
+            return Regex.Replace(result.ToString().Normalize(NormalizationForm.FormC), @"\s+", " ").Trim();
+        }
+
+        private static bool TryGetAskedPrice(
+            string message,
+            IReadOnlyList<CourseInfo> courses,
+            out decimal price)
         {
             price = 0;
+            message = Regex.Replace(message, @"\blớp\s*\d{1,2}\b", " ", RegexOptions.IgnoreCase);
+            foreach (var course in courses)
+            {
+                if (message.Contains(course.TenKhoaHoc, StringComparison.OrdinalIgnoreCase))
+                    message = message.Replace(course.TenKhoaHoc, " ", StringComparison.OrdinalIgnoreCase);
+            }
             var priceContext = Regex.IsMatch(message, @"giá|bao nhiêu|mức tiền|ngân sách", RegexOptions.IgnoreCase);
             var matches = Regex.Matches(
                 message,

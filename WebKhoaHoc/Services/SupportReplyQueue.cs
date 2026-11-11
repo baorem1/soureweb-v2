@@ -89,7 +89,7 @@ namespace WebKhoaHoc.Services
 
             if (userMessage.HoiThoai.Kenh == KenhChat.Facebook)
             {
-                await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
                 var nearbyMessages = await _context.TinNhans
                     .AsNoTracking()
                     .Where(message =>

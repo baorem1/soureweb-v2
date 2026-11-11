@@ -56,6 +56,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         {
             // Bỏ qua kiểm tra liên kết KhoaHocs để tránh lỗi
             ModelState.Remove("KhoaHocs");
+            if (string.IsNullOrWhiteSpace(model.MoTa))
+            {
+                ModelState.Remove(nameof(model.MoTa));
+                model.MoTa = string.Empty;
+            }
+            if (string.IsNullOrWhiteSpace(model.Email))
+            {
+                ModelState.Remove(nameof(model.Email));
+                model.Email = string.Empty;
+            }
 
             if (ModelState.IsValid)
             {
@@ -88,14 +98,14 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // 2. Cập nhật
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, string HoTen, string Email, string MoTa, IFormFile? fileAnh)
+        public async Task<IActionResult> Edit(int id, string HoTen, string? Email, string? MoTa, IFormFile? fileAnh)
         {
             var gv = await _context.GiangViens.FindAsync(id);
             if (gv != null)
             {
                 gv.HoTen = HoTen;
-                gv.Email = Email;
-                gv.MoTa = MoTa;
+                gv.Email = Email ?? string.Empty;
+                gv.MoTa = MoTa ?? string.Empty;
 
                 if (fileAnh != null)
                 {

@@ -13,10 +13,14 @@ namespace WebKhoaHoc.Services
     public class DonHangTreoCleaner : BackgroundService
     {
         private readonly IServiceProvider _serviceProvider;
+        private readonly ILogger<DonHangTreoCleaner> _logger;
 
-        public DonHangTreoCleaner(IServiceProvider serviceProvider)
+        public DonHangTreoCleaner(
+            IServiceProvider serviceProvider,
+            ILogger<DonHangTreoCleaner> logger)
         {
             _serviceProvider = serviceProvider;
+            _logger = logger;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -36,7 +40,7 @@ namespace WebKhoaHoc.Services
                             .Where(d => d.TrangThai == TrangThaiDonHang.ChoThanhToan
                                      && d.PhuongThucThanhToan.Contains("MoMo") // CHỈ QUÉT ĐƠN MOMO
                                      && d.NgayDat < thoiGianHienTai.AddMinutes(-100)) // 100 phút
-                            .ToListAsync();
+                            .ToListAsync(stoppingToken);
 
                         if (donHangTreos.Any())
                         {
@@ -53,17 +57,28 @@ namespace WebKhoaHoc.Services
                                 }
                             }
                             context.UpdateRange(donHangTreos);
-                            await context.SaveChangesAsync();
+                            await context.SaveChangesAsync(stoppingToken);
                         }
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        break;
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine("Lỗi quét đơn treo: " + ex.Message);
+                        _logger.LogError(ex, "Lỗi quét đơn hàng thanh toán quá hạn.");
                     }
                 }
 
                 // Cứ mỗi 1 phút quét một lần
-                await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+                try
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
             }
         }
     }

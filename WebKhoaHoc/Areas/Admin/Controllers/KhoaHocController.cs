@@ -65,6 +65,18 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(KhoaHoc model, IFormFile? fileAnhBia)
         {
+            if (string.IsNullOrWhiteSpace(model.Slug))
+            {
+                ModelState.Remove(nameof(model.Slug));
+                model.Slug = CreateSlug(model.TenKhoaHoc);
+            }
+
+            if (string.IsNullOrWhiteSpace(model.MoTaNgan))
+            {
+                ModelState.Remove(nameof(model.MoTaNgan));
+                model.MoTaNgan = string.Empty;
+            }
+
             // Bỏ qua lỗi các trường liên kết
             ModelState.Remove("DanhMuc");
             ModelState.Remove("GiangVien");
@@ -76,6 +88,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             ModelState.Remove("KienThucAIs");
             ModelState.Remove("AnhBia");
             ModelState.Remove("MoTaChiTiet");
+            model.MoTaChiTiet ??= string.Empty;
 
             if (ModelState.IsValid)
             {
@@ -88,9 +101,6 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 }
 
                 if (fileAnhBia != null) model.AnhBia = await UploadImage(fileAnhBia);
-
-                if (string.IsNullOrEmpty(model.Slug))
-                    model.Slug = model.TenKhoaHoc.ToLower().Replace(" ", "-").Replace("đ", "d");
 
                 _context.KhoaHocs.Add(model);
                 await _context.SaveChangesAsync();
@@ -116,6 +126,18 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(KhoaHoc model, IFormFile? fileAnhBia)
         {
+            if (string.IsNullOrWhiteSpace(model.Slug))
+            {
+                ModelState.Remove(nameof(model.Slug));
+                model.Slug = CreateSlug(model.TenKhoaHoc);
+            }
+
+            if (string.IsNullOrWhiteSpace(model.MoTaNgan))
+            {
+                ModelState.Remove(nameof(model.MoTaNgan));
+                model.MoTaNgan = string.Empty;
+            }
+
             ModelState.Remove("DanhMuc");
             ModelState.Remove("GiangVien");
             ModelState.Remove("ChuongHocs");
@@ -126,6 +148,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             ModelState.Remove("KienThucAIs");
             ModelState.Remove("AnhBia");
             ModelState.Remove("MoTaChiTiet");
+            model.MoTaChiTiet ??= string.Empty;
 
             if (ModelState.IsValid)
             {
@@ -180,5 +203,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             }
             return RedirectToAction("Index");
         }
+
+        private static string CreateSlug(string? title) =>
+            string.IsNullOrWhiteSpace(title)
+                ? string.Empty
+                : title.Trim().ToLowerInvariant().Replace(" ", "-").Replace("đ", "d");
     }
 }

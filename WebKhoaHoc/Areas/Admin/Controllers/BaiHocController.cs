@@ -64,15 +64,13 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // POST: Thêm Bài học mới
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(int chuongId, string tieuDe, string videoUrl, string noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieu)
+        public async Task<IActionResult> Create(int chuongId, string tieuDe, string? videoUrl, string? noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieu)
         {
             if (string.IsNullOrEmpty(tieuDe))
             {
                 TempData["Error"] = "Tiêu đề bài học không được để trống!";
                 return RedirectToAction("Index", new { chuongId = chuongId });
             }
-
-            if (string.IsNullOrEmpty(noiDung)) noiDung = " ";
 
             var baiHoc = new BaiHoc
             {
@@ -109,14 +107,14 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // POST: Cập nhật Bài học (SỬA)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, int chuongId, string tieuDe, string videoUrl, string noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieuMoi)
+        public async Task<IActionResult> Edit(int id, int chuongId, string tieuDe, string? videoUrl, string? noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieuMoi)
         {
             var baiHoc = await _context.BaiHocs.Include(b => b.TaiLieus).FirstOrDefaultAsync(b => b.Id == id);
             if (baiHoc != null)
             {
                 baiHoc.TieuDe = tieuDe;
                 baiHoc.VideoUrl = videoUrl;
-                baiHoc.NoiDung = string.IsNullOrEmpty(noiDung) ? " " : noiDung;
+                baiHoc.NoiDung = noiDung;
                 baiHoc.ThoiLuong = thoiLuong;
                 baiHoc.HocThu = hocThu; // CẬP NHẬT TRẠNG THÁI HỌC THỬ
 

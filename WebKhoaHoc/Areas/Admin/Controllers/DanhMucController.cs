@@ -49,7 +49,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             }
 
             // In ra lỗi chi tiết để debug
-            var errors = string.Join("<br>", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
             TempData["Error"] = "Lỗi: " + errors;
             return RedirectToAction("Index");
         }
@@ -83,7 +83,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             }
             else
             {
-                var errors = string.Join("<br>", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+                var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
                 TempData["Error"] = "Lỗi cập nhật: " + errors;
             }
             return RedirectToAction("Index");

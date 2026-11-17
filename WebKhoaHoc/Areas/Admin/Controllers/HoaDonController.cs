@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
+using WebKhoaHoc.Services;
 using System.Threading.Tasks;
+using System.Data;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
 {
@@ -12,10 +14,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     public class HoaDonController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly MaGiamGiaRedemptionService _maGiamGiaRedemptionService;
 
-        public HoaDonController(AppDbContext context)
+        public HoaDonController(AppDbContext context, MaGiamGiaRedemptionService maGiamGiaRedemptionService)
         {
             _context = context;
+            _maGiamGiaRedemptionService = maGiamGiaRedemptionService;
         }
 
         // 1. Hiển thị danh sách hóa đơn
@@ -51,39 +55,78 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DuyetDonHang(int id)
         {
-            var donHang = await _context.DonHangs
-                .Include(d => d.ChiTiets)
-                .FirstOrDefaultAsync(d => d.Id == id);
-
-            if (donHang != null && donHang.TrangThai == TrangThaiDonHang.ChoThanhToan)
+            string? redemptionConflict = null;
+            await using (var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
             {
-                // 1. Đổi trạng thái
-                donHang.TrangThai = TrangThaiDonHang.DaThanhToan;
-                donHang.NgayThanhToan = DateTime.Now;
-                _context.Update(donHang);
+                var donHang = await _context.DonHangs
+                    .AsNoTracking()
+                    .Include(d => d.ChiTiets)
+                    .FirstOrDefaultAsync(d => d.Id == id);
 
-                // 2. Cấp quyền học
-                foreach (var item in donHang.ChiTiets)
+                if (donHang == null || donHang.TrangThai != TrangThaiDonHang.ChoThanhToan)
                 {
-                    var daDangKy = _context.DangKyKhoaHocs.Any(d => d.UserId == donHang.UserId && d.KhoaHocId == item.KhoaHocId);
-                    if (!daDangKy)
+                    TempData["Error"] = "Đơn hàng không hợp lệ hoặc đã được duyệt trước đó!";
+                    return RedirectToAction("Index");
+                }
+
+                var ngayThanhToan = DateTime.Now;
+                var claimed = await _context.DonHangs
+                    .Where(order => order.Id == id && order.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(order => order.TrangThai, TrangThaiDonHang.DaThanhToan)
+                        .SetProperty(order => order.NgayThanhToan, ngayThanhToan));
+                if (claimed == 0)
+                {
+                    TempData["Error"] = "Đơn hàng đã được xử lý trước đó.";
+                    return RedirectToAction("Index");
+                }
+
+                if (donHang.MaGiamGiaId.HasValue)
+                {
+                    var redemption = await _maGiamGiaRedemptionService.TryRedeemAsync(
+                        donHang.MaGiamGiaId.Value,
+                        donHang.UserId,
+                        donHang.Id);
+                    if (redemption != MaGiamGiaRedemptionResult.Redeemed)
                     {
-                        _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc
-                        {
-                            UserId = donHang.UserId,
-                            KhoaHocId = item.KhoaHocId,
-                            DonHangId = donHang.Id,
-                            NgayDangKy = DateTime.Now
-                        });
+                        redemptionConflict = redemption == MaGiamGiaRedemptionResult.AlreadyUsedByUser
+                            ? "tài khoản đã sử dụng mã này cho đơn hàng khác"
+                            : "mã giảm giá đã hết lượt";
+                        await transaction.RollbackAsync();
                     }
                 }
-                await _context.SaveChangesAsync();
-                TempData["Success"] = "Đã duyệt đơn hàng và cấp quyền học thành công!";
+
+                if (redemptionConflict == null)
+                {
+                    foreach (var item in donHang.ChiTiets)
+                    {
+                        var daDangKy = await _context.DangKyKhoaHocs.AnyAsync(
+                            registration => registration.UserId == donHang.UserId &&
+                                registration.KhoaHocId == item.KhoaHocId);
+                        if (!daDangKy)
+                        {
+                            _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc
+                            {
+                                UserId = donHang.UserId,
+                                KhoaHocId = item.KhoaHocId,
+                                DonHangId = donHang.Id,
+                                NgayDangKy = ngayThanhToan
+                            });
+                        }
+                    }
+
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+                    TempData["Success"] = "Đã duyệt đơn hàng, trừ lượt mã giảm giá và cấp quyền học thành công!";
+                    return RedirectToAction("Index");
+                }
             }
-            else
-            {
-                TempData["Error"] = "Đơn hàng không hợp lệ hoặc đã được duyệt trước đó!";
-            }
+
+            var note = $"Chuyển khoản đã nhận tiền nhưng {redemptionConflict}; cần admin xử lý thủ công.";
+            await _context.DonHangs
+                .Where(order => order.Id == id && order.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.GhiChu, note));
+            TempData["Error"] = $"Đơn hàng chưa thể duyệt vì {redemptionConflict}. Đã đánh dấu để xử lý thủ công.";
             return RedirectToAction("Index");
         }
     }

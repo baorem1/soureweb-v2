@@ -102,6 +102,10 @@
 
     <h3 class="invoice-title">HÓA ĐƠN THANH TOÁN</h3>
     <p class="text-center fst-italic mb-4">Mã hóa đơn: #@Model.Id.ToString("D5")</p>
+    @if (!string.IsNullOrWhiteSpace(Model.GhiChu))
+    {
+        <div class="alert alert-warning no-print">@Model.GhiChu</div>
+    }
 
     <!-- Thông tin chung -->
     <div class="row mb-4">

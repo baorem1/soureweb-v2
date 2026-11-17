@@ -40,9 +40,12 @@ namespace WebKhoaHoc.Services
             var accessKey = _config["MoMo:AccessKey"];
             var secretKey = _config["MoMo:SecretKey"];
 
-            if (string.IsNullOrEmpty(endpoint) || string.IsNullOrEmpty(partnerCode))
+            if (string.IsNullOrWhiteSpace(endpoint) ||
+                string.IsNullOrWhiteSpace(partnerCode) ||
+                string.IsNullOrWhiteSpace(accessKey) ||
+                string.IsNullOrWhiteSpace(secretKey))
             {
-                throw new Exception("Lỗi: Chưa cấu hình MoMo trong appsettings.json!");
+                throw new InvalidOperationException("Chưa cấu hình thông tin thanh toán MoMo trong User Secrets hoặc biến môi trường.");
             }
 
             // Cấu trúc rawSignature phải chuẩn từng ký tự

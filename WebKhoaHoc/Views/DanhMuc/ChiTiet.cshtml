@@ -210,7 +210,7 @@
                         <div class="col-md-6 col-xl-4">
                             <div class="course-card h-100 d-flex flex-column shadow-sm border-0 bg-white">
                                 <div class="course-img-wrapper">
-                                    <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + item.TenKhoaHoc : item.AnhBia)" alt="@item.TenKhoaHoc">
+                                    <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "/images/course-placeholder.svg" : item.AnhBia)" alt="@item.TenKhoaHoc">
 
                                     @if (item.GiaKhuyenMai.HasValue && item.GiaKhuyenMai > 0 && item.GiaKhuyenMai < item.GiaGoc)
                                     {

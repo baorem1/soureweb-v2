@@ -3,6 +3,7 @@
     ViewData["Title"] = Model.TenKhoaHoc;
     var danhGias = ViewBag.DanhGias as List<WebKhoaHoc.Models.DanhGia>;
     bool daMua = ViewBag.DaMua != null && (bool)ViewBag.DaMua;
+    bool daDanhGia = ViewBag.DaDanhGia != null && (bool)ViewBag.DaDanhGia;
 
     // Tìm bài học thử đầu tiên (nếu có)
     var baiHocThu = Model.ChuongHocs?.SelectMany(c => c.BaiHocs).FirstOrDefault(b => b.HocThu);
@@ -137,7 +138,7 @@
                 }
                 else
                 {
-                    <img src="https://via.placeholder.com/600x400/1e293b/ffffff?text=@Model.TenKhoaHoc" alt="@Model.TenKhoaHoc" class="course-cover-img">
+                    <img src="/images/course-placeholder.svg" alt="@Model.TenKhoaHoc" class="course-cover-img">
                 }
             </div>
         </div>
@@ -154,10 +155,10 @@
             <!-- Mô tả chi tiết -->
             <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
                 <h4 class="fw-bold mb-3 border-bottom pb-2">Giới thiệu khóa học</h4>
-                <div class="text-muted" style="line-height: 1.8;">
+                <div class="text-muted" style="line-height: 1.8; white-space: pre-line;">
                     @if (!string.IsNullOrEmpty(Model.MoTaChiTiet))
                     {
-                        @Html.Raw(Model.MoTaChiTiet.Replace("\n", "<br>"))
+                        @Model.MoTaChiTiet
                     }
                     else
                     {
@@ -214,7 +215,7 @@
                 <h4 class="fw-bold mb-4 border-bottom pb-2">Đánh giá khóa học</h4>
 
                 <!-- Form gửi đánh giá (Chỉ hiện khi đã mua) -->
-                @if (daMua)
+                @if (daMua && !daDanhGia)
                 {
                     <form action="/KhoaHoc/GuiDanhGia" method="post" class="mb-4 bg-light p-4 rounded-3 border">
                         @Html.AntiForgeryToken()
@@ -243,6 +244,12 @@
                             <i class="bi bi-send me-2"></i>Gửi Đánh Giá
                         </button>
                     </form>
+                }
+                else if (daMua)
+                {
+                    <div class="alert alert-info small py-2">
+                        <i class="bi bi-info-circle me-2"></i>Bạn đã gửi đánh giá cho khóa học này.
+                    </div>
                 }
                 else
                 {

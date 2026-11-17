@@ -406,7 +406,7 @@
                 <div class="col-md-6 col-lg-3">
                     <div class="course-card h-100">
                         <div class="course-img-wrapper">
-                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + item.TenKhoaHoc : item.AnhBia)" alt="@item.TenKhoaHoc">
+                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "/images/course-placeholder.svg" : item.AnhBia)" alt="@item.TenKhoaHoc">
 
                             @if (item.GiaKhuyenMai.HasValue && item.GiaKhuyenMai > 0 && item.GiaKhuyenMai < item.GiaGoc)
                             {
@@ -474,7 +474,7 @@
                 <div class="col-md-6 col-lg-3">
                     <div class="course-card h-100">
                         <div class="course-img-wrapper">
-                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + item.TenKhoaHoc : item.AnhBia)" alt="@item.TenKhoaHoc">
+                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "/images/course-placeholder.svg" : item.AnhBia)" alt="@item.TenKhoaHoc">
                             <span class="course-badge bg-danger">HOT</span>
                         </div>
                         <div class="p-3 d-flex flex-column flex-grow-1">
@@ -506,7 +506,7 @@
                 <div class="col-md-6 col-lg-3">
                     <div class="course-card h-100">
                         <div class="course-img-wrapper">
-                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + item.TenKhoaHoc : item.AnhBia)" alt="@item.TenKhoaHoc">
+                            <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "/images/course-placeholder.svg" : item.AnhBia)" alt="@item.TenKhoaHoc">
                             <span class="course-badge bg-success">MỚI</span>
                         </div>
                         <div class="p-3 d-flex flex-column flex-grow-1">
@@ -526,26 +526,44 @@
 
 @section Scripts {
     <script>
+        /**
+         * @@typedef {Object} CourseItem
+         * @@property {number} id
+         * @@property {string} tenKhoaHoc
+         * @@property {string} anhBia
+         * @@property {string} tenGiangVien
+         * @@property {number} giaGoc
+         * @@property {number|null} giaKhuyenMai
+         * @@property {number} soSao
+         * @@property {number} tongDanhGia
+         */
+
         // Hàm gọi API load khóa học không cần reload trang (Hỗ trợ kết hợp tìm kiếm & lọc)
+        /** @@param {number} categoryId @@param {Element|null} btnElement */
         function loadCourses(categoryId, btnElement) {
             // 1. Đổi màu nút Tab đang được chọn
             document.querySelectorAll('.filter-nav .nav-link').forEach(el => el.classList.remove('active'));
             if (btnElement) btnElement.classList.add('active');
 
             // Lấy giá trị từ thanh tìm kiếm ở trên (nếu có)
-            let searchString = document.querySelector('input[name="searchString"]').value;
-            let capDo = document.querySelector('select[name="capDo"]').value;
-            let rating = document.querySelector('select[name="rating"]').value;
+            const searchInput = document.querySelector('input[name="searchString"]');
+            const capDoSelect = document.querySelector('select[name="capDo"]');
+            const ratingSelect = document.querySelector('select[name="rating"]');
+            const searchString = searchInput instanceof HTMLInputElement ? searchInput.value : '';
+            const capDo = capDoSelect instanceof HTMLSelectElement ? capDoSelect.value : '';
+            const rating = ratingSelect instanceof HTMLSelectElement ? ratingSelect.value : '';
 
             // 2. Hiển thị loading
             const container = document.getElementById('courseContainer');
+            if (!(container instanceof HTMLElement)) return;
             container.innerHTML = '<div class="col-12 text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">Đang tải khóa học...</p></div>';
 
             // 3. Gọi API với đầy đủ tham số
             let url = `/Home/GetCoursesByCategory?categoryId=${categoryId}&searchString=${encodeURIComponent(searchString)}&capDo=${capDo}&rating=${rating}`;
 
-            fetch(url)
-                .then(response => response.json())
+            /** @@type {Promise<CourseItem[]>} */
+            const coursesRequest = fetch(url).then(response => response.json());
+            coursesRequest
                 .then(data => {
                     // 4. Xóa dữ liệu cũ
                     container.innerHTML = '';

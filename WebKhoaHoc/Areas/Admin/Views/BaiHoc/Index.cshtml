@@ -81,8 +81,10 @@
                         <td class="text-end">
                             <div class="d-flex justify-content-end gap-1">
                                 <!-- Nút Sửa (Truyền thêm tham số HocThu dưới dạng chuỗi 'true'/'false') -->
-                                <button class="btn btn-sm btn-primary"
-                                        onclick="openEditModal(@item.Id, '@Html.Raw(item.TieuDe.Replace("'", "\\'"))', '@Html.Raw(item.VideoUrl)', '@Html.Raw(item.NoiDung?.Replace("'", "\\'").Replace("\n", "\\n"))', @item.ThoiLuong, '@item.HocThu.ToString().ToLower()')">
+                                <button type="button" class="btn btn-sm btn-primary"
+                                        data-edit-lesson data-id="@item.Id" data-title="@item.TieuDe"
+                                        data-video="@item.VideoUrl" data-content="@item.NoiDung"
+                                        data-duration="@item.ThoiLuong" data-trial="@item.HocThu.ToString().ToLowerInvariant()">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
 
@@ -131,7 +133,7 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Tài liệu đính kèm</label>
-                    <input type="file" name="fileTaiLieu" class="form-control">
+                    <input type="file" name="fileTaiLieu" class="form-control" accept=".pdf,.docx,.xlsx,.pptx">
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Thời lượng (Phút) (*)</label>
@@ -176,7 +178,7 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Thay đổi tài liệu (Để trống nếu giữ nguyên)</label>
-                    <input type="file" name="fileTaiLieuMoi" class="form-control">
+                    <input type="file" name="fileTaiLieuMoi" class="form-control" accept=".pdf,.docx,.xlsx,.pptx">
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Thời lượng (Phút) (*)</label>
@@ -197,6 +199,16 @@
 
 @section Scripts {
     <script>
+        document.querySelectorAll('[data-edit-lesson]').forEach(button => {
+            button.addEventListener('click', () => openEditModal(
+                button.dataset.id,
+                button.dataset.title,
+                button.dataset.video,
+                button.dataset.content,
+                button.dataset.duration,
+                button.dataset.trial));
+        });
+
         // Cập nhật hàm openEditModal để nhận thêm tham số hocThu
         function openEditModal(id, tieude, video, noidung, thoiluong, hocThu) {
             document.getElementById('edit_id').value = id;

@@ -7,6 +7,7 @@ using System.Security.Claims;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Models.ViewModels;
+using System.Net;
 
 namespace WebKhoaHoc.Controllers
 {
@@ -15,17 +16,21 @@ namespace WebKhoaHoc.Controllers
 		private readonly UserManager<ApplicationUser> _userManager;
 		private readonly SignInManager<ApplicationUser> _signInManager;
 		private readonly IEmailService _emailService;
-
-		private static Dictionary<string, (string Otp, DateTime Expire)> _otpStorage = new();
+		private readonly IConfiguration _configuration;
+		private readonly ILogger<AuthController> _logger;
 
 		public AuthController(
 			UserManager<ApplicationUser> userManager,
 			SignInManager<ApplicationUser> signInManager,
-			IEmailService emailService)
+			IEmailService emailService,
+			IConfiguration configuration,
+			ILogger<AuthController> logger)
 		{
 			_userManager = userManager;
 			_signInManager = signInManager;
 			_emailService = emailService;
+			_configuration = configuration;
+			_logger = logger;
 		}
 
 		// ==========================================
@@ -44,11 +49,15 @@ namespace WebKhoaHoc.Controllers
 				return RedirectToAction("Index", "Home");
 			}
 
-			var result = await _signInManager.PasswordSignInAsync(user, model.MatKhau, model.RememberMe, lockoutOnFailure: false);
+			var result = await _signInManager.PasswordSignInAsync(user, model.MatKhau, model.RememberMe, lockoutOnFailure: true);
 
 			if (!result.Succeeded)
 			{
-				TempData["Error"] = "Email hoặc mật khẩu không chính xác.";
+				TempData["Error"] = result.IsLockedOut
+					? "Tài khoản tạm khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau 15 phút."
+					: result.IsNotAllowed
+						? "Vui lòng xác nhận email trước khi đăng nhập."
+						: "Email hoặc mật khẩu không chính xác.";
 				return RedirectToAction("Index", "Home");
 			}
 
@@ -90,15 +99,57 @@ namespace WebKhoaHoc.Controllers
 
 			if (result.Succeeded)
 			{
-				await _userManager.AddToRoleAsync(newUser, "Student");
+				var roleResult = await _userManager.AddToRoleAsync(newUser, "Student");
+				if (!roleResult.Succeeded)
+				{
+					await DeleteUnconfirmedUserAsync(newUser);
+					TempData["Error"] = "Không thể hoàn tất đăng ký. Vui lòng thử lại sau.";
+					return RedirectToAction("Index", "Home");
+				}
 
-				await _userManager.AddClaimsAsync(newUser, new List<Claim>
+				var claimsResult = await _userManager.AddClaimsAsync(newUser, new List<Claim>
 				{
 					new Claim("HoTen", newUser.HoTen),
 					new Claim("AnhDaiDien", newUser.AnhDaiDien)
 				});
+				if (!claimsResult.Succeeded)
+				{
+					await DeleteUnconfirmedUserAsync(newUser);
+					TempData["Error"] = "Không thể hoàn tất đăng ký. Vui lòng thử lại sau.";
+					return RedirectToAction("Index", "Home");
+				}
 
-				TempData["Success"] = "Đăng ký tài khoản thành công! Vui lòng đăng nhập.";
+				var token = await _userManager.GenerateEmailConfirmationTokenAsync(newUser);
+				var confirmationUrl = Url.Action(
+					nameof(ConfirmEmail),
+					"Auth",
+					new { userId = newUser.Id, token },
+					Request.Scheme);
+				if (confirmationUrl == null)
+				{
+					await DeleteUnconfirmedUserAsync(newUser);
+					TempData["Error"] = "Không thể tạo liên kết xác nhận. Vui lòng thử lại sau.";
+					return RedirectToAction("Index", "Home");
+				}
+				var body = $"""
+					<p>Chào {WebUtility.HtmlEncode(newUser.HoTen)},</p>
+					<p>Vui lòng xác nhận địa chỉ email để kích hoạt tài khoản EduTech.</p>
+					<p><a href="{WebUtility.HtmlEncode(confirmationUrl)}">Xác nhận email</a></p>
+					""";
+
+				try
+				{
+					await _emailService.SendEmailAsync(newUser.Email!, "Xác nhận tài khoản EduTech", body);
+				}
+				catch (Exception ex)
+				{
+					_logger.LogError(ex, "Unable to send email confirmation for newly registered user {UserId}.", newUser.Id);
+					await DeleteUnconfirmedUserAsync(newUser);
+					TempData["Error"] = "Không gửi được email xác nhận. Vui lòng thử đăng ký lại sau.";
+					return RedirectToAction("Index", "Home");
+				}
+
+				TempData["Success"] = "Đăng ký thành công. Vui lòng mở email để xác nhận tài khoản trước khi đăng nhập.";
 				return RedirectToAction("Index", "Home");
 			}
 
@@ -110,7 +161,8 @@ namespace WebKhoaHoc.Controllers
 		// ==========================================
 		// 3. ĐĂNG XUẤT
 		// ==========================================
-		[HttpGet]
+		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> Logout()
 		{
 			await _signInManager.SignOutAsync();
@@ -118,87 +170,128 @@ namespace WebKhoaHoc.Controllers
 		}
 
 		// ==========================================
-		// 4. QUÊN MẬT KHẨU (GỬI OTP)
+		// 4. QUÊN MẬT KHẨU
 		// ==========================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ForgotPassword(string email)
 		{
-			var user = await _userManager.FindByEmailAsync(email);
-			if (user == null)
+			if (string.IsNullOrWhiteSpace(email))
 			{
-				TempData["Error"] = "Email này không tồn tại trong hệ thống.";
+				TempData["Error"] = "Vui lòng nhập email hợp lệ.";
 				return RedirectToAction("Index", "Home");
 			}
 
-			var random = new Random();
-			var otpCode = random.Next(100000, 999999).ToString();
-			_otpStorage[email] = (otpCode, DateTime.Now.AddMinutes(5));
+			var user = await _userManager.FindByEmailAsync(email);
+			if (user == null || !user.EmailConfirmed)
+			{
+				TempData["Success"] = "Nếu email đã đăng ký và được xác nhận, hướng dẫn khôi phục sẽ được gửi đến hộp thư.";
+				return RedirectToAction("Index", "Home");
+			}
 
-			string body = $@"
-                <div style='font-family: Arial, sans-serif; padding: 20px; background: #f8f9fa; border-radius: 10px; max-width: 600px; margin: auto;'>
-                    <h3 style='color: #0d6efd;'>Chào {user.HoTen},</h3>
-                    <p>Bạn vừa yêu cầu khôi phục mật khẩu tài khoản EduTech.</p>
-                    <div style='text-align: center; margin: 20px 0;'>
-                        <p>Mã xác nhận (OTP) của bạn là:</p>
-                        <b style='font-size: 32px; color: #dc3545; letter-spacing: 5px; background: #ffe5e5; padding: 10px 20px; border-radius: 8px;'>{otpCode}</b>
-                    </div>
-                    <p><i>Vui lòng không chia sẻ mã này cho bất kỳ ai. Mã này sẽ hết hạn sau 5 phút.</i></p>
-                </div>";
+			var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+			var resetUrl = Url.Action(
+				nameof(ResetPassword),
+				"Auth",
+				new { email = user.Email, token },
+				Request.Scheme);
+			if (resetUrl == null)
+			{
+				_logger.LogError("Unable to create password reset URL for user {UserId}.", user.Id);
+				TempData["Error"] = "Không thể tạo liên kết khôi phục. Vui lòng thử lại sau.";
+				return RedirectToAction("Index", "Home");
+			}
+			var body = $"""
+				<p>Chào {WebUtility.HtmlEncode(user.HoTen)},</p>
+				<p>Bạn vừa yêu cầu đặt lại mật khẩu EduTech.</p>
+				<p><a href="{WebUtility.HtmlEncode(resetUrl)}">Đặt lại mật khẩu</a></p>
+				<p>Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
+				""";
 
 			try
 			{
-				await _emailService.SendEmailAsync(email, "Mã xác nhận khôi phục mật khẩu - EduTech", body);
-				TempData["ShowResetModal"] = "true";
-				TempData["ResetEmail"] = email;
-				TempData["Success"] = "Đã gửi mã OTP thành công! Vui lòng kiểm tra hộp thư email của bạn.";
+				await _emailService.SendEmailAsync(user.Email!, "Đặt lại mật khẩu EduTech", body);
+				TempData["Success"] = "Nếu email đã đăng ký và được xác nhận, hướng dẫn khôi phục sẽ được gửi đến hộp thư.";
 			}
 			catch (Exception ex)
 			{
-				TempData["Error"] = "Lỗi gửi email! Chi tiết: " + ex.Message;
+				_logger.LogError(ex, "Unable to send password reset email for user {UserId}.", user.Id);
+				TempData["Error"] = "Không gửi được email khôi phục. Vui lòng thử lại sau.";
 			}
 
 			return RedirectToAction("Index", "Home");
 		}
 
 		// ==========================================
-		// 5. ĐỔI MẬT KHẨU BẰNG OTP
+		// 5. ĐẶT LẠI MẬT KHẨU
 		// ==========================================
+		[HttpGet]
+		public IActionResult ResetPassword(string email, string token)
+		{
+			if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+				return RedirectToAction("Index", "Home");
+
+			Response.Headers["Cache-Control"] = "no-store";
+			Response.Headers["Referrer-Policy"] = "no-referrer";
+			return View();
+		}
+
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> ResetPassword(string otp, string matkhau_moi, string xacnhan_matkhau)
+		public async Task<IActionResult> ResetPassword(string email, string token, string matkhau_moi, string xacnhan_matkhau)
 		{
-			var email = Request.Form["email_reset"].ToString();
-
-			if (string.IsNullOrEmpty(email) || matkhau_moi != xacnhan_matkhau)
+			if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token) || matkhau_moi != xacnhan_matkhau)
 			{
-				TempData["Error"] = "Dữ liệu không hợp lệ hoặc mật khẩu không khớp.";
+				TempData["Error"] = "Liên kết không hợp lệ hoặc mật khẩu xác nhận không khớp.";
 				return RedirectToAction("Index", "Home");
 			}
 
-			if (_otpStorage.TryGetValue(email, out var data))
+			var user = await _userManager.FindByEmailAsync(email);
+			if (user != null && user.EmailConfirmed)
 			{
-				if (data.Expire < DateTime.Now || data.Otp != otp)
+				var result = await _userManager.ResetPasswordAsync(user, token, matkhau_moi);
+				if (result.Succeeded)
 				{
-					_otpStorage.Remove(email);
-					TempData["Error"] = "Mã OTP không chính xác hoặc đã hết hạn.";
+					TempData["Success"] = "Đổi mật khẩu thành công. Vui lòng đăng nhập lại.";
 					return RedirectToAction("Index", "Home");
 				}
 
-				var user = await _userManager.FindByEmailAsync(email);
-				if (user != null)
-				{
-					await _userManager.RemovePasswordAsync(user);
-					await _userManager.AddPasswordAsync(user, matkhau_moi);
-
-					_otpStorage.Remove(email);
-					TempData["Success"] = "Đổi mật khẩu thành công! Vui lòng đăng nhập lại.";
-					return RedirectToAction("Index", "Home");
-				}
+				TempData["Error"] = string.Join("; ", result.Errors.Select(error => error.Description));
+				return RedirectToAction("Index", "Home");
 			}
 
-			TempData["Error"] = "Mã OTP không hợp lệ hoặc đã hết hạn.";
+			TempData["Error"] = "Liên kết không hợp lệ hoặc đã hết hạn.";
 			return RedirectToAction("Index", "Home");
+		}
+
+		[HttpGet]
+		public async Task<IActionResult> ConfirmEmail(string userId, string token)
+		{
+			if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+			{
+				TempData["Error"] = "Liên kết xác nhận không hợp lệ.";
+				return RedirectToAction("Index", "Home");
+			}
+
+			var user = await _userManager.FindByIdAsync(userId);
+			if (user == null)
+			{
+				TempData["Error"] = "Liên kết xác nhận không hợp lệ hoặc đã hết hạn.";
+				return RedirectToAction("Index", "Home");
+			}
+
+			var result = await _userManager.ConfirmEmailAsync(user, token);
+			TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
+				? "Email đã được xác nhận. Bạn có thể đăng nhập."
+				: "Liên kết xác nhận không hợp lệ hoặc đã hết hạn.";
+			return RedirectToAction("Index", "Home");
+		}
+
+		private async Task DeleteUnconfirmedUserAsync(ApplicationUser user)
+		{
+			var result = await _userManager.DeleteAsync(user);
+			if (!result.Succeeded)
+				throw new InvalidOperationException("Không thể dọn tài khoản chưa xác nhận sau khi đăng ký thất bại.");
 		}
 
 		// ==========================================
@@ -207,6 +300,13 @@ namespace WebKhoaHoc.Controllers
 		[HttpGet]
 		public IActionResult GoogleLogin()
 		{
+			if (string.IsNullOrWhiteSpace(_configuration["Authentication:Google:ClientId"]) ||
+				string.IsNullOrWhiteSpace(_configuration["Authentication:Google:ClientSecret"]))
+			{
+				TempData["Error"] = "Đăng nhập Google hiện chưa được cấu hình.";
+				return RedirectToAction("Index", "Home");
+			}
+
 			var redirectUrl = Url.Action("GoogleResponse", "Auth", null, Request.Scheme);
 			var properties = new AuthenticationProperties { RedirectUri = redirectUrl };
 			return Challenge(properties, "Google");
@@ -215,6 +315,13 @@ namespace WebKhoaHoc.Controllers
 		[HttpGet]
 		public async Task<IActionResult> GoogleResponse()
 		{
+			if (string.IsNullOrWhiteSpace(_configuration["Authentication:Google:ClientId"]) ||
+				string.IsNullOrWhiteSpace(_configuration["Authentication:Google:ClientSecret"]))
+			{
+				TempData["Error"] = "Đăng nhập Google hiện chưa được cấu hình.";
+				return RedirectToAction("Index", "Home");
+			}
+
 			var info = await HttpContext.AuthenticateAsync(GoogleDefaults.AuthenticationScheme);
 
 			if (!info.Succeeded)
@@ -247,17 +354,38 @@ namespace WebKhoaHoc.Controllers
 					Email = email,
 					HoTen = fullName ?? "Google User",
 					AnhDaiDien = pictureUrl ?? "", // Lưu ảnh
-					NgayTao = DateTime.Now
+					NgayTao = DateTime.Now,
+					EmailConfirmed = true
 				};
 
 				var createResult = await _userManager.CreateAsync(user);
-				if (createResult.Succeeded)
+				if (!createResult.Succeeded)
 				{
-					await _userManager.AddToRoleAsync(user, "Student");
+					TempData["Error"] = "Không thể tạo tài khoản Google. Vui lòng thử lại sau.";
+					return RedirectToAction("Index", "Home");
+				}
+
+				var addRoleResult = await _userManager.AddToRoleAsync(user, "Student");
+				if (!addRoleResult.Succeeded)
+				{
+					await DeleteUnconfirmedUserAsync(user);
+					TempData["Error"] = "Không thể hoàn tất tài khoản Google. Vui lòng thử lại sau.";
+					return RedirectToAction("Index", "Home");
 				}
 			}
 			else
 			{
+				if (!user.EmailConfirmed)
+				{
+					user.EmailConfirmed = true;
+					var confirmResult = await _userManager.UpdateAsync(user);
+					if (!confirmResult.Succeeded)
+					{
+						TempData["Error"] = "Không thể xác nhận email Google cho tài khoản này.";
+						return RedirectToAction("Index", "Home");
+					}
+				}
+
 				// Nếu user đã có nhưng chưa có ảnh, cập nhật ảnh từ Google
 				if (string.IsNullOrEmpty(user.AnhDaiDien) && !string.IsNullOrEmpty(pictureUrl))
 				{

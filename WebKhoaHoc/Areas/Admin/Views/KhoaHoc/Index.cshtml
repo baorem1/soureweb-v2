@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Quản lý Khóa Học";
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+    var soHocVienTheoKhoaHoc = (Dictionary<int, int>)ViewBag.SoHocVienTheoKhoaHoc;
 }
 
 <!-- Header Tiêu đề -->
@@ -26,7 +27,7 @@
 @if (TempData["Error"] != null)
 {
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="fa-solid fa-triangle-exclamation me-2"></i> @Html.Raw(TempData["Error"])
+        <i class="fa-solid fa-triangle-exclamation me-2"></i> @TempData["Error"]
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 }
@@ -39,9 +40,10 @@
                 <tr>
                     <th width="5%">ID</th>
                     <th width="10%">Ảnh Bìa</th>
-                    <th width="30%">Tên Khóa Học</th>
-                    <th width="15%">Danh Mục</th>
-                    <th width="15%">Giảng Viên</th>
+                    <th width="25%">Tên Khóa Học</th>
+                    <th width="10%">Học Viên</th>
+                    <th width="12%">Danh Mục</th>
+                    <th width="13%">Giảng Viên</th>
                     <th width="10%">Giá Bán</th>
                     <th width="10%">Trạng Thái</th>
                     <th width="5%" class="text-end">Thao Tác</th>
@@ -67,18 +69,15 @@
                         <tr>
                             <td class="fw-bold text-muted">@item.Id</td>
                             <td>
-                                @if (!string.IsNullOrEmpty(item.AnhBia))
-                                {
-                                    <img src="@item.AnhBia" alt="Ảnh bìa" class="rounded object-fit-cover shadow-sm" style="width: 60px; height: 40px;" />
-                                }
-                                else
-                                {
-                                    <div class="rounded bg-secondary bg-opacity-25 d-flex align-items-center justify-content-center text-muted" style="width: 60px; height: 40px;">
-                                        <i class="fa-regular fa-image"></i>
-                                    </div>
-                                }
+                                <img src="@(string.IsNullOrWhiteSpace(item.AnhBia) ? "/images/course-placeholder.svg" : item.AnhBia)"
+                                     alt="Ảnh bìa" class="rounded object-fit-cover shadow-sm" style="width: 60px; height: 40px;" />
                             </td>
                             <td class="fw-medium text-dark">@item.TenKhoaHoc</td>
+                            <td>
+                                <span class="badge bg-primary bg-opacity-10 text-primary">
+                                    <i class="fa-solid fa-user-graduate me-1"></i>@soHocVienTheoKhoaHoc[item.Id]
+                                </span>
+                            </td>
                             <td><span class="badge bg-secondary bg-opacity-25 text-dark">@item.DanhMuc?.TenDanhMuc</span></td>
                             <td class="text-muted">@item.GiangVien?.HoTen</td>
                             <td class="text-danger fw-bold">@String.Format("{0:N0} đ", item.GiaBan)</td>
@@ -129,7 +128,7 @@
                 else
                 {
                     <tr>
-                        <td colspan="8" class="text-center text-muted py-5">
+                        <td colspan="9" class="text-center text-muted py-5">
                             <i class="fa-solid fa-box-open fs-2 mb-3 d-block opacity-50"></i>
                             Chưa có khóa học nào trong hệ thống.
                         </td>

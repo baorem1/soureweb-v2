@@ -706,7 +706,13 @@
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/LichSuDonHang"><i class="fa-solid fa-receipt fa-fw me-2 text-warning"></i> Lịch sử đơn hàng</a></li>
 
                                     <li><hr class="dropdown-divider opacity-25"></li>
-                                    <li><a class="dropdown-item text-danger fw-bold py-2 rounded-2" href="/Auth/Logout"><i class="fa-solid fa-arrow-right-from-bracket fa-fw me-2"></i> Đăng xuất</a></li>
+                                    <li>
+                                        <form asp-controller="Auth" asp-action="Logout" method="post">
+                                            <button type="submit" class="dropdown-item text-danger fw-bold py-2 rounded-2">
+                                                <i class="fa-solid fa-arrow-right-from-bracket fa-fw me-2"></i> Đăng xuất
+                                            </button>
+                                        </form>
+                                    </li>
                                 </ul>
                             </li>
                         }
@@ -820,6 +826,7 @@
                     <button class="chat-suggestion" type="button" data-chat-prompt="Có khóa học nào miễn phí hoặc giá thấp không?">💰 Khóa học tiết kiệm</button>
                 </div>
                 <form id="chatForm" class="d-flex gap-2 align-items-center" onsubmit="sendMsg(event)">
+                    @Html.AntiForgeryToken()
                     <input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="uploadImage(this)">
                     <button type="button" class="btn btn-light text-secondary rounded-circle shadow-sm flex-shrink-0 border" style="width: 40px; height: 40px;" onclick="document.getElementById('chatImageInput').click();">
                         <i class="fa-solid fa-image"></i>
@@ -1077,52 +1084,19 @@
                     <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4 pt-3">
-                    <p class="text-muted small mb-4">Nhập địa chỉ email của bạn để nhận mã OTP khôi phục mật khẩu.</p>
+                    <p class="text-muted small mb-4">Nhập địa chỉ email của bạn để nhận liên kết đặt lại mật khẩu.</p>
                     <form action="/Auth/ForgotPassword" method="POST">
                         @Html.AntiForgeryToken()
                         <div class="form-floating mb-4">
                             <input type="email" class="form-control rounded-3" id="forgotEmailModal" name="email" placeholder="name@example.com" required>
                             <label for="forgotEmailModal">Nhập Email đăng ký</label>
                         </div>
-                        <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">Gửi Mã Xác Nhận</button>
+                        <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">Gửi Liên Kết</button>
                         <div class="text-center text-muted small">
                             <a href="#" data-bs-target="#loginModal" data-bs-toggle="modal" data-bs-dismiss="modal" class="text-decoration-none fw-bold text-secondary">
                                 <i class="fa-solid fa-arrow-left me-1"></i> Quay lại đăng nhập
                             </a>
                         </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Đặt Lại Mật Khẩu -->
-    <div class="modal fade" id="resetModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content rounded-4 shadow-lg border-0">
-                <div class="modal-header border-bottom-0 p-4 pb-0">
-                    <h4 class="modal-title fw-bold text-primary"><i class="fa-solid fa-unlock-keyhole me-2"></i>Đặt Lại Mật Khẩu</h4>
-                    <button type="button" class="btn-close shadow-none" aria-label="Close" onclick="window.location.href='/'"></button>
-                </div>
-                <div class="modal-body p-4 pt-3">
-                    <p class="text-muted small mb-4">Mã xác nhận (OTP) đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.</p>
-                    <form action="/Auth/ResetPassword" method="POST">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="email_reset" value="@TempData["ResetEmail"]" />
-
-                        <div class="form-floating mb-3">
-                            <input type="text" class="form-control rounded-3 text-center fw-bold text-danger fs-4" style="letter-spacing: 5px;" id="otp" name="otp" placeholder="123456" maxlength="6" required autocomplete="off">
-                            <label for="otp">Nhập mã OTP (6 số)</label>
-                        </div>
-                        <div class="form-floating mb-3">
-                            <input type="password" class="form-control rounded-3" id="matkhau_moi" name="matkhau_moi" placeholder="Mật khẩu mới" minlength="6" required>
-                            <label for="matkhau_moi">Mật khẩu mới</label>
-                        </div>
-                        <div class="form-floating mb-4">
-                            <input type="password" class="form-control rounded-3" id="xacnhan_matkhau" name="xacnhan_matkhau" placeholder="Xác nhận mật khẩu" minlength="6" required>
-                            <label for="xacnhan_matkhau">Nhập lại mật khẩu mới</label>
-                        </div>
-                        <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">Xác Nhận Đổi Mật Khẩu</button>
                     </form>
                 </div>
             </div>
@@ -1148,6 +1122,11 @@
             let isPollingSupportMessages = false;
             let pendingTypingIds = [];
             const supportMessagesPageSize = 20;
+
+            function getSupportAntiForgeryHeaders() {
+                const token = document.querySelector('#chatForm input[name="__RequestVerificationToken"]').value;
+                return { RequestVerificationToken: token };
+            }
 
             function escapeChatText(value) {
                 return String(value).replace(/[&<>'"]/g, character => ({
@@ -1393,8 +1372,14 @@
 
             async function startNewSupportConversation() {
                 try {
-                    const response = await fetch('/Support/new', { method: 'POST' });
-                    if (!response.ok) throw new Error('Không thể tạo cuộc trò chuyện mới.');
+                    const response = await fetch('/Support/new', {
+                        method: 'POST',
+                        headers: getSupportAntiForgeryHeaders()
+                    });
+                    if (!response.ok) {
+                        const errorBody = await response.json().catch(() => null);
+                        throw new Error(errorBody?.message || 'Không thể tạo cuộc trò chuyện mới.');
+                    }
                     const data = await response.json();
 
                     supportConversationId = data.conversationId;
@@ -1409,7 +1394,8 @@
                     renderChatWelcome();
                 } catch (error) {
                     console.error(error);
-                    chatBody.innerHTML += '<div class="msg-bubble them ai-msg"><div class="text shadow-sm">Không thể bắt đầu cuộc trò chuyện mới. Vui lòng thử lại.</div></div>';
+                    const errorMessage = error instanceof Error ? error.message : 'Không thể bắt đầu cuộc trò chuyện mới.';
+                    chatBody.innerHTML += `<div class="msg-bubble them ai-msg"><div class="text shadow-sm">${escapeChatText(errorMessage)}</div></div>`;
                 }
             }
 
@@ -1459,11 +1445,18 @@
                         formData.append('ConversationId', supportConversationId);
                         formData.append('Message', messageText);
                         formData.append('Image', imageBeingSent);
-                        response = await fetch('/Support/send-image', { method: 'POST', body: formData });
+                        response = await fetch('/Support/send-image', {
+                            method: 'POST',
+                            headers: getSupportAntiForgeryHeaders(),
+                            body: formData
+                        });
                     } else {
                         response = await fetch('/Support/send', {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: {
+                                'Content-Type': 'application/json',
+                                ...getSupportAntiForgeryHeaders()
+                            },
                             body: JSON.stringify({ conversationId: supportConversationId, message: messageText })
                         });
                     }
@@ -1513,20 +1506,11 @@
     <!-- Script Hiển thị thông báo TempData từ C# Controller -->
     @if (TempData["Success"] != null)
     {
-        <script>alert('@Html.Raw(TempData["Success"])');</script>
+        <script>alert(@Json.Serialize(TempData["Success"]?.ToString()));</script>
     }
     @if (TempData["Error"] != null)
     {
-        <script>alert('@Html.Raw(TempData["Error"])');</script>
-    }
-    @if (TempData["ShowResetModal"] != null)
-    {
-        <script>
-                document.addEventListener("DOMContentLoaded", function () {
-                    var resetModal = new bootstrap.Modal(document.getElementById('resetModal'));
-                    resetModal.show();
-                });
-        </script>
+        <script>alert(@Json.Serialize(TempData["Error"]?.ToString()));</script>
     }
 
     @await RenderSectionAsync("Scripts", required: false)

@@ -17,7 +17,7 @@
 
 @if (TempData["Error"] != null)
 {
-    <div class="alert alert-danger">@Html.Raw(TempData["Error"])</div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
@@ -102,13 +102,11 @@
 
             <div class="col-12 mb-4">
                 <label class="form-label fw-bold">Ảnh Bìa Hiện Tại</label>
-                @if (!string.IsNullOrEmpty(Model.AnhBia))
-                {
-                    <div class="mb-2">
-                        <img src="@Model.AnhBia" alt="Ảnh bìa" style="width: 150px; height: 100px; object-fit: cover; border-radius: 8px; border: 1px solid #ccc;" />
-                    </div>
-                }
-                <input type="file" class="form-control" name="fileAnhBia" accept="image/*">
+                <div class="mb-2">
+                    <img src="@(string.IsNullOrWhiteSpace(Model.AnhBia) ? "/images/course-placeholder.svg" : Model.AnhBia)"
+                         alt="Ảnh bìa" style="width: 150px; height: 100px; object-fit: cover; border-radius: 8px; border: 1px solid #ccc;" />
+                </div>
+                <input type="file" class="form-control" name="fileAnhBia" accept="image/jpeg,image/png,image/webp">
                 <small class="text-muted">Để trống nếu không muốn thay đổi ảnh bìa.</small>
             </div>
 
@@ -116,6 +114,10 @@
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input" type="checkbox" name="TrangThai" value="true" id="trangthai" @(Model.TrangThai ? "checked" : "")>
                     <label class="form-check-label fw-bold" for="trangthai">Hiển thị khóa học này lên web</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" name="NoiBat" value="true" id="noiBat" @(Model.NoiBat ? "checked" : "")>
+                    <label class="form-check-label fw-bold" for="noiBat">Đánh dấu khóa học nổi bật</label>
                 </div>
             </div>
         </div>

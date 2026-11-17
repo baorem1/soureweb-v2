@@ -11,7 +11,17 @@ namespace WebKhoaHoc.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // migrationBuilder.CreateTable("AspNetRoles", ...); // Already exists, skip creation
+            migrationBuilder.Sql(@"
+IF OBJECT_ID(N'[dbo].[AspNetRoles]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[AspNetRoles] (
+        [Id] nvarchar(450) NOT NULL,
+        [Name] nvarchar(256) NULL,
+        [NormalizedName] nvarchar(256) NULL,
+        [ConcurrencyStamp] nvarchar(max) NULL,
+        CONSTRAINT [PK_AspNetRoles] PRIMARY KEY ([Id])
+    );
+END");
 
             migrationBuilder.CreateTable(
                 name: "AspNetUsers",
@@ -589,12 +599,18 @@ namespace WebKhoaHoc.Migrations
                 table: "AspNetRoleClaims",
                 column: "RoleId");
 
-            migrationBuilder.CreateIndex(
-                name: "RoleNameIndex",
-                table: "AspNetRoles",
-                column: "NormalizedName",
-                unique: true,
-                filter: "[NormalizedName] IS NOT NULL");
+            migrationBuilder.Sql(@"
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE [name] = N'RoleNameIndex'
+      AND [object_id] = OBJECT_ID(N'[dbo].[AspNetRoles]', N'U')
+)
+BEGIN
+    CREATE UNIQUE INDEX [RoleNameIndex]
+        ON [dbo].[AspNetRoles] ([NormalizedName])
+        WHERE [NormalizedName] IS NOT NULL;
+END");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AspNetUserClaims_UserId",

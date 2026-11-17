@@ -1,0 +1,75 @@
+@model List<WebKhoaHoc.Models.LuatAI>
+@{
+    ViewData["Title"] = "Luật trả lời AI";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Luật trả lời AI</h3>
+        <p class="text-muted mb-0">Luật đang bật được thêm vào prompt của chatbot CSKH.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="PreviewPrompt" class="btn btn-outline-primary rounded-pill">Xem prompt</a>
+        <a asp-action="Create" class="btn btn-primary rounded-pill">Thêm luật</a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+
+<div class="card border-0 shadow-sm rounded-4 p-3">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Ưu tiên</th>
+                    <th>Tên luật</th>
+                    <th>Phạm vi</th>
+                    <th>Nội dung</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var rule in Model)
+                {
+                    <tr>
+                        <td class="fw-bold">@rule.ThuTuUuTien</td>
+                        <td class="fw-bold">@rule.TenLuat</td>
+                        <td><span class="badge bg-light text-dark">@rule.PhamVi</span></td>
+                        <td style="max-width:420px;white-space:pre-line">@rule.NoiDung</td>
+                        <td>
+                            <span class="badge @(rule.KichHoat ? "bg-success" : "bg-secondary")">
+                                @(rule.KichHoat ? "Đang bật" : "Đang tắt")
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <form asp-action="Move" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input name="id" value="@rule.Id" type="hidden" />
+                                <input name="direction" value="-1" type="hidden" />
+                                <button class="btn btn-sm btn-light" title="Tăng ưu tiên">↑</button>
+                            </form>
+                            <form asp-action="Move" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input name="id" value="@rule.Id" type="hidden" />
+                                <input name="direction" value="1" type="hidden" />
+                                <button class="btn btn-sm btn-light" title="Giảm ưu tiên">↓</button>
+                            </form>
+                            <a asp-action="Edit" asp-route-id="@rule.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                            <form asp-action="Toggle" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input name="id" value="@rule.Id" type="hidden" />
+                                <button class="btn btn-sm btn-outline-warning">@(rule.KichHoat ? "Tắt" : "Bật")</button>
+                            </form>
+                            <a asp-action="History" asp-route-id="@rule.Id" class="btn btn-sm btn-outline-secondary">Lịch sử</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

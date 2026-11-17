@@ -29,7 +29,7 @@ namespace WebKhoaHoc.Controllers
             // Truy vấn khóa học thuộc danh mục này
             var query = _context.KhoaHocs
                 .Include(k => k.GiangVien)
-                .Include(k => k.DanhGias)
+                .Include(k => k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5))
                 .Where(k => k.TrangThai == true && k.DanhMucId == id);
 
             // 1. Tìm kiếm theo từ khóa (Tên khóa học hoặc Tên giảng viên)
@@ -47,24 +47,37 @@ namespace WebKhoaHoc.Controllers
             // 3. Lọc theo đánh giá (Số sao trung bình)
             if (rating.HasValue && rating.Value > 0)
             {
-                query = query.Where(k => k.DanhGias.Any() && k.DanhGias.Average(d => d.SoSao) >= rating.Value);
+                query = query.Where(k =>
+                    k.DanhGias.Any(d => d.SoSao >= 1 && d.SoSao <= 5) &&
+                    k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5)
+                        .Average(d => d.SoSao) >= rating.Value);
             }
 
             // 4. Xử lý Bộ lọc giá (nếu có)
             if (minPrice.HasValue)
             {
-                query = query.Where(k => (k.GiaKhuyenMai.HasValue ? k.GiaKhuyenMai : k.GiaGoc) >= minPrice.Value);
+                query = query.Where(k =>
+                    (k.GiaKhuyenMai.HasValue && k.GiaKhuyenMai.Value > 0
+                        ? k.GiaKhuyenMai.Value
+                        : k.GiaGoc) >= minPrice.Value);
             }
             if (maxPrice.HasValue)
             {
-                query = query.Where(k => (k.GiaKhuyenMai.HasValue ? k.GiaKhuyenMai : k.GiaGoc) <= maxPrice.Value);
+                query = query.Where(k =>
+                    (k.GiaKhuyenMai.HasValue && k.GiaKhuyenMai.Value > 0
+                        ? k.GiaKhuyenMai.Value
+                        : k.GiaGoc) <= maxPrice.Value);
             }
 
             // 5. Xử lý Sắp xếp
             switch (sortOrder)
             {
                 case "rating":
-                    query = query.OrderByDescending(k => k.DanhGias.Any() ? k.DanhGias.Average(d => d.SoSao) : 0);
+                    query = query.OrderByDescending(k =>
+                        k.DanhGias.Any(d => d.SoSao >= 1 && d.SoSao <= 5)
+                            ? k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5)
+                                .Average(d => d.SoSao)
+                            : 0);
                     break;
                 case "newest":
                     query = query.OrderByDescending(k => k.NgayTao);

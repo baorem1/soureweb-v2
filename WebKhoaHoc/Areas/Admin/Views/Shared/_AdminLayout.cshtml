@@ -20,12 +20,15 @@
             .admin-sidebar-card {
                 background: linear-gradient(180deg, #061638 0%, #0b2452 100%);
                 min-height: 100vh;
+                height: 100vh;
                 border-radius: 0;
                 position: fixed;
                 width: 250px;
                 top: 0;
                 left: 0;
                 z-index: 1000;
+                overflow-y: auto;
+                overscroll-behavior: contain;
             }
 
             .nav-pills .nav-link {
@@ -104,14 +107,19 @@
             <a href="/Admin/ChamSocKhachHang" class="nav-link text-white @(currentController == "ChamSocKhachHang" ? "active bg-warning text-dark shadow-sm fw-semibold" : "opacity-75")">
                 <i class="fa-solid fa-headset fa-fw me-2"></i> CSKH & Hội thoại
             </a>
+            <a href="/Admin/LuatAI" class="nav-link text-white @(currentController == "LuatAI" ? "active bg-warning text-dark shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-scale-balanced fa-fw me-2"></i> Luật trả lời AI
+            </a>
 
             <div class="mt-4 pt-4 border-top border-secondary">
                 <a href="/" class="nav-link text-white opacity-75 mb-2">
                     <i class="fa-solid fa-house fa-fw me-2"></i> Về Trang Web
                 </a>
-                <a href="/Auth/Logout" class="nav-link text-danger fw-bold bg-danger bg-opacity-10">
-                    <i class="fa-solid fa-right-from-bracket fa-fw me-2"></i> Đăng Xuất
-                </a>
+                <form asp-controller="Auth" asp-action="Logout" method="post">
+                    <button type="submit" class="nav-link text-danger fw-bold bg-danger bg-opacity-10 border-0 w-100 text-start">
+                        <i class="fa-solid fa-right-from-bracket fa-fw me-2"></i> Đăng Xuất
+                    </button>
+                </form>
             </div>
         </div>
     </div>

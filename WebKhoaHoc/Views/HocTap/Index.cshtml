@@ -170,10 +170,10 @@
                     }
 
                     <!-- Nội dung text -->
-                    <div class="text-muted">
+                    <div class="text-muted" style="white-space: pre-line;">
                         @if (!string.IsNullOrEmpty(currentBaiHoc.NoiDung))
                         {
-                            @Html.Raw(currentBaiHoc.NoiDung)
+                            @currentBaiHoc.NoiDung
                         }
                         else
                         {

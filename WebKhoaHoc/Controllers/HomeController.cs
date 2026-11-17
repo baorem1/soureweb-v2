@@ -36,8 +36,7 @@ namespace WebKhoaHoc.Controllers
             var query = _context.KhoaHocs
                 .Include(k => k.DanhMuc)
                 .Include(k => k.GiangVien)
-                .Include(k => k.DanhGias)
-                .Include(k => k.DangKyKhoaHocs)
+                .Include(k => k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5))
                 .Where(k => k.TrangThai == true);
 
             // Lọc theo danh mục
@@ -61,17 +60,17 @@ namespace WebKhoaHoc.Controllers
             // Lọc theo đánh giá (Số sao trung bình)
             if (rating.HasValue && rating.Value > 0)
             {
-                query = query.Where(k => k.DanhGias.Any() && k.DanhGias.Average(d => d.SoSao) >= rating.Value);
+                query = query.Where(k =>
+                    k.DanhGias.Any(d => d.SoSao >= 1 && d.SoSao <= 5) &&
+                    k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5)
+                        .Average(d => d.SoSao) >= rating.Value);
             }
 
             var khoaHocs = query.OrderByDescending(k => k.Id).ToList();
 
             // 3. Top 4 Khóa học bán chạy (nhiều đăng ký)
             var topKhoaHocs = _context.KhoaHocs
-                .Include(k => k.DanhMuc)
                 .Include(k => k.GiangVien)
-                .Include(k => k.DanhGias)
-                .Include(k => k.DangKyKhoaHocs)
                 .Where(k => k.TrangThai == true)
                 .OrderByDescending(k => k.DangKyKhoaHocs.Count)
                 .Take(4)
@@ -81,7 +80,7 @@ namespace WebKhoaHoc.Controllers
             var newKhoaHocs = _context.KhoaHocs
                 .Include(k => k.DanhMuc)
                 .Include(k => k.GiangVien)
-                .Include(k => k.DanhGias)
+                .Include(k => k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5))
                 .Where(k => k.TrangThai == true)
                 .OrderByDescending(k => k.NgayTao)
                 .Take(4)
@@ -111,7 +110,7 @@ namespace WebKhoaHoc.Controllers
         {
             var query = _context.KhoaHocs
                 .Include(k => k.GiangVien)
-                .Include(k => k.DanhGias)
+                .Include(k => k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5))
                 .Where(k => k.TrangThai == true);
 
             if (categoryId > 0)
@@ -131,7 +130,10 @@ namespace WebKhoaHoc.Controllers
 
             if (rating.HasValue && rating.Value > 0)
             {
-                query = query.Where(k => k.DanhGias.Any() && k.DanhGias.Average(d => d.SoSao) >= rating.Value);
+                query = query.Where(k =>
+                    k.DanhGias.Any(d => d.SoSao >= 1 && d.SoSao <= 5) &&
+                    k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5)
+                        .Average(d => d.SoSao) >= rating.Value);
             }
 
             var khoaHocs = query.OrderByDescending(k => k.Id).ToList();
@@ -141,12 +143,16 @@ namespace WebKhoaHoc.Controllers
             {
                 Id = k.Id,
                 TenKhoaHoc = k.TenKhoaHoc,
-                AnhBia = string.IsNullOrEmpty(k.AnhBia) ? "https://via.placeholder.com/400x225/2563eb/ffffff?text=" + k.TenKhoaHoc : k.AnhBia,
+                AnhBia = string.IsNullOrEmpty(k.AnhBia) ? "/images/course-placeholder.svg" : k.AnhBia,
                 TenGiangVien = k.GiangVien?.HoTen ?? "Đang cập nhật",
                 GiaGoc = k.GiaGoc,
                 GiaKhuyenMai = k.GiaKhuyenMai,
-                SoSao = k.DanhGias != null && k.DanhGias.Any() ? Math.Round(k.DanhGias.Average(d => d.SoSao), 1) : 0,
-                TongDanhGia = k.DanhGias != null ? k.DanhGias.Count : 0
+                SoSao = k.DanhGias.Any(d => d.SoSao >= 1 && d.SoSao <= 5)
+                    ? Math.Round(k.DanhGias
+                        .Where(d => d.SoSao >= 1 && d.SoSao <= 5)
+                        .Average(d => d.SoSao), 1)
+                    : 0,
+                TongDanhGia = k.DanhGias.Count(d => d.SoSao >= 1 && d.SoSao <= 5)
             });
 
             return Json(result);

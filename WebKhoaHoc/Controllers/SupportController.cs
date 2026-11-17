@@ -1,8 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
-using System.Text;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Models.ViewModels;
 using WebKhoaHoc.Services;
@@ -29,6 +30,8 @@ namespace WebKhoaHoc.Controllers
         }
 
         [HttpPost("send")]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("support-chat")]
         public async Task<IActionResult> Send([FromBody] SupportMessageRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Message))
@@ -42,6 +45,8 @@ namespace WebKhoaHoc.Controllers
         }
 
         [HttpPost("send-image")]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("support-chat")]
         [RequestSizeLimit(MaxChatImageSize + 64 * 1024)]
         public async Task<IActionResult> SendImage([FromForm] SupportImageMessageRequest request)
         {
@@ -56,7 +61,7 @@ namespace WebKhoaHoc.Controllers
                 await stream.ReadExactlyAsync(imageBytes);
             }
 
-            var (contentType, extension) = DetectImageType(imageBytes);
+            var (contentType, extension) = UploadFileValidator.DetectImageType(imageBytes);
             if (contentType == null)
                 return BadRequest(new { message = "Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP." });
 
@@ -104,24 +109,6 @@ namespace WebKhoaHoc.Controllers
                 await _replyQueue.QueueAsync(userMessage.Id);
 
             return (userMessage.Id, aiPending);
-        }
-
-        private static (string? ContentType, string Extension) DetectImageType(byte[] bytes)
-        {
-            if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
-                return ("image/jpeg", ".jpg");
-
-            if (bytes.Length >= 8 &&
-                bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47 &&
-                bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A)
-                return ("image/png", ".png");
-
-            if (bytes.Length >= 12 &&
-                Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF" &&
-                Encoding.ASCII.GetString(bytes, 8, 4) == "WEBP")
-                return ("image/webp", ".webp");
-
-            return (null, "");
         }
 
         private static bool HasImageMarker(string content) => TryGetImageFileName(content, out _);
@@ -219,10 +206,11 @@ namespace WebKhoaHoc.Controllers
         }
 
         [HttpPost("new")]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("support-chat")]
         public async Task<IActionResult> NewConversation()
         {
-            var userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
-            var key = userId ?? $"web-{HttpContext.Session.Id}";
+            var (userId, key) = GetCurrentVisitorKey();
             var conversation = await CreateConversation(userId, key);
 
             return Ok(new { conversationId = conversation.Id });
@@ -230,8 +218,7 @@ namespace WebKhoaHoc.Controllers
 
         private async Task<HoiThoai?> GetOrCreateConversation(int? conversationId)
         {
-            var userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
-            var key = userId ?? $"web-{HttpContext.Session.Id}";
+            var (userId, key) = GetCurrentVisitorKey();
 
             if (conversationId.HasValue)
             {
@@ -250,6 +237,18 @@ namespace WebKhoaHoc.Controllers
             if (conversation != null) return conversation;
 
             return await CreateConversation(userId, key);
+        }
+
+        private (string? UserId, string Key) GetCurrentVisitorKey()
+        {
+            var userId = User.Identity?.IsAuthenticated == true
+                ? User.FindFirstValue(ClaimTypes.NameIdentifier)
+                : null;
+            if (userId != null)
+                return (userId, userId);
+
+            HttpContext.Session.SetString("support-chat", "1");
+            return (null, $"web-{HttpContext.Session.Id}");
         }
 
         private async Task<HoiThoai> CreateConversation(string? userId, string key)

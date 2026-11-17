@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using WebKhoaHoc.Services;
 using System.IO;
+using System.Data;
 using Newtonsoft.Json;
 
 namespace WebKhoaHoc.Controllers
@@ -18,14 +19,25 @@ namespace WebKhoaHoc.Controllers
         private readonly MoMoService _momoService;
         private readonly IConfiguration _config;
         private readonly IWebHostEnvironment _env;
+        private readonly MaGiamGiaRedemptionService _maGiamGiaRedemptionService;
+        private readonly ILogger<GioHangController> _logger;
 
-        public GioHangController(AppDbContext context, UserManager<ApplicationUser> userManager, MoMoService momoService, IConfiguration config, IWebHostEnvironment env)
+        public GioHangController(
+            AppDbContext context,
+            UserManager<ApplicationUser> userManager,
+            MoMoService momoService,
+            IConfiguration config,
+            IWebHostEnvironment env,
+            MaGiamGiaRedemptionService maGiamGiaRedemptionService,
+            ILogger<GioHangController> logger)
         {
             _context = context;
             _userManager = userManager;
             _momoService = momoService;
             _config = config;
             _env = env;
+            _maGiamGiaRedemptionService = maGiamGiaRedemptionService;
+            _logger = logger;
         }
 
         // 1. Xem Giỏ Hàng
@@ -49,6 +61,21 @@ namespace WebKhoaHoc.Controllers
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
+
+            var khoaHoc = await _context.KhoaHocs
+                .AsNoTracking()
+                .FirstOrDefaultAsync(k => k.Id == khoaHocId && k.TrangThai);
+            if (khoaHoc == null)
+            {
+                TempData["Error"] = "Khóa học không tồn tại hoặc hiện không được mở bán.";
+                return RedirectToAction("Index", "Home");
+            }
+
+            if (await _context.DangKyKhoaHocs.AnyAsync(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId))
+            {
+                TempData["Error"] = "Bạn đã sở hữu khóa học này rồi!";
+                return RedirectToAction("Index", "Home");
+            }
 
             var existingItem = _context.GioHangChiTiets
                 .FirstOrDefault(g => g.UserId == user.Id && g.KhoaHocId == khoaHocId);
@@ -106,6 +133,13 @@ namespace WebKhoaHoc.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
+            var cartValidationError = await KiemTraGioHangMuaAsync(user.Id, cartItems);
+            if (cartValidationError != null)
+            {
+                TempData["Error"] = cartValidationError;
+                return RedirectToAction("Index");
+            }
+
             ViewBag.TongTien = cartItems.Sum(g => g.KhoaHoc.GiaBan);
             ViewBag.HoTen = user.HoTen;
             ViewBag.Email = user.Email;
@@ -116,20 +150,28 @@ namespace WebKhoaHoc.Controllers
 
         // 4.1. API KIỂM TRA MÃ GIẢM GIÁ
         [HttpPost]
-        public IActionResult KiemTraMaGiamGia(string maCode)
+        public async Task<IActionResult> KiemTraMaGiamGia(string maCode)
         {
             if (string.IsNullOrEmpty(maCode))
             {
                 return Json(new { success = false, message = "Vui lòng nhập mã!" });
             }
 
-            var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maCode);
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+                return Json(new { success = false, message = "Vui lòng đăng nhập để sử dụng mã giảm giá." });
+
+            var ma = await _context.MaGiamGias
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.Ma == maCode.Trim());
 
             if (ma == null) return Json(new { success = false, message = "Mã không tồn tại!" });
             if (ma.KichHoat != true) return Json(new { success = false, message = "Mã này đã bị vô hiệu hóa!" });
             if (ma.NgayBatDau > DateTime.Now) return Json(new { success = false, message = "Mã này chưa đến thời gian sử dụng!" });
             if (ma.NgayHetHan < DateTime.Now) return Json(new { success = false, message = "Mã này đã hết hạn sử dụng!" });
             if (ma.SoLuong <= 0) return Json(new { success = false, message = "Mã này đã hết lượt sử dụng!" });
+            if (await _maGiamGiaRedemptionService.HasUserRedeemedAsync(ma.Id, user.Id))
+                return Json(new { success = false, message = "Bạn đã sử dụng mã này rồi." });
 
             return Json(new { success = true, phanTram = ma.PhanTram, message = $"Áp dụng thành công! Giảm {ma.PhanTram}%" });
         }
@@ -140,6 +182,20 @@ namespace WebKhoaHoc.Controllers
             return !string.IsNullOrWhiteSpace(hoTen) &&
                    !string.IsNullOrWhiteSpace(soDienThoai) &&
                    !string.IsNullOrWhiteSpace(email);
+        }
+
+        private async Task<string?> KiemTraGioHangMuaAsync(string userId, List<GioHangChiTiet> cartItems)
+        {
+            if (cartItems.Any(item => item.KhoaHoc == null || !item.KhoaHoc.TrangThai))
+                return "Giỏ hàng có khóa học không còn được mở bán. Vui lòng xóa khóa học đó khỏi giỏ.";
+
+            var khoaHocIds = cartItems.Select(item => item.KhoaHocId).Distinct().ToList();
+            var daSoHuu = await _context.DangKyKhoaHocs
+                .AnyAsync(d => d.UserId == userId && khoaHocIds.Contains(d.KhoaHocId));
+            if (daSoHuu)
+                return "Bạn đã sở hữu một hoặc nhiều khóa học trong giỏ hàng. Vui lòng cập nhật giỏ trước khi thanh toán.";
+
+            return null;
         }
 
         // 5. XỬ LÝ ĐẶT HÀNG (MOCK) - ĐÃ CHẶN Ở PRODUCTION
@@ -160,8 +216,15 @@ namespace WebKhoaHoc.Controllers
             }
 
             var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
             var cartItems = _context.GioHangChiTiets.Include(g => g.KhoaHoc).Where(g => g.UserId == user.Id).ToList();
             if (cartItems.Count == 0) return RedirectToAction("Index", "Home");
+            var cartValidationError = await KiemTraGioHangMuaAsync(user.Id, cartItems);
+            if (cartValidationError != null)
+            {
+                TempData["Error"] = cartValidationError;
+                return RedirectToAction("ThanhToan");
+            }
 
             decimal tongTienGoc = cartItems.Sum(g => g.KhoaHoc.GiaBan);
             decimal soTienGiam = 0;
@@ -169,9 +232,14 @@ namespace WebKhoaHoc.Controllers
 
             if (!string.IsNullOrEmpty(maGiamGiaCode))
             {
-                var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maGiamGiaCode.Trim() && m.KichHoat && m.NgayBatDau <= DateTime.Now && m.NgayHetHan >= DateTime.Now && m.SoLuong > 0);
+                var ma = _context.MaGiamGias.AsNoTracking().FirstOrDefault(m => m.Ma == maGiamGiaCode.Trim() && m.KichHoat && m.NgayBatDau <= DateTime.Now && m.NgayHetHan >= DateTime.Now && m.SoLuong > 0);
                 if (ma != null)
                 {
+                    if (await _maGiamGiaRedemptionService.HasUserRedeemedAsync(ma.Id, user.Id))
+                    {
+                        TempData["Error"] = "Bạn đã sử dụng mã này rồi!";
+                        return RedirectToAction("ThanhToan");
+                    }
                     soTienGiam = tongTienGoc * ma.PhanTram / 100;
                     maGiamGiaId = ma.Id;
                 }
@@ -202,18 +270,26 @@ namespace WebKhoaHoc.Controllers
                 GhiChu = "",
                 MaGiaoDich = "MOCK-" + Guid.NewGuid().ToString().Substring(0, 8).ToUpper()
             };
-            _context.DonHangs.Add(donHang);
-            await _context.SaveChangesAsync();
 
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
             if (maGiamGiaId.HasValue)
             {
-                var ma = await _context.MaGiamGias.FindAsync(maGiamGiaId.Value);
-                if (ma != null)
+                var redemption = await _maGiamGiaRedemptionService.TryRedeemAsync(
+                    maGiamGiaId.Value,
+                    user.Id,
+                    cancellationToken: HttpContext.RequestAborted);
+                if (redemption != MaGiamGiaRedemptionResult.Redeemed)
                 {
-                    ma.SoLuong -= 1;
-                    _context.Update(ma);
+                    await transaction.RollbackAsync(HttpContext.RequestAborted);
+                    TempData["Error"] = redemption == MaGiamGiaRedemptionResult.AlreadyUsedByUser
+                        ? "Bạn đã sử dụng mã này rồi!"
+                        : "Mã giảm giá vừa hết lượt sử dụng. Vui lòng thử lại.";
+                    return RedirectToAction("ThanhToan");
                 }
             }
+
+            _context.DonHangs.Add(donHang);
+            await _context.SaveChangesAsync();
 
             foreach (var item in cartItems)
             {
@@ -223,6 +299,7 @@ namespace WebKhoaHoc.Controllers
 
             _context.GioHangChiTiets.RemoveRange(cartItems);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync(HttpContext.RequestAborted);
 
             TempData["Success"] = "Thanh toán thành công! Bạn đã sở hữu khóa học.";
             return RedirectToAction("KhoaHocCuaToi", "Profile");
@@ -237,7 +314,13 @@ namespace WebKhoaHoc.Controllers
             if (user == null) return RedirectToAction("Index", "Home");
 
             var khoaHoc = await _context.KhoaHocs.FindAsync(khoaHocId);
-            if (khoaHoc == null || (!khoaHoc.LaMienPhi && khoaHoc.GiaBan > 0))
+            if (khoaHoc == null || !khoaHoc.TrangThai)
+            {
+                TempData["Error"] = "Khóa học không tồn tại hoặc hiện không được mở bán.";
+                return RedirectToAction("Index", "Home");
+            }
+
+            if (!khoaHoc.LaMienPhi && khoaHoc.GiaBan > 0)
             {
                 TempData["Error"] = "Khóa học này không phải khóa học miễn phí.";
                 return RedirectToAction("ChiTiet", "KhoaHoc", new { id = khoaHocId });
@@ -292,8 +375,15 @@ namespace WebKhoaHoc.Controllers
             }
 
             var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
             var cartItems = _context.GioHangChiTiets.Include(g => g.KhoaHoc).Where(g => g.UserId == user.Id).ToList();
             if (cartItems.Count == 0) return RedirectToAction("Index", "Home");
+            var cartValidationError = await KiemTraGioHangMuaAsync(user.Id, cartItems);
+            if (cartValidationError != null)
+            {
+                TempData["Error"] = cartValidationError;
+                return RedirectToAction("ThanhToan");
+            }
 
             decimal tongTienGoc = cartItems.Sum(g => g.KhoaHoc.GiaBan);
             decimal soTienGiam = 0;
@@ -301,9 +391,14 @@ namespace WebKhoaHoc.Controllers
 
             if (!string.IsNullOrEmpty(maGiamGiaCode))
             {
-                var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maGiamGiaCode.Trim() && m.KichHoat && m.NgayBatDau <= DateTime.Now && m.NgayHetHan >= DateTime.Now && m.SoLuong > 0);
+                var ma = _context.MaGiamGias.AsNoTracking().FirstOrDefault(m => m.Ma == maGiamGiaCode.Trim() && m.KichHoat && m.NgayBatDau <= DateTime.Now && m.NgayHetHan >= DateTime.Now && m.SoLuong > 0);
                 if (ma != null)
                 {
+                    if (await _maGiamGiaRedemptionService.HasUserRedeemedAsync(ma.Id, user.Id))
+                    {
+                        TempData["Error"] = "Bạn đã sử dụng mã này rồi!";
+                        return RedirectToAction("ThanhToan");
+                    }
                     soTienGiam = tongTienGoc * ma.PhanTram / 100;
                     maGiamGiaId = ma.Id;
                 }
@@ -375,8 +470,15 @@ namespace WebKhoaHoc.Controllers
             }
 
             var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
             var cartItems = _context.GioHangChiTiets.Include(g => g.KhoaHoc).Where(g => g.UserId == user.Id).ToList();
             if (cartItems.Count == 0) return RedirectToAction("Index", "Home");
+            var cartValidationError = await KiemTraGioHangMuaAsync(user.Id, cartItems);
+            if (cartValidationError != null)
+            {
+                TempData["Error"] = cartValidationError;
+                return RedirectToAction("ThanhToan");
+            }
 
             decimal tongTienGoc = cartItems.Sum(g => g.KhoaHoc.GiaBan);
             decimal soTienGiam = 0;
@@ -384,9 +486,14 @@ namespace WebKhoaHoc.Controllers
 
             if (!string.IsNullOrEmpty(maGiamGiaCode))
             {
-                var ma = _context.MaGiamGias.FirstOrDefault(m => m.Ma == maGiamGiaCode.Trim() && m.KichHoat && m.NgayBatDau <= DateTime.Now && m.NgayHetHan >= DateTime.Now && m.SoLuong > 0);
+                var ma = _context.MaGiamGias.AsNoTracking().FirstOrDefault(m => m.Ma == maGiamGiaCode.Trim() && m.KichHoat && m.NgayBatDau <= DateTime.Now && m.NgayHetHan >= DateTime.Now && m.SoLuong > 0);
                 if (ma != null)
                 {
+                    if (await _maGiamGiaRedemptionService.HasUserRedeemedAsync(ma.Id, user.Id))
+                    {
+                        TempData["Error"] = "Bạn đã sử dụng mã này rồi!";
+                        return RedirectToAction("ThanhToan");
+                    }
                     soTienGiam = tongTienGoc * ma.PhanTram / 100;
                     maGiamGiaId = ma.Id;
                 }
@@ -493,58 +600,103 @@ namespace WebKhoaHoc.Controllers
 
                     if (parts.Length > 0 && int.TryParse(parts[0], out int donHangId))
                     {
-                        var donHang = await _context.DonHangs.FindAsync(donHangId);
+                        var donHang = await _context.DonHangs
+                            .AsNoTracking()
+                            .FirstOrDefaultAsync(order => order.Id == donHangId);
 
                         if (donHang != null && donHang.TrangThai == TrangThaiDonHang.ChoThanhToan)
                         {
-                            long amountPaid = data.amount;
+                            long amountPaid = (long)data.amount;
                             if (amountPaid != (long)donHang.ThanhTien)
                             {
                                 return BadRequest("Số tiền thanh toán không khớp!");
                             }
 
-                            donHang.TrangThai = TrangThaiDonHang.DaThanhToan;
-                            donHang.NgayThanhToan = DateTime.Now;
-                            donHang.MaGiaoDich = data.transId.ToString();
-                            _context.Update(donHang);
-
-                            if (donHang.MaGiamGiaId.HasValue)
+                            string transId = (string)data.transId.ToString();
+                            string? redemptionConflict = null;
+                            await using (var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
                             {
-                                var ma = await _context.MaGiamGias.FindAsync(donHang.MaGiamGiaId.Value);
-                                if (ma != null && ma.SoLuong > 0)
-                                {
-                                    ma.SoLuong -= 1;
-                                    _context.Update(ma);
-                                }
-                            }
+                                var ngayThanhToan = DateTime.Now;
+                                var claimed = await _context.DonHangs
+                                    .Where(order =>
+                                        order.Id == donHang.Id &&
+                                        order.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                                    .ExecuteUpdateAsync(setters => setters
+                                        .SetProperty(order => order.TrangThai, TrangThaiDonHang.DaThanhToan)
+                                        .SetProperty(order => order.NgayThanhToan, ngayThanhToan)
+                                        .SetProperty(order => order.MaGiaoDich, transId)
+                                        .SetProperty(order => order.GhiChu, string.Empty));
+                                if (claimed == 0)
+                                    return NoContent();
 
-                            var chiTiets = _context.ChiTietDonHangs.Where(c => c.DonHangId == donHangId).ToList();
-                            foreach (var item in chiTiets)
-                            {
-                                var daDangKy = _context.DangKyKhoaHocs.Any(d => d.UserId == donHang.UserId && d.KhoaHocId == item.KhoaHocId);
-                                if (!daDangKy)
+                                if (donHang.MaGiamGiaId.HasValue)
                                 {
-                                    _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc
+                                    var redemption = await _maGiamGiaRedemptionService.TryRedeemAsync(
+                                        donHang.MaGiamGiaId.Value,
+                                        donHang.UserId,
+                                        donHang.Id,
+                                        HttpContext.RequestAborted);
+                                    if (redemption != MaGiamGiaRedemptionResult.Redeemed)
                                     {
-                                        UserId = donHang.UserId,
-                                        KhoaHocId = item.KhoaHocId,
-                                        DonHangId = donHang.Id,
-                                        NgayDangKy = DateTime.Now
-                                    });
+                                        redemptionConflict = redemption == MaGiamGiaRedemptionResult.AlreadyUsedByUser
+                                            ? "tài khoản đã sử dụng mã này cho đơn hàng khác"
+                                            : "mã giảm giá đã hết lượt";
+                                        await transaction.RollbackAsync(HttpContext.RequestAborted);
+                                    }
+                                }
+
+                                if (redemptionConflict == null)
+                                {
+                                    var chiTiets = await _context.ChiTietDonHangs
+                                        .AsNoTracking()
+                                        .Where(item => item.DonHangId == donHang.Id)
+                                        .ToListAsync(HttpContext.RequestAborted);
+                                    foreach (var item in chiTiets)
+                                    {
+                                        var daDangKy = await _context.DangKyKhoaHocs.AnyAsync(
+                                            registration => registration.UserId == donHang.UserId &&
+                                                registration.KhoaHocId == item.KhoaHocId,
+                                            HttpContext.RequestAborted);
+                                        if (!daDangKy)
+                                        {
+                                            _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc
+                                            {
+                                                UserId = donHang.UserId,
+                                                KhoaHocId = item.KhoaHocId,
+                                                DonHangId = donHang.Id,
+                                                NgayDangKy = ngayThanhToan
+                                            });
+                                        }
+                                    }
+
+                                    var khoaHocIdsTrongDon = chiTiets.Select(item => item.KhoaHocId).ToList();
+                                    var cartItems = await _context.GioHangChiTiets
+                                        .Where(item =>
+                                            item.UserId == donHang.UserId &&
+                                            khoaHocIdsTrongDon.Contains(item.KhoaHocId))
+                                        .ToListAsync(HttpContext.RequestAborted);
+                                    if (cartItems.Count > 0)
+                                        _context.GioHangChiTiets.RemoveRange(cartItems);
+
+                                    await _context.SaveChangesAsync(HttpContext.RequestAborted);
+                                    await transaction.CommitAsync(HttpContext.RequestAborted);
+                                    return NoContent();
                                 }
                             }
 
-                            // XÓA GIỎ HÀNG KHI MOMO BÁO THÀNH CÔNG
-                            var khoaHocIdsTrongDon = chiTiets.Select(c => c.KhoaHocId).ToList();
-                            var cartItems = _context.GioHangChiTiets
-                                .Where(g => g.UserId == donHang.UserId && khoaHocIdsTrongDon.Contains(g.KhoaHocId))
-                                .ToList();
-                            if (cartItems.Any())
-                            {
-                                _context.GioHangChiTiets.RemoveRange(cartItems);
-                            }
-
-                            await _context.SaveChangesAsync();
+                            var ghiChu = $"MoMo đã nhận tiền nhưng {redemptionConflict}; cần admin xử lý thủ công.";
+                            await _context.DonHangs
+                                .Where(order =>
+                                    order.Id == donHang.Id &&
+                                    order.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                                .ExecuteUpdateAsync(setters => setters
+                                    .SetProperty(order => order.MaGiaoDich, transId)
+                                    .SetProperty(order => order.GhiChu, ghiChu));
+                            _logger.LogError(
+                                "MoMo payment {TransactionId} for order {OrderId} received, but voucher redemption failed: {Reason}",
+                                transId,
+                                donHang.Id,
+                                redemptionConflict);
                         }
                     }
                 }

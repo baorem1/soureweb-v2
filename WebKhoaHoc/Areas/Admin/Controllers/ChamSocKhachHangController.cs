@@ -5,6 +5,7 @@ using System.Text;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Models.ViewModels;
+using WebKhoaHoc.Services;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
 {
@@ -14,11 +15,19 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IWebHostEnvironment _environment;
+        private readonly IFacebookMessengerService _facebookMessengerService;
+        private readonly ILogger<ChamSocKhachHangController> _logger;
 
-        public ChamSocKhachHangController(AppDbContext context, IWebHostEnvironment environment)
+        public ChamSocKhachHangController(
+            AppDbContext context,
+            IWebHostEnvironment environment,
+            IFacebookMessengerService facebookMessengerService,
+            ILogger<ChamSocKhachHangController> logger)
         {
             _context = context;
             _environment = environment;
+            _facebookMessengerService = facebookMessengerService;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -75,19 +84,56 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             conversation.AIDangBat = false;
             conversation.TrangThai = TrangThaiHoiThoai.CanNhanVien;
             conversation.ThoiGianCapNhat = DateTime.Now;
-            _context.TinNhans.Add(new TinNhan
+            var reply = new TinNhan
             {
                 HoiThoaiId = id,
                 VaiTro = VaiTroTinNhan.NhanVien,
                 NoiDung = message.Trim(),
-                DaGui = true,
+                DaGui = conversation.Kenh != KenhChat.Facebook,
                 LoiGui = string.Empty,
                 MaTinNhanNenTang = string.Empty,
                 MoHinhAI = string.Empty,
                 ThoiGian = DateTime.Now
-            });
+            };
+            _context.TinNhans.Add(reply);
 
             await _context.SaveChangesAsync();
+
+            if (conversation.Kenh == KenhChat.Facebook)
+            {
+                Exception? sendError = null;
+                try
+                {
+                    await _facebookMessengerService.SendTextAsync(
+                        conversation.MaKhachNenTang,
+                        reply.NoiDung,
+                        HttpContext.RequestAborted);
+                }
+                catch (OperationCanceledException ex) when (!HttpContext.RequestAborted.IsCancellationRequested)
+                {
+                    sendError = ex;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or ArgumentException)
+                {
+                    sendError = ex;
+                }
+
+                if (sendError != null)
+                {
+                    reply.DaGui = false;
+                    reply.LoiGui = sendError.Message.Length <= 500 ? sendError.Message : sendError.Message[..500];
+                    conversation.ThoiGianCapNhat = DateTime.Now;
+                    await _context.SaveChangesAsync();
+                    _logger.LogError(sendError, "Failed sending staff reply to Messenger conversation {ConversationId}", id);
+                    TempData["Error"] = "Đã lưu phản hồi nhưng gửi Messenger thất bại. Kiểm tra cấu hình hoặc trạng thái cuộc trò chuyện.";
+                    return RedirectToAction(nameof(Index), new { id });
+                }
+
+                reply.DaGui = true;
+                await _context.SaveChangesAsync();
+            }
+
+            TempData["Success"] = "Đã gửi phản hồi cho khách hàng.";
             return RedirectToAction(nameof(Index), new { id });
         }
 

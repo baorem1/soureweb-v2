@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using System.IO;
 
@@ -18,26 +19,6 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         {
             _context = context;
             _hostEnvironment = hostEnvironment;
-        }
-
-        // Hàm Upload File Tài Liệu
-        private async Task<string?> UploadTaiLieu(IFormFile? file)
-        {
-            if (file != null && file.Length > 0)
-            {
-                string uploadDir = Path.Combine(_hostEnvironment.WebRootPath, "uploads", "tailieu");
-                if (!Directory.Exists(uploadDir)) Directory.CreateDirectory(uploadDir);
-
-                string fileName = Guid.NewGuid().ToString() + Path.GetExtension(file.FileName);
-                string filePath = Path.Combine(uploadDir, fileName);
-
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(fileStream);
-                }
-                return "/uploads/tailieu/" + fileName;
-            }
-            return null;
         }
 
         // GET: Hiển thị danh sách Bài học của một Chương
@@ -64,8 +45,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // POST: Thêm Bài học mới
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxDocumentSize + 128 * 1024)]
         public async Task<IActionResult> Create(int chuongId, string tieuDe, string? videoUrl, string? noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieu)
         {
+            var documentUpload = fileTaiLieu == null ? null : await UploadFileValidator.ValidateDocumentAsync(fileTaiLieu);
+            if (documentUpload != null && !documentUpload.IsValid)
+            {
+                TempData["Error"] = documentUpload.Error;
+                return RedirectToAction("Index", new { chuongId });
+            }
+
             if (string.IsNullOrEmpty(tieuDe))
             {
                 TempData["Error"] = "Tiêu đề bài học không được để trống!";
@@ -87,14 +76,13 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             await _context.SaveChangesAsync();
 
             // Upload tài liệu nếu có
-            if (fileTaiLieu != null)
+            if (documentUpload != null)
             {
-                string? filePath = await UploadTaiLieu(fileTaiLieu);
-                if (filePath != null)
-                {
-                    _context.TaiLieus.Add(new TaiLieu { BaiHocId = baiHoc.Id, TenFile = fileTaiLieu.FileName, DuongDan = filePath });
-                    await _context.SaveChangesAsync();
-                }
+                var fileName = await UploadFileValidator.SaveAsync(
+                    documentUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "tailieu"));
+                var filePath = "/uploads/tailieu/" + fileName;
+                _context.TaiLieus.Add(new TaiLieu { BaiHocId = baiHoc.Id, TenFile = fileTaiLieu!.FileName, DuongDan = filePath });
+                await _context.SaveChangesAsync();
             }
 
             // Cập nhật tổng thời lượng khóa học
@@ -107,8 +95,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // POST: Cập nhật Bài học (SỬA)
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxDocumentSize + 128 * 1024)]
         public async Task<IActionResult> Edit(int id, int chuongId, string tieuDe, string? videoUrl, string? noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieuMoi)
         {
+            var documentUpload = fileTaiLieuMoi == null ? null : await UploadFileValidator.ValidateDocumentAsync(fileTaiLieuMoi);
+            if (documentUpload != null && !documentUpload.IsValid)
+            {
+                TempData["Error"] = documentUpload.Error;
+                return RedirectToAction("Index", new { chuongId });
+            }
+
             var baiHoc = await _context.BaiHocs.Include(b => b.TaiLieus).FirstOrDefaultAsync(b => b.Id == id);
             if (baiHoc != null)
             {
@@ -119,19 +115,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 baiHoc.HocThu = hocThu; // CẬP NHẬT TRẠNG THÁI HỌC THỬ
 
                 // Nếu có upload tài liệu mới thì thay thế tài liệu cũ
-                if (fileTaiLieuMoi != null)
+                if (documentUpload != null)
                 {
-                    string? filePath = await UploadTaiLieu(fileTaiLieuMoi);
-                    if (filePath != null)
+                    var fileName = await UploadFileValidator.SaveAsync(
+                        documentUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "tailieu"));
+                    var filePath = "/uploads/tailieu/" + fileName;
+                    if (baiHoc.TaiLieus.Any())
                     {
-                        // Xóa tài liệu cũ (nếu có)
-                        if (baiHoc.TaiLieus.Any())
-                        {
-                            _context.TaiLieus.RemoveRange(baiHoc.TaiLieus);
-                        }
-                        // Thêm tài liệu mới
-                        _context.TaiLieus.Add(new TaiLieu { BaiHocId = baiHoc.Id, TenFile = fileTaiLieuMoi.FileName, DuongDan = filePath });
+                        _context.TaiLieus.RemoveRange(baiHoc.TaiLieus);
                     }
+                    _context.TaiLieus.Add(new TaiLieu { BaiHocId = baiHoc.Id, TenFile = fileTaiLieuMoi!.FileName, DuongDan = filePath });
                 }
 
                 await _context.SaveChangesAsync();

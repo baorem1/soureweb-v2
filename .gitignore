@@ -66,6 +66,8 @@ artifacts/
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
 WebKhoaHoc/App_Data/chat-images/
+WebKhoaHoc/appsettings.Local.json
+WebKhoaHoc/appsettings.*.local.json
 
 # StyleCop
 StyleCopReport.xml

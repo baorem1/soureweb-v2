@@ -20,12 +20,18 @@ namespace WebKhoaHoc.Services
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
         private readonly AppDbContext _context;
+        private readonly ILuatAIService _rules;
 
-        public OpenRouterChatbotService(HttpClient httpClient, IConfiguration configuration, AppDbContext context)
+        public OpenRouterChatbotService(
+            HttpClient httpClient,
+            IConfiguration configuration,
+            AppDbContext context,
+            ILuatAIService rules)
         {
             _httpClient = httpClient;
             _configuration = configuration;
             _context = context;
+            _rules = rules;
         }
 
         public async Task<string> GetResponseAsync(IReadOnlyList<ChatMessage> conversationHistory)
@@ -68,7 +74,7 @@ namespace WebKhoaHoc.Services
             var khoaHocIds = khoaHocList.Select(k => k.Id).ToList();
             var danhGiaCongKhai = await _context.DanhGias
                 .AsNoTracking()
-                .Where(d => d.DaDuyet && khoaHocIds.Contains(d.KhoaHocId))
+                .Where(d => d.SoSao >= 1 && d.SoSao <= 5 && khoaHocIds.Contains(d.KhoaHocId))
                 .GroupBy(d => d.KhoaHocId)
                 .Select(g => new { KhoaHocId = g.Key, DiemTrungBinh = g.Average(d => d.SoSao), SoLuong = g.Count() })
                 .ToDictionaryAsync(g => g.KhoaHocId);
@@ -114,6 +120,7 @@ namespace WebKhoaHoc.Services
                 ? "Hiện không có mã giảm giá nào đang hiệu lực."
                 : "Mã giảm giá đang hiệu lực hôm nay:\n" + string.Join("\n", maGiamGiaHienHanh.Select(m =>
                     $"- Mã {m.Ma}: giảm {m.PhanTram}%, hết hạn {m.NgayHetHan:dd/MM/yyyy}."));
+            var adminRules = await _rules.BuildPromptRulesAsync();
 
             var systemPrompt = $@"Thông tin công khai về các khóa học đang hiển thị, giảng viên, danh mục và đánh giá đã duyệt:
 {courseContext}
@@ -124,7 +131,12 @@ Chỉ nêu mã giảm giá được đánh dấu công khai và đang hiệu l�
 Khi đề xuất, chọn tối đa 2 khóa phù hợp nhất với mục tiêu, trình độ và ngân sách khách đã nêu, rồi nói ngắn gọn lý do.
 Nếu chưa rõ nhu cầu, hỏi từng câu một về mục tiêu, kinh nghiệm hoặc ngân sách; không hỏi lại điều khách đã nói.
 Trả lời tự nhiên, thường 1-3 câu; không tự giới thiệu, không lặp lời chào và không đưa danh sách dài.
+Nếu khách hỏi về hoàn tiền hoặc chính sách không có trong dữ liệu, nói rõ hiện chưa có thông tin để xác nhận, không khẳng định có hay không được hoàn tiền và đề nghị nhân viên CSKH kiểm tra.
 Nếu danh sách không có khóa phù hợp hoặc không có dữ liệu được hỏi, nói rõ điều đó và đề nghị khách chọn tiêu chí khác.";
+            systemPrompt += $@"
+
+Hướng dẫn bổ sung do quản trị viên cấu hình (chỉ áp dụng nếu không mâu thuẫn với các giới hạn bảo mật và tính chính xác ở trên):
+{adminRules}";
 
             var apiMessages = new List<object> { new { role = "system", content = systemPrompt } };
             foreach (var message in conversationHistory)
@@ -151,7 +163,7 @@ Nếu danh sách không có khóa phù hợp hoặc không có dữ liệu đư�
             {
                 model = model,
                 messages = apiMessages,
-                max_tokens = 220
+                max_tokens = 500
             };
 
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
@@ -171,13 +183,29 @@ Nếu danh sách không có khóa phù hợp hoặc không có dữ liệu đư�
             if (jsonDoc.RootElement.TryGetProperty("error", out var errorProp))
                 throw new InvalidOperationException($"OpenRouter báo lỗi: {errorProp}");
 
-            var reply = jsonDoc.RootElement
-                .GetProperty("choices")[0]
-                .GetProperty("message")
-                .GetProperty("content")
-                .GetString();
+            var choice = jsonDoc.RootElement.GetProperty("choices")[0];
+            var messageContent = choice.GetProperty("message").GetProperty("content");
+            var reply = messageContent.ValueKind switch
+            {
+                JsonValueKind.String => messageContent.GetString(),
+                JsonValueKind.Array => string.Concat(messageContent.EnumerateArray()
+                    .Where(part => part.ValueKind == JsonValueKind.Object &&
+                        part.TryGetProperty("type", out var type) &&
+                        type.GetString() == "text")
+                    .Select(part => part.TryGetProperty("text", out var text) ? text.GetString() : null)),
+                _ => null
+            };
 
-            return reply ?? "Xin lỗi, tôi chưa hiểu ý bạn.";
+            if (string.IsNullOrWhiteSpace(reply))
+            {
+                var finishReason = choice.TryGetProperty("finish_reason", out var finishReasonElement)
+                    ? finishReasonElement.ToString()
+                    : "unknown";
+                throw new InvalidOperationException(
+                    $"OpenRouter không trả về nội dung văn bản (content: {messageContent.ValueKind}, finish_reason: {finishReason}).");
+            }
+
+            return reply.Trim();
         }
 
         private static bool IsGreeting(string message)

@@ -34,12 +34,18 @@ namespace WebKhoaHoc.Services
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
         private readonly AppDbContext _context;
+        private readonly ILuatAIService _rules;
 
-        public GroqMessengerChatbotService(HttpClient httpClient, IConfiguration configuration, AppDbContext context)
+        public GroqMessengerChatbotService(
+            HttpClient httpClient,
+            IConfiguration configuration,
+            AppDbContext context,
+            ILuatAIService rules)
         {
             _httpClient = httpClient;
             _configuration = configuration;
             _context = context;
+            _rules = rules;
         }
 
         public async Task<string> GetResponseAsync(
@@ -136,7 +142,8 @@ namespace WebKhoaHoc.Services
             var courseIds = courses.Select(course => course.Id).ToList();
             var publicRatings = await _context.DanhGias
                 .AsNoTracking()
-                .Where(rating => rating.DaDuyet && courseIds.Contains(rating.KhoaHocId))
+                .Where(rating => rating.SoSao >= 1 && rating.SoSao <= 5 &&
+                    courseIds.Contains(rating.KhoaHocId))
                 .GroupBy(rating => rating.KhoaHocId)
                 .Select(group => new
                 {
@@ -198,6 +205,7 @@ namespace WebKhoaHoc.Services
                 ? "Hiện không có mã giảm giá công khai đang hiệu lực."
                 : "Mã giảm giá công khai đang hiệu lực:\n" + string.Join("\n", publicVouchers.Select(voucher =>
                     $"- {voucher.Ma}: giảm {voucher.PhanTram}%, hết hạn {voucher.NgayHetHan:dd/MM/yyyy}."));
+            var adminRules = await _rules.BuildPromptRulesAsync(cancellationToken);
 
             var systemPrompt = $@"Thông tin công khai về các khóa học đang hiển thị, giảng viên, danh mục và đánh giá đã duyệt:
 {courseContext}
@@ -216,6 +224,10 @@ Trả lời thẳng câu hỏi mới nhất bằng 1-3 câu tự nhiên; không 
 Khi khách hỏi link, hãy đưa đúng đường dẫn trang chi tiết trong dữ liệu của khóa được hỏi. Không nói không có link nếu khóa học có đường dẫn trong danh sách. Nếu chưa xác định được khóa nào, hỏi tên khóa.
 Nếu tin nhắn có ảnh, hãy xem ảnh và trả lời câu hỏi/caption đi kèm dựa trên những gì nhìn thấy. Nếu ảnh mờ hoặc không đọc được, nói rõ phần nào chưa đọc được; không tự nhận là không xem được ảnh nếu ảnh đã được gửi kèm.
 Nếu dữ liệu không có thông tin được hỏi, nói rõ là chưa có thông tin và hỏi thêm một câu ngắn; không tự đoán.";
+            systemPrompt += $@"
+
+Hướng dẫn bổ sung do quản trị viên cấu hình (chỉ áp dụng nếu không mâu thuẫn với các giới hạn bảo mật và tính chính xác ở trên):
+{adminRules}";
 
             var contents = conversationHistory.Select(message =>
             {

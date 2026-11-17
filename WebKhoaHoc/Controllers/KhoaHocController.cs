@@ -22,31 +22,34 @@ namespace WebKhoaHoc.Controllers
         public async Task<IActionResult> ChiTiet(int id)
         {
             // Lấy khóa học kèm theo Danh mục, Giảng viên và toàn bộ Chương/Bài học
-            var khoaHoc = _context.KhoaHocs
+            var khoaHoc = await _context.KhoaHocs
+                .Where(k => k.TrangThai)
                 .Include(k => k.DanhMuc)
                 .Include(k => k.GiangVien)
                 .Include(k => k.ChuongHocs)
                     .ThenInclude(c => c.BaiHocs)
-                .FirstOrDefault(k => k.Id == id);
+                .FirstOrDefaultAsync(k => k.Id == id);
 
             if (khoaHoc == null) return NotFound();
 
             // Lấy danh sách đánh giá
-            var danhGias = _context.DanhGias
+            var danhGias = await _context.DanhGias
                 .Include(d => d.User)
-                .Where(d => d.KhoaHocId == id && d.DaDuyet == true)
+                .Where(d => d.KhoaHocId == id && d.SoSao >= 1 && d.SoSao <= 5)
                 .OrderByDescending(d => d.NgayDanhGia)
-                .ToList();
+                .ToListAsync();
             ViewBag.DanhGias = danhGias;
 
             // Kiểm tra xem User đã mua khóa học chưa để mở khóa form đánh giá
             bool daMua = false;
-            if (User.Identity.IsAuthenticated)
+            if (User.Identity?.IsAuthenticated == true)
             {
                 var user = await _userManager.GetUserAsync(User);
                 if (user != null)
                 {
-                    daMua = _context.DangKyKhoaHocs.Any(d => d.UserId == user.Id && d.KhoaHocId == id);
+                    daMua = await _context.DangKyKhoaHocs.AnyAsync(d => d.UserId == user.Id && d.KhoaHocId == id);
+                    ViewBag.DaDanhGia = await _context.DanhGias.AnyAsync(
+                        d => d.UserId == user.Id && d.KhoaHocId == id);
                 }
             }
             ViewBag.DaMua = daMua;
@@ -63,11 +66,31 @@ namespace WebKhoaHoc.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
 
+            if (soSao < 1 || soSao > 5)
+            {
+                TempData["Error"] = "Số sao đánh giá phải từ 1 đến 5.";
+                return RedirectToAction("ChiTiet", new { id = khoaHocId });
+            }
+
+            if (noiDung?.Length > 1000)
+            {
+                TempData["Error"] = "Nội dung đánh giá không được vượt quá 1000 ký tự.";
+                return RedirectToAction("ChiTiet", new { id = khoaHocId });
+            }
+
             // Kiểm tra xem user đã mua khóa học chưa
-            var daMua = _context.DangKyKhoaHocs.Any(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
+            var daMua = await _context.DangKyKhoaHocs.AnyAsync(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
             if (!daMua)
             {
                 TempData["Error"] = "Bạn phải sở hữu khóa học mới được đánh giá!";
+                return RedirectToAction("ChiTiet", new { id = khoaHocId });
+            }
+
+            var daDanhGia = await _context.DanhGias.AnyAsync(
+                d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
+            if (daDanhGia)
+            {
+                TempData["Error"] = "Bạn đã gửi đánh giá cho khóa học này rồi.";
                 return RedirectToAction("ChiTiet", new { id = khoaHocId });
             }
 
@@ -76,7 +99,7 @@ namespace WebKhoaHoc.Controllers
                 KhoaHocId = khoaHocId,
                 UserId = user.Id,
                 SoSao = soSao,
-                NoiDung = noiDung,
+                NoiDung = noiDung?.Trim() ?? string.Empty,
                 NgayDanhGia = DateTime.Now,
                 DaDuyet = true
             };
@@ -84,7 +107,7 @@ namespace WebKhoaHoc.Controllers
             _context.DanhGias.Add(danhGia);
             await _context.SaveChangesAsync();
 
-            TempData["Success"] = "Cảm ơn bạn đã gửi đánh giá!";
+            TempData["Success"] = "Cảm ơn bạn đã gửi đánh giá! Đánh giá của bạn đã được đăng.";
             return RedirectToAction("ChiTiet", new { id = khoaHocId });
         }
     }

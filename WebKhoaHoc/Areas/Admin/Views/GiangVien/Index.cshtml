@@ -25,7 +25,7 @@
 @if (TempData["Error"] != null)
 {
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="fa-solid fa-triangle-exclamation me-2"></i> @Html.Raw(TempData["Error"])
+        <i class="fa-solid fa-triangle-exclamation me-2"></i> @TempData["Error"]
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 }
@@ -66,10 +66,13 @@
                             <td class="text-muted">@item.Email</td>
                             <td class="text-muted text-truncate" style="max-width: 200px;">@item.MoTa</td>
                             <td class="text-end">
-                                <button class="btn btn-sm btn-primary me-1" onclick="openEditModal(@item.Id, '@Html.Raw(item.HoTen.Replace("'", "\\'"))', '@Html.Raw(item.Email?.Replace("'", "\\'"))', '@Html.Raw(item.MoTa?.Replace("'", "\\'").Replace("\n", "\\n"))')">
+                                <button type="button" class="btn btn-sm btn-primary me-1"
+                                        data-edit-instructor data-id="@item.Id" data-name="@item.HoTen"
+                                        data-email="@item.Email" data-description="@item.MoTa">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
-                                <button class="btn btn-sm btn-danger" onclick="openDeleteModal(@item.Id, '@Html.Raw(item.HoTen.Replace("'", "\\'"))')">
+                                <button type="button" class="btn btn-sm btn-danger"
+                                        data-delete-instructor data-id="@item.Id" data-name="@item.HoTen">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </td>
@@ -113,7 +116,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Ảnh đại diện</label>
-                        <input type="file" class="form-control" name="fileAnh" accept="image/*">
+                        <input type="file" class="form-control" name="fileAnh" accept="image/jpeg,image/png,image/webp">
                     </div>
                 </div>
                 <div class="modal-footer border-top-0 pt-0">
@@ -151,7 +154,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Thay đổi Ảnh đại diện</label>
-                        <input type="file" class="form-control" name="fileAnh" accept="image/*">
+                        <input type="file" class="form-control" name="fileAnh" accept="image/jpeg,image/png,image/webp">
                     </div>
                 </div>
                 <div class="modal-footer border-top-0 pt-0">
@@ -186,6 +189,18 @@
 
 @section Scripts {
     <script>
+        document.querySelectorAll('[data-edit-instructor]').forEach(button => {
+            button.addEventListener('click', () => openEditModal(
+                button.dataset.id,
+                button.dataset.name,
+                button.dataset.email,
+                button.dataset.description));
+        });
+
+        document.querySelectorAll('[data-delete-instructor]').forEach(button => {
+            button.addEventListener('click', () => openDeleteModal(button.dataset.id, button.dataset.name));
+        });
+
         function openEditModal(id, hoten, email, mota) {
             document.getElementById('edit_id').value = id;
             document.getElementById('edit_hoten').value = hoten;

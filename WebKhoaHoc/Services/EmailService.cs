@@ -18,7 +18,13 @@ namespace WebKhoaHoc.Services
             var mail = emailSettings["Mail"];
             var password = emailSettings["Password"];
             var host = emailSettings["Host"];
-            var port = int.Parse(emailSettings["Port"]);
+            if (!int.TryParse(emailSettings["Port"], out var port) ||
+                string.IsNullOrWhiteSpace(mail) ||
+                string.IsNullOrWhiteSpace(password) ||
+                string.IsNullOrWhiteSpace(host))
+            {
+                throw new InvalidOperationException("Thiếu cấu hình SMTP. Hãy cấu hình EmailSettings trong User Secrets hoặc biến môi trường.");
+            }
             var displayName = emailSettings["DisplayName"];
 
             var client = new SmtpClient(host, port)

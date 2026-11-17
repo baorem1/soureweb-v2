@@ -4,6 +4,13 @@
 }
 
 <div class="container py-5">
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
     <div class="row">
 
         <!-- CỘT TRÁI: AVATAR VÀ CHỈNH SỬA THÔNG TIN -->
@@ -56,7 +63,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold text-muted small">Đổi ảnh đại diện</label>
-                        <input type="file" name="fileAvatar" class="form-control" accept="image/*">
+                        <input type="file" name="fileAvatar" class="form-control" accept="image/jpeg,image/png,image/webp">
                     </div>
                     <button type="submit" class="btn btn-primary w-100 fw-bold rounded-pill mt-2">Lưu Thay Đổi</button>
                 </form>
@@ -117,7 +124,7 @@
                             <div class="col-md-6">
                                 <div class="card border-0 bg-light rounded-4 p-3 h-100">
                                     <div class="d-flex align-items-center mb-2">
-                                        <img src="@(string.IsNullOrEmpty(item.KhoaHoc.AnhBia) ? "https://via.placeholder.com/80" : item.KhoaHoc.AnhBia)" class="rounded me-3" style="width: 80px; height: 50px; object-fit: cover;">
+                                        <img src="@(string.IsNullOrEmpty(item.KhoaHoc.AnhBia) ? "/images/course-placeholder.svg" : item.KhoaHoc.AnhBia)" class="rounded me-3" style="width: 80px; height: 50px; object-fit: cover;">
                                         <div>
                                             <h6 class="fw-bold text-dark mb-1 text-truncate" style="max-width: 200px;">@item.KhoaHoc.TenKhoaHoc</h6>
                                             <small class="text-muted" style="font-size: 0.75rem;">Đã đăng ký: @item.NgayDangKy.ToString("dd/MM/yyyy")</small>

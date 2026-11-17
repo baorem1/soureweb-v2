@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Services;
@@ -15,6 +17,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // 2. Đăng ký Email Service và MoMo Service
 builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<MaGiamGiaRedemptionService>();
+builder.Services.AddScoped<ILuatAIService, LuatAIService>();
 builder.Services.AddHttpClient<MoMoService>();
 builder.Services.AddHttpClient<IAdminAgentService, AzureAdminAgentService>();
 
@@ -47,27 +51,36 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequiredLength = 6;
     options.User.RequireUniqueEmail = true;
+    options.SignIn.RequireConfirmedEmail = true;
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.AllowedForNewUsers = true;
 })
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
 
 // 6. CẤU HÌNH ĐĂNG NHẬP GOOGLE
-builder.Services.AddAuthentication()
-.AddGoogle(options =>
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+var authenticationBuilder = builder.Services.AddAuthentication();
+if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
 {
-    options.ClientId = builder.Configuration["Authentication:Google:ClientId"];
-    options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
-    options.BackchannelTimeout = TimeSpan.FromMinutes(2);
-
-    options.Events.OnCreatingTicket = (context) =>
+    authenticationBuilder.AddGoogle(options =>
     {
-        if (context.User.TryGetProperty("picture", out var picture))
+        options.ClientId = googleClientId;
+        options.ClientSecret = googleClientSecret;
+        options.BackchannelTimeout = TimeSpan.FromMinutes(2);
+
+        options.Events.OnCreatingTicket = (context) =>
         {
-            context.Identity?.AddClaim(new Claim("picture", picture.GetString()));
-        }
-        return Task.CompletedTask;
-    };
-});
+            if (context.User.TryGetProperty("picture", out var picture))
+            {
+                context.Identity?.AddClaim(new Claim("picture", picture.GetString() ?? string.Empty));
+            }
+            return Task.CompletedTask;
+        };
+    });
+}
 
 // Cấu hình đường dẫn khi chưa đăng nhập
 builder.Services.ConfigureApplicationCookie(options =>
@@ -78,6 +91,57 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Bạn gửi tin quá nhanh. Vui lòng chờ một phút rồi thử lại." },
+            cancellationToken);
+    };
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        var path = context.Request.Path;
+        var isChatRequest =
+            (HttpMethods.IsPost(context.Request.Method) &&
+                (path.Equals("/Support/send", StringComparison.OrdinalIgnoreCase) ||
+                 path.Equals("/Support/send-image", StringComparison.OrdinalIgnoreCase) ||
+                 path.Equals("/Support/new", StringComparison.OrdinalIgnoreCase))) ||
+            (HttpMethods.IsGet(context.Request.Method) &&
+                path.Equals("/Support/current", StringComparison.OrdinalIgnoreCase));
+
+        if (!isChatRequest)
+            return RateLimitPartition.GetNoLimiter("not-support-chat");
+
+        var remoteIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(remoteIp, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 120,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+
+    options.AddPolicy("support-chat", context =>
+    {
+        context.Session.SetString("support-chat", "1");
+        return RateLimitPartition.GetFixedWindowLimiter(context.Session.Id, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 8,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+});
 builder.Services.AddHttpClient("FacebookAttachment", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(20);
@@ -97,6 +161,33 @@ using (var scope = app.Services.CreateScope())
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await dbContext.Database.MigrateAsync();
 
+    if (!await dbContext.LuatAIs.AnyAsync())
+    {
+        dbContext.LuatAIs.AddRange(
+            new LuatAI
+            {
+                TenLuat = "Giọng điệu",
+                PhamVi = "Mọi hội thoại",
+                ThuTuUuTien = 10,
+                NoiDung = "Trả lời bằng tiếng Việt, lịch sự, ngắn gọn, thân thiện và dễ hiểu."
+            },
+            new LuatAI
+            {
+                TenLuat = "Phạm vi hỗ trợ",
+                PhamVi = "CSKH",
+                ThuTuUuTien = 20,
+                NoiDung = "Chỉ tư vấn về khóa học, đăng ký, thanh toán, học tập và chính sách của website."
+            },
+            new LuatAI
+            {
+                TenLuat = "Chuyển nhân viên",
+                PhamVi = "CSKH",
+                ThuTuUuTien = 30,
+                NoiDung = "Nếu khách yêu cầu hoàn tiền, khiếu nại hoặc câu hỏi vượt phạm vi, hãy xin lỗi, giải thích ngắn gọn và đề nghị chuyển nhân viên."
+            });
+        await dbContext.SaveChangesAsync();
+    }
+
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
@@ -109,28 +200,54 @@ using (var scope = app.Services.CreateScope())
         }
     }
 
-    // Tạo Admin mẫu
-    var adminEmail = "admin@edutech.com";
-    var adminPassword = "Admin@123";
-
-    var adminUser = await userManager.FindByEmailAsync(adminEmail);
-    if (adminUser == null)
+    var adminEmail = app.Configuration["InitialAdmin:Email"];
+    var adminPassword = app.Configuration["InitialAdmin:Password"];
+    if (app.Environment.IsDevelopment() &&
+        string.IsNullOrWhiteSpace(adminEmail) &&
+        string.IsNullOrWhiteSpace(adminPassword))
     {
-        var newAdmin = new ApplicationUser
-        {
-            UserName = adminEmail,
-            Email = adminEmail,
-            HoTen = "Quản Trị Viên Tối Cao",
-            AnhDaiDien = "",
-            NgayTao = DateTime.Now,
-            EmailConfirmed = true
-        };
+        adminEmail = "admin@edutech.com";
+        adminPassword = "Admin@123";
+    }
 
-        var createAdminResult = await userManager.CreateAsync(newAdmin, adminPassword);
-        if (createAdminResult.Succeeded)
+    if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
+    {
+        var adminUser = await userManager.FindByEmailAsync(adminEmail);
+        if (adminUser == null)
         {
-            await userManager.AddToRoleAsync(newAdmin, "Admin");
+            var newAdmin = new ApplicationUser
+            {
+                UserName = adminEmail,
+                Email = adminEmail,
+                HoTen = "Quản Trị Viên",
+                AnhDaiDien = "",
+                NgayTao = DateTime.Now,
+                EmailConfirmed = true
+            };
+
+            var createAdminResult = await userManager.CreateAsync(newAdmin, adminPassword);
+            if (!createAdminResult.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Không tạo được tài khoản Admin khởi tạo: {string.Join("; ", createAdminResult.Errors.Select(error => error.Description))}");
+            }
+
+            adminUser = newAdmin;
         }
+
+        if (!await userManager.IsInRoleAsync(adminUser, "Admin"))
+        {
+            var addAdminRoleResult = await userManager.AddToRoleAsync(adminUser, "Admin");
+            if (!addAdminRoleResult.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Không gán được quyền Admin cho tài khoản khởi tạo: {string.Join("; ", addAdminRoleResult.Errors.Select(error => error.Description))}");
+            }
+        }
+    }
+    else if (!string.IsNullOrWhiteSpace(adminEmail) || !string.IsNullOrWhiteSpace(adminPassword))
+    {
+        throw new InvalidOperationException("Phải cấu hình đồng thời InitialAdmin:Email và InitialAdmin:Password.");
     }
 
     // Dữ liệu mẫu để có thể kiểm thử lộ trình học tuần tự ngay sau khi chạy ứng dụng.
@@ -191,19 +308,24 @@ using (var scope = app.Services.CreateScope())
         await dbContext.SaveChangesAsync();
     }
 
-    // Tài khoản mẫu đã sở hữu khóa học để kiểm thử đầy đủ chức năng tiến độ.
-    var demoEmail = "student@edutech.com";
-    var demoUser = await userManager.FindByEmailAsync(demoEmail);
-    if (demoUser == null)
+    if (app.Environment.IsDevelopment())
     {
-        demoUser = new ApplicationUser { UserName = demoEmail, Email = demoEmail, HoTen = "Học viên mẫu", AnhDaiDien = "", EmailConfirmed = true, NgayTao = DateTime.Now };
-        var result = await userManager.CreateAsync(demoUser, "Student@123");
-        if (result.Succeeded) await userManager.AddToRoleAsync(demoUser, "Student");
-    }
-    if (demoUser != null && khoaHocMau != null && !await dbContext.DangKyKhoaHocs.AnyAsync(d => d.UserId == demoUser.Id && d.KhoaHocId == khoaHocMau.Id))
-    {
-        dbContext.DangKyKhoaHocs.Add(new DangKyKhoaHoc { UserId = demoUser.Id, KhoaHocId = khoaHocMau.Id });
-        await dbContext.SaveChangesAsync();
+        var demoEmail = "student@edutech.com";
+        var demoUser = await userManager.FindByEmailAsync(demoEmail);
+        if (demoUser == null)
+        {
+            demoUser = new ApplicationUser { UserName = demoEmail, Email = demoEmail, HoTen = "Học viên mẫu", AnhDaiDien = "", EmailConfirmed = true, NgayTao = DateTime.Now };
+            var result = await userManager.CreateAsync(demoUser, "Student@123");
+            if (result.Succeeded)
+                await userManager.AddToRoleAsync(demoUser, "Student");
+            else
+                app.Logger.LogWarning("Không tạo được tài khoản học viên mẫu: {Errors}", string.Join("; ", result.Errors.Select(error => error.Description)));
+        }
+        if (demoUser != null && khoaHocMau != null && !await dbContext.DangKyKhoaHocs.AnyAsync(d => d.UserId == demoUser.Id && d.KhoaHocId == khoaHocMau.Id))
+        {
+            dbContext.DangKyKhoaHocs.Add(new DangKyKhoaHoc { UserId = demoUser.Id, KhoaHocId = khoaHocMau.Id });
+            await dbContext.SaveChangesAsync();
+        }
     }
 }
 
@@ -218,6 +340,7 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -67,12 +67,13 @@
                             </td>
                             <td class="text-end">
                                 <!-- Truyền dữ liệu vào hàm JS, ép kiểu boolean chuẩn -->
-                                <button class="btn btn-sm btn-primary me-1"
-                                        onclick="openEditModal(@item.Id, '@Html.Raw(item.TenDanhMuc.Replace("'", "\\'"))', '@Html.Raw(item.MoTa?.Replace("'", "\\'"))', '@item.HienThi.ToString().ToLower()')">
+                                <button type="button" class="btn btn-sm btn-primary me-1"
+                                        data-edit-category data-id="@item.Id" data-name="@item.TenDanhMuc"
+                                        data-description="@item.MoTa" data-visible="@item.HienThi.ToString().ToLowerInvariant()">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
-                                <button class="btn btn-sm btn-danger"
-                                        onclick="openDeleteModal(@item.Id, '@Html.Raw(item.TenDanhMuc.Replace("'", "\\'"))')">
+                                <button type="button" class="btn btn-sm btn-danger"
+                                        data-delete-category data-id="@item.Id" data-name="@item.TenDanhMuc">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </td>
@@ -184,6 +185,18 @@
 <!-- ==================== SCRIPT ==================== -->
 @section Scripts {
     <script>
+        document.querySelectorAll('[data-edit-category]').forEach(button => {
+            button.addEventListener('click', () => openEditModal(
+                button.dataset.id,
+                button.dataset.name,
+                button.dataset.description,
+                button.dataset.visible));
+        });
+
+        document.querySelectorAll('[data-delete-category]').forEach(button => {
+            button.addEventListener('click', () => openDeleteModal(button.dataset.id, button.dataset.name));
+        });
+
         function openEditModal(id, name, mota, hienthi) {
             document.getElementById('edit_id').value = id;
             document.getElementById('edit_name').value = name;

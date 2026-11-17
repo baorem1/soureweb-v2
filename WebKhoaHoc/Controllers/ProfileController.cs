@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using WebKhoaHoc.Models;
@@ -72,28 +73,32 @@ namespace WebKhoaHoc.Controllers
         // 2. Cập nhật thông tin (POST)
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
         public async Task<IActionResult> UpdateProfile(string hoTen, string soDienThoai, DateTime? ngaySinh, IFormFile? fileAvatar)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
+
+            ValidatedUpload? avatarUpload = null;
+            if (fileAvatar != null)
+            {
+                avatarUpload = await UploadFileValidator.ValidateImageAsync(fileAvatar);
+                if (!avatarUpload.IsValid)
+                {
+                    TempData["Error"] = avatarUpload.Error;
+                    return RedirectToAction("Index");
+                }
+            }
 
             user.HoTen = hoTen;
             user.PhoneNumber = soDienThoai;
             user.NgaySinh = ngaySinh;
 
             // Xử lý Upload Avatar
-            if (fileAvatar != null && fileAvatar.Length > 0)
+            if (avatarUpload != null)
             {
                 string uploadDir = Path.Combine(_hostEnvironment.WebRootPath, "uploads", "avatars");
-                if (!Directory.Exists(uploadDir)) Directory.CreateDirectory(uploadDir);
-
-                string fileName = Guid.NewGuid().ToString() + Path.GetExtension(fileAvatar.FileName);
-                string filePath = Path.Combine(uploadDir, fileName);
-
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    await fileAvatar.CopyToAsync(fileStream);
-                }
+                string fileName = await UploadFileValidator.SaveAsync(avatarUpload, uploadDir);
                 user.AnhDaiDien = "/uploads/avatars/" + fileName;
             }
 

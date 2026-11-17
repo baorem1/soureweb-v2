@@ -17,7 +17,7 @@
 
 @if (TempData["Error"] != null)
 {
-    <div class="alert alert-danger">@Html.Raw(TempData["Error"])</div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
@@ -104,13 +104,17 @@
 
             <div class="col-12 mb-4">
                 <label class="form-label fw-bold">Ảnh Bìa Khóa Học</label>
-                <input type="file" class="form-control" name="fileAnhBia" accept="image/*">
+                <input type="file" class="form-control" name="fileAnhBia" accept="image/jpeg,image/png,image/webp">
             </div>
 
             <div class="col-12">
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input" type="checkbox" name="TrangThai" value="true" id="trangthai" checked>
                     <label class="form-check-label fw-bold" for="trangthai">Hiển thị khóa học này lên web</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" name="NoiBat" value="true" id="noiBat">
+                    <label class="form-check-label fw-bold" for="noiBat">Đánh dấu khóa học nổi bật</label>
                 </div>
             </div>
         </div>

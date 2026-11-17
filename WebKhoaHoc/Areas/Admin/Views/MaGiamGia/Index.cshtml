@@ -79,12 +79,17 @@
                             <td class="text-end">
                                 <div class="d-flex justify-content-end gap-1">
                                     <!-- Nút Xem chi tiết người dùng -->
-                                    <button class="btn btn-sm btn-info text-white" onclick="viewDetails(@item.Id, '@item.Ma')">
+                                    <button type="button" class="btn btn-sm btn-info text-white"
+                                            data-view-voucher-users data-id="@item.Id" data-code="@item.Ma">
                                         <i class="fa-solid fa-users"></i>
                                     </button>
 
-                                    <button class="btn btn-sm btn-primary"
-                                            onclick="openEditModal(@item.Id, '@Html.Raw(item.Ma.Replace("'", "\\'"))', @item.PhanTram, '@item.NgayBatDau.ToString("yyyy-MM-dd")', '@item.NgayHetHan.ToString("yyyy-MM-dd")', @item.SoLuong, '@item.KichHoat.ToString().ToLower()', '@item.CongKhai.ToString().ToLower()')">
+                                    <button type="button" class="btn btn-sm btn-primary"
+                                            data-edit-voucher data-id="@item.Id" data-code="@item.Ma"
+                                            data-percent="@item.PhanTram" data-start="@item.NgayBatDau.ToString("yyyy-MM-dd")"
+                                            data-end="@item.NgayHetHan.ToString("yyyy-MM-dd")" data-quantity="@item.SoLuong"
+                                            data-active="@item.KichHoat.ToString().ToLowerInvariant()"
+                                            data-public="@item.CongKhai.ToString().ToLowerInvariant()">
                                         <i class="fa-solid fa-pen"></i>
                                     </button>
 
@@ -244,6 +249,22 @@
 
 @section Scripts {
     <script>
+        document.querySelectorAll('[data-edit-voucher]').forEach(button => {
+            button.addEventListener('click', () => openEditModal(
+                button.dataset.id,
+                button.dataset.code,
+                button.dataset.percent,
+                button.dataset.start,
+                button.dataset.end,
+                button.dataset.quantity,
+                button.dataset.active,
+                button.dataset.public));
+        });
+
+        document.querySelectorAll('[data-view-voucher-users]').forEach(button => {
+            button.addEventListener('click', () => viewDetails(button.dataset.id, button.dataset.code));
+        });
+
         function openEditModal(id, ma, phantram, ngaybatdau, ngayhethan, soluong, kichhoat, congkhai) {
             document.getElementById('edit_id').value = id;
             document.getElementById('edit_ma').value = ma;
@@ -270,27 +291,45 @@
                 .then(res => res.json())
                 .then(data => {
                     if (data.length === 0) {
-                        body.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Chưa có ai sử dụng mã này.</td></tr>';
+                        body.replaceChildren(createMessageRow('Chưa có ai sử dụng mã này.', 'text-muted'));
                     } else {
-                        let html = '';
+                        const rows = [];
                         data.forEach(item => {
-                            html += `
-                                        <tr>
-                                            <td>
-                                                <div class="fw-bold">${item.hoTen}</div>
-                                                <small class="text-muted">${item.email}</small>
-                                            </td>
-                                            <td>${item.ngayDat}</td>
-                                            <td class="text-danger fw-bold">${item.soTien}</td>
-                                        </tr>
-                                    `;
+                            const row = document.createElement('tr');
+                            const customerCell = document.createElement('td');
+                            const name = document.createElement('div');
+                            name.className = 'fw-bold';
+                            name.textContent = item.hoTen ?? '';
+                            const email = document.createElement('small');
+                            email.className = 'text-muted';
+                            email.textContent = item.email ?? '';
+                            customerCell.append(name, email);
+
+                            const dateCell = document.createElement('td');
+                            dateCell.textContent = item.ngayDat ?? '';
+                            const amountCell = document.createElement('td');
+                            amountCell.className = 'text-danger fw-bold';
+                            amountCell.textContent = item.soTien ?? '';
+
+                            row.append(customerCell, dateCell, amountCell);
+                            rows.push(row);
                         });
-                        body.innerHTML = html;
+                        body.replaceChildren(...rows);
                     }
                 })
                 .catch(err => {
-                    body.innerHTML = '<tr><td colspan="3" class="text-center text-danger">Lỗi tải dữ liệu!</td></tr>';
+                    body.replaceChildren(createMessageRow('Lỗi tải dữ liệu!', 'text-danger'));
                 });
+        }
+
+        function createMessageRow(message, className) {
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.colSpan = 3;
+            cell.className = `text-center ${className}`;
+            cell.textContent = message;
+            row.appendChild(cell);
+            return row;
         }
     </script>
 }

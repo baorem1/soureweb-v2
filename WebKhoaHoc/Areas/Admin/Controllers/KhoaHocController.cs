@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using System.IO;
 
@@ -20,37 +21,37 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             _hostEnvironment = hostEnvironment;
         }
 
-        // Hàm Upload Ảnh dùng chung
-        private async Task<string?> UploadImage(IFormFile? file)
-        {
-            if (file != null && file.Length > 0)
-            {
-                string uploadDir = Path.Combine(_hostEnvironment.WebRootPath, "uploads", "khoahoc");
-                if (!Directory.Exists(uploadDir)) Directory.CreateDirectory(uploadDir);
-
-                string fileName = Guid.NewGuid().ToString() + Path.GetExtension(file.FileName);
-                string filePath = Path.Combine(uploadDir, fileName);
-
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(fileStream);
-                }
-                return "/uploads/khoahoc/" + fileName;
-            }
-            return null;
-        }
-
         // 1. Hiển thị danh sách (Lấy kèm Chương, Bài học, Tài liệu để làm Popup)
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
-            var list = _context.KhoaHocs
+            var list = await _context.KhoaHocs
                 .Include(k => k.DanhMuc)
                 .Include(k => k.GiangVien)
                 .Include(k => k.ChuongHocs)
                     .ThenInclude(c => c.BaiHocs)
                         .ThenInclude(b => b.TaiLieus)
                 .OrderByDescending(k => k.Id)
-                .ToList();
+                .ToListAsync();
+
+            var soHocVienTheoKhoaHoc = list.ToDictionary(k => k.Id, _ => 0);
+            var soLuongDangKy = await _context.DangKyKhoaHocs
+                .GroupBy(d => d.KhoaHocId)
+                .Select(g => new
+                {
+                    KhoaHocId = g.Key,
+                    SoLuong = g.Select(d => d.UserId).Distinct().Count()
+                })
+                .ToListAsync();
+
+            foreach (var dangKy in soLuongDangKy)
+            {
+                if (soHocVienTheoKhoaHoc.ContainsKey(dangKy.KhoaHocId))
+                {
+                    soHocVienTheoKhoaHoc[dangKy.KhoaHocId] = dangKy.SoLuong;
+                }
+            }
+
+            ViewBag.SoHocVienTheoKhoaHoc = soHocVienTheoKhoaHoc;
             return View(list);
         }
 
@@ -63,8 +64,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // 3. POST: Xử lý Thêm mới
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
         public async Task<IActionResult> Create(KhoaHoc model, IFormFile? fileAnhBia)
         {
+            var imageUpload = fileAnhBia == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnhBia);
+            if (imageUpload != null && !imageUpload.IsValid)
+            {
+                TempData["Error"] = imageUpload.Error;
+                return View(model);
+            }
+
             if (string.IsNullOrWhiteSpace(model.Slug))
             {
                 ModelState.Remove(nameof(model.Slug));
@@ -100,7 +109,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     model.GiaKhuyenMai = 0;
                 }
 
-                if (fileAnhBia != null) model.AnhBia = await UploadImage(fileAnhBia);
+                if (imageUpload != null)
+                {
+                    var fileName = await UploadFileValidator.SaveAsync(
+                        imageUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "khoahoc"));
+                    model.AnhBia = "/uploads/khoahoc/" + fileName;
+                }
 
                 _context.KhoaHocs.Add(model);
                 await _context.SaveChangesAsync();
@@ -108,7 +122,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 return RedirectToAction("Index");
             }
 
-            var errors = string.Join("<br>", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
             TempData["Error"] = "Lỗi: " + errors;
             return View(model);
         }
@@ -124,8 +138,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // 5. POST: Xử lý Sửa
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
         public async Task<IActionResult> Edit(KhoaHoc model, IFormFile? fileAnhBia)
         {
+            var imageUpload = fileAnhBia == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnhBia);
+            if (imageUpload != null && !imageUpload.IsValid)
+            {
+                TempData["Error"] = imageUpload.Error;
+                return View(model);
+            }
+
             if (string.IsNullOrWhiteSpace(model.Slug))
             {
                 ModelState.Remove(nameof(model.Slug));
@@ -175,8 +197,14 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     kh.GiangVienId = model.GiangVienId;
                     kh.CapDo = model.CapDo;
                     kh.TrangThai = model.TrangThai;
+                    kh.NoiBat = model.NoiBat;
 
-                    if (fileAnhBia != null) kh.AnhBia = await UploadImage(fileAnhBia);
+                    if (imageUpload != null)
+                    {
+                        var fileName = await UploadFileValidator.SaveAsync(
+                            imageUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "khoahoc"));
+                        kh.AnhBia = "/uploads/khoahoc/" + fileName;
+                    }
 
                     _context.SaveChanges();
                     TempData["Success"] = "Cập nhật khóa học thành công!";
@@ -184,7 +212,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 }
             }
 
-            var errors = string.Join("<br>", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
             TempData["Error"] = "Lỗi: " + errors;
             return View(model);
         }

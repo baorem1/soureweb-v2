@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using System.IO;
 
@@ -25,35 +26,19 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             return View(_context.GiangViens.ToList());
         }
 
-        // Hàm upload ảnh
-        private async Task<string?> UploadImage(IFormFile? file)
-        {
-            if (file != null && file.Length > 0)
-            {
-                string uploadDir = Path.Combine(_hostEnvironment.WebRootPath, "uploads", "giangvien");
-                if (!Directory.Exists(uploadDir))
-                {
-                    Directory.CreateDirectory(uploadDir);
-                }
-
-                string fileName = Guid.NewGuid().ToString() + Path.GetExtension(file.FileName);
-                string filePath = Path.Combine(uploadDir, fileName);
-
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(fileStream);
-                }
-
-                return "/uploads/giangvien/" + fileName;
-            }
-            return null;
-        }
-
         // 1. Thêm mới
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
         public async Task<IActionResult> Create(GiangVien model, IFormFile? fileAnh)
         {
+            var imageUpload = fileAnh == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnh);
+            if (imageUpload != null && !imageUpload.IsValid)
+            {
+                TempData["Error"] = imageUpload.Error;
+                return RedirectToAction("Index");
+            }
+
             // Bỏ qua kiểm tra liên kết KhoaHocs để tránh lỗi
             ModelState.Remove("KhoaHocs");
             if (string.IsNullOrWhiteSpace(model.MoTa))
@@ -72,7 +57,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 try
                 {
                     // Lưu ảnh nếu có
-                    model.AnhDaiDien = await UploadImage(fileAnh);
+                    if (imageUpload != null)
+                    {
+                        var fileName = await UploadFileValidator.SaveAsync(
+                            imageUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "giangvien"));
+                        model.AnhDaiDien = "/uploads/giangvien/" + fileName;
+                    }
 
                     _context.GiangViens.Add(model);
                     await _context.SaveChangesAsync();
@@ -88,7 +78,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             else
             {
                 // In ra lỗi nếu dữ liệu không hợp lệ
-                var errors = string.Join("<br>", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+                var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
                 TempData["Error"] = "Lỗi dữ liệu: " + errors;
             }
 
@@ -98,8 +88,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // 2. Cập nhật
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
         public async Task<IActionResult> Edit(int id, string HoTen, string? Email, string? MoTa, IFormFile? fileAnh)
         {
+            var imageUpload = fileAnh == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnh);
+            if (imageUpload != null && !imageUpload.IsValid)
+            {
+                TempData["Error"] = imageUpload.Error;
+                return RedirectToAction("Index");
+            }
+
             var gv = await _context.GiangViens.FindAsync(id);
             if (gv != null)
             {
@@ -107,9 +105,11 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 gv.Email = Email ?? string.Empty;
                 gv.MoTa = MoTa ?? string.Empty;
 
-                if (fileAnh != null)
+                if (imageUpload != null)
                 {
-                    gv.AnhDaiDien = await UploadImage(fileAnh);
+                    var fileName = await UploadFileValidator.SaveAsync(
+                        imageUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "giangvien"));
+                    gv.AnhDaiDien = "/uploads/giangvien/" + fileName;
                 }
 
                 _context.SaveChanges();

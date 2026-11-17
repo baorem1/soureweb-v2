@@ -28,7 +28,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             // Đếm số lượt đã dùng cho mỗi mã (dựa vào bảng DonHang)
             foreach (var item in list)
             {
-                item.SoLuotDaDung = _context.DonHangs.Count(d => d.MaGiamGiaId == item.Id);
+                item.SoLuotDaDung = _context.DonHangs.Count(d =>
+                    d.MaGiamGiaId == item.Id && d.TrangThai == TrangThaiDonHang.DaThanhToan);
             }
 
             return View(list);
@@ -40,7 +41,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         {
             var donHangs = _context.DonHangs
                 .Include(d => d.User)
-                .Where(d => d.MaGiamGiaId == id)
+                .Where(d => d.MaGiamGiaId == id && d.TrangThai == TrangThaiDonHang.DaThanhToan)
                 .OrderByDescending(d => d.NgayDat)
                 .Select(d => new {
                     hoTen = d.HoTenNguoiNhan ?? d.User.HoTen,
@@ -81,7 +82,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 }
             }
 
-            var errors = string.Join("<br>", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
             TempData["Error"] = "Lỗi dữ liệu: " + errors;
             return RedirectToAction("Index");
         }
@@ -112,7 +113,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             }
             else
             {
-                var errors = string.Join("<br>", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+                var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
                 TempData["Error"] = "Lỗi cập nhật: " + errors;
             }
             return RedirectToAction("Index");

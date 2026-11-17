@@ -23,6 +23,8 @@ namespace WebKhoaHoc.Data
         public DbSet<HoiThoai> HoiThoais { get; set; }
         public DbSet<KhoaHoc> KhoaHocs { get; set; }
         public DbSet<KienThucAI> KienThucAIs { get; set; }
+        public DbSet<LuatAI> LuatAIs { get; set; }
+        public DbSet<LuatAILichSu> LuatAILichSus { get; set; }
         public DbSet<MaGiamGia> MaGiamGias { get; set; }
         public DbSet<TaiLieu> TaiLieus { get; set; }
         public DbSet<TienDoHoc> TienDoHocs { get; set; }

@@ -70,6 +70,13 @@
                                 {
                                     <span class="badge bg-success bg-opacity-10 text-success border border-success">Đã thanh toán</span>
                                 }
+                                else if (item.TrangThai == TrangThaiDonHang.ChoThanhToan &&
+                                    item.GhiChu?.StartsWith("MoMo đã nhận tiền", StringComparison.Ordinal) == true ||
+                                    item.TrangThai == TrangThaiDonHang.ChoThanhToan &&
+                                    item.GhiChu?.StartsWith("Chuyển khoản đã nhận tiền", StringComparison.Ordinal) == true)
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger">Cần xử lý thanh toán</span>
+                                }
                                 else if (item.TrangThai == TrangThaiDonHang.ChoThanhToan)
                                 {
                                     <span class="badge bg-warning bg-opacity-10 text-warning border border-warning">Chờ thanh toán</span>

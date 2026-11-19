@@ -74,7 +74,12 @@ namespace WebKhoaHoc.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
-        public async Task<IActionResult> UpdateProfile(string hoTen, string soDienThoai, DateTime? ngaySinh, IFormFile? fileAvatar)
+        public async Task<IActionResult> UpdateProfile(
+            string hoTen,
+            string soDienThoai,
+            DateTime? ngaySinh,
+            IFormFile? fileAvatar,
+            bool dongYCongKhaiTotNghiep)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
@@ -93,6 +98,7 @@ namespace WebKhoaHoc.Controllers
             user.HoTen = hoTen;
             user.PhoneNumber = soDienThoai;
             user.NgaySinh = ngaySinh;
+            user.DongYCongKhaiTotNghiep = dongYCongKhaiTotNghiep;
 
             // Xử lý Upload Avatar
             if (avatarUpload != null)
@@ -106,6 +112,22 @@ namespace WebKhoaHoc.Controllers
 
             if (result.Succeeded)
             {
+                if (!dongYCongKhaiTotNghiep)
+                {
+                    await _context.FacebookPagePosts
+                        .Where(post =>
+                            post.StudentUserId == user.Id &&
+                            post.Type == FacebookPagePostType.StudentGraduated &&
+                            (post.Status == FacebookPagePostStatus.PendingPublish ||
+                             post.Status == FacebookPagePostStatus.Failed) &&
+                            post.AnonymousMessage != null)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(post => post.Message, post => post.AnonymousMessage!)
+                            .SetProperty(post => post.ImageUrl, (string?)null)
+                            .SetProperty(post => post.StudentUserId, (string?)null)
+                            .SetProperty(post => post.AnonymousMessage, (string?)null));
+                }
+
                 // CẬP NHẬT LẠI COOKIE (CLAIMS) ĐỂ HEADER ĐỔI THEO NGAY LẬP TỨC
                 var existingClaims = await _userManager.GetClaimsAsync(user);
                 var oldHoTen = existingClaims.FirstOrDefault(c => c.Type == "HoTen");

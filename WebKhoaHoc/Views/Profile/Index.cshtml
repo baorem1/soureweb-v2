@@ -65,6 +65,14 @@
                         <label class="form-label fw-semibold text-muted small">Đổi ảnh đại diện</label>
                         <input type="file" name="fileAvatar" class="form-control" accept="image/jpeg,image/png,image/webp">
                     </div>
+                    <div class="form-check mb-2">
+                        <input asp-for="DongYCongKhaiTotNghiep" class="form-check-input" />
+                        <label asp-for="DongYCongKhaiTotNghiep" class="form-check-label fw-semibold"></label>
+                    </div>
+                    <p class="form-text mb-2">
+                        Nếu bật, tên và ảnh đại diện sẽ được đăng công khai lên fanpage khi bạn hoàn thành khóa học.
+                        Bạn có thể tắt quyền này bất cứ lúc nào; bài đã đăng sẽ không tự động bị gỡ.
+                    </p>
                     <button type="submit" class="btn btn-primary w-100 fw-bold rounded-pill mt-2">Lưu Thay Đổi</button>
                 </form>
             </div>

@@ -1,40 +1,99 @@
-cloudflared tunnel --protocol http2 --url https://localhost:7058 --no-tls-verify
+# WebKhoaHoc
 
+Ứng dụng học trực tuyến ASP.NET Core MVC.
 
-mxm 
+## Yêu cầu
 
-$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
-$bytes = New-Object byte[] 32
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$rng.GetBytes($bytes)
-$rng.Dispose()
-$verifyToken = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
-dotnet user-secrets set "FacebookMessenger:VerifyToken" $verifyToken --project $project
-$verifyToken
+- .NET 10 SDK
+- SQL Server hoặc SQL Server LocalDB
 
-`VerifyToken` phải trùng với token cấu hình trong Meta Webhooks. Mỗi máy dùng
-webhook riêng cần cấu hình token tương ứng; User Secrets không được đẩy lên Git.
+## Chạy trên máy cá nhân
 
-## Chạy Google và chat AI
-
-Mỗi máy chạy một lần trong PowerShell ở thư mục gốc repo. User Secrets được lưu
-riêng trên từng máy và không được đẩy lên Git; nhập connection string và thông
-tin xác thực của chính bạn khi được hỏi:
+Mở PowerShell tại thư mục gốc repo:
 
 ```powershell
 $project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
 $db = 'Server=(localdb)\MSSQLLocalDB;Database=WebKhoaHoc;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True'
 
-$google = Read-Host "Google Client Secret"
-$openRouter = Read-Host "OpenRouter API key"
-$groq = Read-Host "Groq API key"
-
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" $db --project $project
-dotnet user-secrets set "Authentication:Google:ClientSecret" $google --project $project
-dotnet user-secrets set "OpenRouter:ApiKey" $openRouter --project $project
-dotnet user-secrets set "Groq:ApiKey" $groq --project $project
+dotnet run --project $project --launch-profile https
 ```
 
-Chạy ứng dụng. Google cần callback `https://localhost:7058/signin-google`.
-Chat trên web dùng OpenRouter; Groq dùng cho Facebook Messenger. Hỏi AI một
-câu cụ thể để thử (chỉ gửi lời chào thì không gọi API).
+Mở `https://localhost:7058`. Ứng dụng tự chạy các database migration khi khởi động.
+Nếu dùng SQL Server khác, thay `$db` bằng connection string của bạn.
+
+## Cấu hình tùy chọn
+
+Các secret được lưu riêng trên máy bằng User Secrets, không đưa vào Git.
+
+### Đăng nhập Google
+
+Tạo OAuth Client trên Google Cloud Console và thêm redirect URI:
+`https://localhost:7058/signin-google`.
+
+```powershell
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$googleId = Read-Host "Google OAuth Client ID"
+$secretInput = Read-Host "Google Client Secret" -AsSecureString
+$googleSecret = [System.Net.NetworkCredential]::new('', $secretInput).Password
+
+dotnet user-secrets set "Authentication:Google:ClientId" $googleId --project $project
+dotnet user-secrets set "Authentication:Google:ClientSecret" $googleSecret --project $project
+Remove-Variable secretInput, googleSecret
+```
+
+### Chat AI
+
+```powershell
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$keyInput = Read-Host "OpenRouter API key" -AsSecureString
+$openRouterKey = [System.Net.NetworkCredential]::new('', $keyInput).Password
+dotnet user-secrets set "OpenRouter:ApiKey" $openRouterKey --project $project
+Remove-Variable keyInput, openRouterKey
+```
+
+Nếu dùng chatbot Facebook Messenger, lưu Groq key tương tự:
+
+```powershell
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$keyInput = Read-Host "Groq API key" -AsSecureString
+$groqKey = [System.Net.NetworkCredential]::new('', $keyInput).Password
+dotnet user-secrets set "Groq:ApiKey" $groqKey --project $project
+Remove-Variable keyInput, groqKey
+```
+
+### Đăng bài lên Facebook Page
+
+Cần Page ID, Page Access Token, quyền đăng bài và một URL HTTPS công khai cho website.
+Đặt các giá trị trên bằng User Secrets:
+
+```powershell
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$pageId = Read-Host "Facebook Page ID"
+$tokenInput = Read-Host "Facebook Page Access Token" -AsSecureString
+$pageToken = [System.Net.NetworkCredential]::new('', $tokenInput).Password
+$siteUrl = Read-Host "URL HTTPS công khai của website"
+$verifyToken = Read-Host "Facebook webhook Verify Token (nếu dùng Messenger)"
+
+dotnet user-secrets set "FacebookMessenger:PageId" $pageId --project $project
+dotnet user-secrets set "FacebookMessenger:PageAccessToken" $pageToken --project $project
+dotnet user-secrets set "FacebookMessenger:GraphApiVersion" "v27.0" --project $project
+dotnet user-secrets set "FacebookPage:SiteUrl" $siteUrl --project $project
+if (-not [string]::IsNullOrWhiteSpace($verifyToken)) {
+    dotnet user-secrets set "FacebookMessenger:VerifyToken" $verifyToken --project $project
+}
+Remove-Variable tokenInput, pageToken
+```
+
+URL Cloudflare Quick Tunnel chỉ dùng tạm thời; tunnel phải đang chạy để Facebook tải
+được ảnh đại diện và mở liên kết. Học viên chọn đồng ý trong hồ sơ thì bài chúc mừng
+mới công khai tên và ảnh; mặc định bài đăng ẩn danh.
+
+## Tài khoản Admin mẫu
+
+Trong môi trường Development, nếu chưa có tài khoản mẫu:
+
+- Email: `admin@edutech.com`
+- Mật khẩu: `Admin@123`
+
+Chỉ dùng tài khoản này để phát triển local. Không dùng mật khẩu mặc định khi triển khai.

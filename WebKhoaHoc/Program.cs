@@ -21,6 +21,9 @@ builder.Services.AddScoped<MaGiamGiaRedemptionService>();
 builder.Services.AddScoped<ILuatAIService, LuatAIService>();
 builder.Services.AddHttpClient<MoMoService>();
 builder.Services.AddHttpClient<IAdminAgentService, AzureAdminAgentService>();
+builder.Services.AddHttpClient<IFacebookPagePostService, FacebookPagePostService>(client =>
+    client.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddHostedService<FacebookPagePostPublisher>();
 
 // Đăng ký Chatbot OpenRouter
 builder.Services.AddHttpClient<IChatbotService, OpenRouterChatbotService>();

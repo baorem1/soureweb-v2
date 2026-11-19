@@ -210,6 +210,7 @@ using (var scope = app.Services.CreateScope())
         adminPassword = "Admin@123";
     }
 
+
     if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
     {
         var adminUser = await userManager.FindByEmailAsync(adminEmail);

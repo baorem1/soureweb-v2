@@ -250,6 +250,8 @@ using (var scope = app.Services.CreateScope())
         throw new InvalidOperationException("Phải cấu hình đồng thời InitialAdmin:Email và InitialAdmin:Password.");
     }
 
+
+
     // Dữ liệu mẫu để có thể kiểm thử lộ trình học tuần tự ngay sau khi chạy ứng dụng.
     var danhMucMau = await dbContext.DanhMucs.FirstOrDefaultAsync(d => d.TenDanhMuc == "Lập trình Web");
     if (danhMucMau == null)

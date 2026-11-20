@@ -18,6 +18,7 @@ namespace WebKhoaHoc.Data
         public DbSet<DanhMuc> DanhMucs { get; set; }
         public DbSet<DonHang> DonHangs { get; set; }
         public DbSet<ChiTietDonHang> ChiTietDonHangs { get; set; }
+        public DbSet<FacebookPagePost> FacebookPagePosts { get; set; }
         public DbSet<GiangVien> GiangViens { get; set; }
         public DbSet<GioHangChiTiet> GioHangChiTiets { get; set; }
         public DbSet<HoiThoai> HoiThoais { get; set; }
@@ -72,6 +73,13 @@ namespace WebKhoaHoc.Data
             builder.Entity<TienDoHoc>()
                 .HasIndex(t => new { t.UserId, t.BaiHocId })
                 .IsUnique();
+
+            builder.Entity<FacebookPagePost>()
+                .HasIndex(post => post.EventKey)
+                .IsUnique();
+
+            builder.Entity<FacebookPagePost>()
+                .HasIndex(post => new { post.StudentUserId, post.Status });
 
             builder.Entity<HoiThoai>()
                 .HasOne(hoiThoai => hoiThoai.User)

@@ -16,6 +16,9 @@ namespace WebKhoaHoc.Models
         [StringLength(300)]
         public string? AnhDaiDien { get; set; }
 
+        [Display(Name = "Đồng ý công khai tên và ảnh đại diện khi tốt nghiệp")]
+        public bool DongYCongKhaiTotNghiep { get; set; }
+
         [Display(Name = "Ngày sinh")]
         public DateTime? NgaySinh { get; set; }
 

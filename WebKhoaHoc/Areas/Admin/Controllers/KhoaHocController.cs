@@ -1,9 +1,11 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
+using WebKhoaHoc.Services;
 using System.IO;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
@@ -14,11 +16,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IWebHostEnvironment _hostEnvironment;
+        private readonly IFacebookPagePostService _facebookPagePostService;
 
-        public KhoaHocController(AppDbContext context, IWebHostEnvironment hostEnvironment)
+        public KhoaHocController(
+            AppDbContext context,
+            IWebHostEnvironment hostEnvironment,
+            IFacebookPagePostService facebookPagePostService)
         {
             _context = context;
             _hostEnvironment = hostEnvironment;
+            _facebookPagePostService = facebookPagePostService;
         }
 
         // 1. Hiển thị danh sách (Lấy kèm Chương, Bài học, Tài liệu để làm Popup)
@@ -118,6 +125,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
                 _context.KhoaHocs.Add(model);
                 await _context.SaveChangesAsync();
+                if (model.TrangThai)
+                {
+                    await _facebookPagePostService.QueueCoursePublishedPostAsync(
+                        model,
+                        User.FindFirstValue(ClaimTypes.NameIdentifier));
+                }
                 TempData["Success"] = "Thêm khóa học thành công!";
                 return RedirectToAction("Index");
             }
@@ -177,6 +190,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 var kh = await _context.KhoaHocs.FindAsync(model.Id);
                 if (kh != null)
                 {
+                    var isPublishingNow = !kh.TrangThai && model.TrangThai;
                     // Xử lý logic Miễn phí
                     model.LaMienPhi = Request.Form["LaMienPhi"].ToString().ToLower() == "true";
                     if (model.LaMienPhi)
@@ -207,6 +221,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     }
 
                     _context.SaveChanges();
+                    if (isPublishingNow)
+                    {
+                        await _facebookPagePostService.QueueCoursePublishedPostAsync(
+                            kh,
+                            User.FindFirstValue(ClaimTypes.NameIdentifier));
+                    }
                     TempData["Success"] = "Cập nhật khóa học thành công!";
                     return RedirectToAction("Index");
                 }

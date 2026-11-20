@@ -4,6 +4,7 @@ using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using WebKhoaHoc.Services;
 
 namespace WebKhoaHoc.Controllers
 {
@@ -12,11 +13,16 @@ namespace WebKhoaHoc.Controllers
     {
         private readonly AppDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IFacebookPagePostService _facebookPagePostService;
 
-        public HocTapController(AppDbContext context, UserManager<ApplicationUser> userManager)
+        public HocTapController(
+            AppDbContext context,
+            UserManager<ApplicationUser> userManager,
+            IFacebookPagePostService facebookPagePostService)
         {
             _context = context;
             _userManager = userManager;
+            _facebookPagePostService = facebookPagePostService;
         }
 
         // GET: /HocTap/Index/5 (5 là KhoaHocId)
@@ -170,6 +176,23 @@ namespace WebKhoaHoc.Controllers
             if (baiTiepTheo != null)
             {
                 return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiTiepTheo.Id });
+            }
+
+            if (allBai.Count > 0)
+            {
+                var lessonIds = allBai.Select(lesson => lesson.Id).ToArray();
+                var completedLessonIds = await _context.TienDoHocs
+                    .Where(progress => progress.UserId == user.Id &&
+                        progress.DaHoanThanh &&
+                        lessonIds.Contains(progress.BaiHocId))
+                    .Select(progress => progress.BaiHocId)
+                    .Distinct()
+                    .CountAsync();
+
+                if (completedLessonIds == allBai.Count)
+                {
+                    await _facebookPagePostService.QueueGraduationPostAsync(khoaHoc!, user.Id);
+                }
             }
 
             return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiHocId });

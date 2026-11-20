@@ -648,7 +648,7 @@
 
                         <li class="nav-item d-none d-lg-block border-start border-2 border-secondary mx-2 opacity-50" style="height: 20px;"></li>
 
-                        <li class="nav-item"><a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#hopDongModal"><i class="fa-solid fa-shield-halved text-primary me-1"></i> Chính Sách</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Privacy"><i class="fa-solid fa-shield-halved text-primary me-1"></i> Chính Sách</a></li>
 
                         @if (User.Identity.IsAuthenticated)
                         {
@@ -867,9 +867,9 @@
                 <div class="col-md-3 mb-4">
                     <h6 class="fw-bold text-white mb-4 text-uppercase">Hỗ Trợ Học Viên</h6>
                     <ul class="list-unstyled small" style="line-height: 2;">
-                        <li><a href="#" class="footer-link">Hướng dẫn đăng ký học</a></li>
-                        <li><a href="#" class="footer-link">Chính sách hoàn tiền</a></li>
-                        <li><a href="#" class="footer-link">Điều khoản dịch vụ</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="dang-ky-hoc" class="footer-link">Hướng dẫn đăng ký học</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="hoan-tien" class="footer-link">Chính sách hoàn tiền</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="dieu-khoan" class="footer-link">Điều khoản dịch vụ</a></li>
                     </ul>
                 </div>
                 <div class="col-md-3 mb-4">

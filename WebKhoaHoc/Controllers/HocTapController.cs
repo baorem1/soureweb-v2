@@ -126,6 +126,7 @@ namespace WebKhoaHoc.Controllers
             }
 
             var khoaHoc = await _context.KhoaHocs
+                .Include(k => k.GiangVien)
                 .Include(k => k.ChuongHocs)
                     .ThenInclude(c => c.BaiHocs)
                 .FirstOrDefaultAsync(k => k.Id == khoaHocId);

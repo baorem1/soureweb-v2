@@ -2,12 +2,14 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Models.ViewModels;
 using System.Net;
+using System.Net.Mail;
 
 namespace WebKhoaHoc.Controllers
 {
@@ -74,6 +76,7 @@ namespace WebKhoaHoc.Controllers
 		// ==========================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
+		[EnableRateLimiting("auth-email")]
 		public async Task<IActionResult> Register(RegisterViewModel model)
 		{
 			if (!ModelState.IsValid) return RedirectToAction("Index", "Home");
@@ -153,7 +156,7 @@ namespace WebKhoaHoc.Controllers
 				return RedirectToAction("Index", "Home");
 			}
 
-			var errors = string.Join("<br>", result.Errors.Select(e => e.Description));
+			var errors = string.Join("; ", result.Errors.Select(e => e.Description));
 			TempData["Error"] = "Lỗi đăng ký: " + errors;
 			return RedirectToAction("Index", "Home");
 		}
@@ -174,6 +177,7 @@ namespace WebKhoaHoc.Controllers
 		// ==========================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
+		[EnableRateLimiting("auth-email")]
 		public async Task<IActionResult> ForgotPassword(string email)
 		{
 			if (string.IsNullOrWhiteSpace(email))
@@ -217,6 +221,63 @@ namespace WebKhoaHoc.Controllers
 			{
 				_logger.LogError(ex, "Unable to send password reset email for user {UserId}.", user.Id);
 				TempData["Error"] = "Không gửi được email khôi phục. Vui lòng thử lại sau.";
+			}
+
+			return RedirectToAction("Index", "Home");
+		}
+
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		[EnableRateLimiting("auth-email")]
+		public async Task<IActionResult> ResendConfirmationEmail(string email)
+		{
+			const string responseMessage =
+				"Nếu email đã đăng ký và chưa được xác nhận, hướng dẫn xác nhận sẽ được gửi đến hộp thư.";
+
+			if (string.IsNullOrWhiteSpace(email))
+			{
+				TempData["Error"] = "Vui lòng nhập email hợp lệ.";
+				return RedirectToAction("Index", "Home");
+			}
+
+			var user = await _userManager.FindByEmailAsync(email.Trim());
+			if (user == null || user.EmailConfirmed)
+			{
+				TempData["Success"] = responseMessage;
+				return RedirectToAction("Index", "Home");
+			}
+
+			var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+			var confirmationUrl = Url.Action(
+				nameof(ConfirmEmail),
+				"Auth",
+				new { userId = user.Id, token },
+				Request.Scheme);
+			if (confirmationUrl == null)
+			{
+				_logger.LogError("Unable to create email confirmation URL for user {UserId}.", user.Id);
+				TempData["Error"] = "Không thể tạo liên kết xác nhận. Vui lòng thử lại sau.";
+				return RedirectToAction("Index", "Home");
+			}
+
+			var body = $"""
+				<p>Chào {WebUtility.HtmlEncode(user.HoTen)},</p>
+				<p>Bạn đã yêu cầu gửi lại liên kết xác nhận tài khoản EduTech.</p>
+				<p><a href="{WebUtility.HtmlEncode(confirmationUrl)}">Xác nhận email</a></p>
+				<p>Nếu bạn không yêu cầu email này, hãy bỏ qua.</p>
+				""";
+
+			try
+			{
+				await _emailService.SendEmailAsync(user.Email!, "Xác nhận tài khoản EduTech", body);
+				TempData["Success"] = responseMessage;
+			}
+			catch (Exception exception) when (
+				exception is SmtpException ||
+				exception is InvalidOperationException)
+			{
+				_logger.LogError(exception, "Unable to resend email confirmation for user {UserId}.", user.Id);
+				TempData["Error"] = "Không gửi được email xác nhận lúc này. Vui lòng thử lại sau.";
 			}
 
 			return RedirectToAction("Index", "Home");
@@ -377,6 +438,20 @@ namespace WebKhoaHoc.Controllers
 			{
 				if (!user.EmailConfirmed)
 				{
+					if (await _userManager.HasPasswordAsync(user))
+					{
+						var removePasswordResult = await _userManager.RemovePasswordAsync(user);
+						if (!removePasswordResult.Succeeded)
+						{
+							_logger.LogError(
+								"Unable to remove the unconfirmed password for Google user {UserId}: {Errors}",
+								user.Id,
+								string.Join("; ", removePasswordResult.Errors.Select(error => error.Code)));
+							TempData["Error"] = "Không thể liên kết tài khoản Google an toàn. Vui lòng thử lại sau.";
+							return RedirectToAction("Index", "Home");
+						}
+					}
+
 					user.EmailConfirmed = true;
 					var confirmResult = await _userManager.UpdateAsync(user);
 					if (!confirmResult.Succeeded)

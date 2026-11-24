@@ -5,6 +5,7 @@ using WebKhoaHoc.Helpers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using WebKhoaHoc.Models;
+using WebKhoaHoc.Services;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -21,17 +22,20 @@ namespace WebKhoaHoc.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IWebHostEnvironment _hostEnvironment;
+        private readonly IGraduationImageComposer _graduationImageComposer;
 
         public ProfileController(
             AppDbContext context,
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
-            IWebHostEnvironment hostEnvironment)
+            IWebHostEnvironment hostEnvironment,
+            IGraduationImageComposer graduationImageComposer)
         {
             _context = context;
             _userManager = userManager;
             _signInManager = signInManager;
             _hostEnvironment = hostEnvironment;
+            _graduationImageComposer = graduationImageComposer;
         }
 
         // 1. Trang Hồ sơ cá nhân (GET)
@@ -114,6 +118,16 @@ namespace WebKhoaHoc.Controllers
             {
                 if (!dongYCongKhaiTotNghiep)
                 {
+                    var graduationImageUrls = await _context.FacebookPagePosts
+                        .Where(post =>
+                            post.StudentUserId == user.Id &&
+                            post.Type == FacebookPagePostType.StudentGraduated &&
+                            (post.Status == FacebookPagePostStatus.PendingPublish ||
+                             post.Status == FacebookPagePostStatus.Failed) &&
+                            post.AnonymousMessage != null)
+                        .Select(post => post.ImageUrl)
+                        .ToListAsync();
+
                     await _context.FacebookPagePosts
                         .Where(post =>
                             post.StudentUserId == user.Id &&
@@ -126,6 +140,11 @@ namespace WebKhoaHoc.Controllers
                             .SetProperty(post => post.ImageUrl, (string?)null)
                             .SetProperty(post => post.StudentUserId, (string?)null)
                             .SetProperty(post => post.AnonymousMessage, (string?)null));
+
+                    foreach (var imageUrl in graduationImageUrls)
+                    {
+                        await _graduationImageComposer.DeleteAsync(imageUrl);
+                    }
                 }
 
                 // CẬP NHẬT LẠI COOKIE (CLAIMS) ĐỂ HEADER ĐỔI THEO NGAY LẬP TỨC

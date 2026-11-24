@@ -18,21 +18,24 @@
             position: sticky;
             top: 0;
             z-index: 1030;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+            box-shadow: 0 10px 28px rgba(4, 18, 53, 0.2);
         }
 
         .header-subnav-bar {
             background-color: #ffffff;
             border-bottom: 1px solid #e5e7eb;
-            padding: 7px 0;
+            padding: 8px 0;
         }
 
         .sub-nav-scroll {
             display: flex;
             align-items: center;
-            gap: 20px;
+            gap: 6px;
             overflow-x: auto;
             white-space: nowrap;
+            padding: 2px 0;
+            scroll-behavior: smooth;
+            scroll-snap-type: x proximity;
             scrollbar-width: none;
             -ms-overflow-style: none;
         }
@@ -94,8 +97,10 @@
             text-decoration: none;
             padding: 5px 8px;
             border-radius: 6px;
+            border: 1px solid transparent;
             transition: all 0.2s ease;
             flex-shrink: 0;
+            scroll-snap-align: start;
         }
 
         .sub-nav-item:hover {
@@ -128,10 +133,8 @@
             /* Cấu hình Navbar */
             .clinical-navbar {
                 background: linear-gradient(110deg, #061638 0%, #0c2b61 100%) !important;
-                box-shadow: 0 4px 18px rgba(4, 18, 53, 0.3);
-                position: sticky;
-                top: 0;
-                z-index: 1030;
+                position: relative;
+                z-index: auto;
             }
 
                 .clinical-navbar .navbar-brand {
@@ -141,8 +144,8 @@
                 }
 
                 .clinical-navbar .brand-logo {
-                    width: 40px;
-                    height: 40px;
+                        width: 44px;
+                        height: 44px;
                     object-fit: cover;
                     border-radius: 50%;
                     border: 1px solid rgba(255, 196, 59, 0.55);
@@ -167,22 +170,93 @@
             }
 
             .header-subnav-bar {
-                background: #0b2452;
-                border-bottom-color: rgba(255, 255, 255, 0.12);
+                background: linear-gradient(110deg, #0b2452 0%, #102e62 100%);
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+                border-bottom-color: rgba(255, 255, 255, 0.16);
             }
 
             .sub-nav-item {
                 color: #d7e3fa;
+                padding: 7px 12px;
+                font-size: 0.88rem;
+                border-radius: 999px;
             }
 
-            .sub-nav-item:hover,
+            .sub-nav-item:hover {
+                color: #ffffff;
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+
             .sub-nav-item.active {
-                color: #ffc43b;
-                background-color: rgba(255, 196, 59, 0.12);
+                color: #071a41;
+                background: #ffc43b;
+                border-color: #ffd66b;
+                box-shadow: 0 4px 12px rgba(255, 196, 59, 0.2);
+                font-weight: 800;
             }
 
             .sub-nav-divider {
                 background-color: rgba(255, 255, 255, 0.25);
+                margin: 0 5px;
+            }
+
+            .clinical-navbar .nav-link:focus-visible,
+            .sub-nav-item:focus-visible,
+            .btn-hoi-vien:focus-visible {
+                outline: 3px solid #ffc43b;
+                outline-offset: 3px;
+            }
+
+            #khoa-hoc-uu-dai {
+                scroll-margin-top: 130px;
+            }
+
+            @@media (max-width: 991.98px) {
+                .clinical-navbar .navbar-collapse {
+                    padding-top: 0.75rem;
+                }
+
+                .clinical-navbar .navbar-nav {
+                    align-items: stretch !important;
+                }
+
+                .clinical-navbar .nav-link {
+                    margin-inline: 0;
+                }
+            }
+
+            @@media (max-width: 576px) {
+                .clinical-navbar .navbar-brand {
+                    font-size: 1rem;
+                }
+
+                .clinical-navbar .brand-logo {
+                    width: 38px;
+                    height: 38px;
+                    margin-right: 0.6rem !important;
+                }
+
+                .header-subnav-bar .container {
+                    padding-inline: 0.75rem;
+                }
+
+                .sub-nav-scroll {
+                    gap: 3px;
+                }
+
+                .sub-nav-item {
+                    font-size: 0.82rem;
+                    padding: 7px 10px;
+                }
+
+                .btn-hoi-vien {
+                    font-size: 0.82rem;
+                    padding: 7px 11px;
+                }
+
+                #khoa-hoc-uu-dai {
+                    scroll-margin-top: 120px;
+                }
             }
 
             .dropdown-user,
@@ -733,11 +807,13 @@
 
         <!-- THANH SUB-HEADER ĐIỀU HƯỚNG DANH MỤC & GIÁ THEO MẪU ẢNH -->
         @{
-            var currentPriceFilter = Context.Request.Query["priceFilter"].ToString().ToLower();
+            var currentPriceFilter = Context.Request.Query["priceFilter"].ToString().Trim().ToLowerInvariant();
+            var isHomePage = Context.Request.Path == "/" ||
+                string.Equals(Context.Request.Path.Value, "/Home/Index", StringComparison.OrdinalIgnoreCase);
         }
         <div class="header-subnav-bar">
             <div class="container">
-                <div class="sub-nav-scroll">
+                <nav class="sub-nav-scroll" aria-label="Lọc khóa học theo mức giá">
                     <!-- Nút Nâng Cấp Hội Viên -->
                     <a href="#" class="btn-hoi-vien" data-bs-toggle="modal" data-bs-target="#hoiVienModal">
                         <i class="fa-solid fa-crown me-2"></i>
@@ -746,18 +822,35 @@
                     </a>
 
                     <!-- Các liên kết điều hướng -->
-                    <a href="/Home/Index?priceFilter=free#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "free" ? "active" : "")">Khóa Học Free</a>
-                    <a href="/Home/Index?priceFilter=combo#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "combo" ? "active" : "")">COMBO</a>
+                    <a href="/Home/Index?priceFilter=free#khoa-hoc-uu-dai"
+                       class="sub-nav-item @(currentPriceFilter == "free" ? "active" : "")"
+                       aria-current="@(currentPriceFilter == "free" ? "page" : null)">Khóa Học Free</a>
+                    <a href="/Home/Index?priceFilter=combo#khoa-hoc-uu-dai"
+                       class="sub-nav-item @(currentPriceFilter == "combo" ? "active" : "")"
+                       aria-current="@(currentPriceFilter == "combo" ? "page" : null)">COMBO</a>
 
                     <!-- Vạch phân cách | -->
-                    <span class="sub-nav-divider"></span>
+                    <span class="sub-nav-divider" aria-hidden="true"></span>
 
-                    <a href="/Home/Index?priceFilter=99k#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "99k" ? "active" : "")">Khóa Học 99K</a>
-                    <a href="/Home/Index?priceFilter=149k#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "149k" ? "active" : "")">Khóa Học 149K</a>
-                    <a href="/Home/Index?priceFilter=199k#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "199k" ? "active" : "")">Khóa Học 199K</a>
-                    <a href="/Home/Index?priceFilter=over199k#khoa-hoc-uu-dai" class="sub-nav-item @(currentPriceFilter == "over199k" ? "active" : "")">Khóa Học Trên 199K</a>
-                    <a href="/Home/Index#khoa-hoc-uu-dai" class="sub-nav-item">Full Khóa Học</a>
-                </div>
+                    <a href="/Home/Index?priceFilter=99k#khoa-hoc-uu-dai"
+                       class="sub-nav-item @(currentPriceFilter == "99k" ? "active" : "")"
+                       title="Khóa học có giá đến 99.000 đồng"
+                       aria-current="@(currentPriceFilter == "99k" ? "page" : null)">Khóa Học 99K</a>
+                    <a href="/Home/Index?priceFilter=149k#khoa-hoc-uu-dai"
+                       class="sub-nav-item @(currentPriceFilter == "149k" ? "active" : "")"
+                       title="Khóa học có giá từ 100.000 đến 149.000 đồng"
+                       aria-current="@(currentPriceFilter == "149k" ? "page" : null)">Khóa Học 149K</a>
+                    <a href="/Home/Index?priceFilter=199k#khoa-hoc-uu-dai"
+                       class="sub-nav-item @(currentPriceFilter == "199k" ? "active" : "")"
+                       title="Khóa học có giá từ 150.000 đến 199.000 đồng"
+                       aria-current="@(currentPriceFilter == "199k" ? "page" : null)">Khóa Học 199K</a>
+                    <a href="/Home/Index?priceFilter=over199k#khoa-hoc-uu-dai"
+                       class="sub-nav-item @(currentPriceFilter == "over199k" ? "active" : "")"
+                       aria-current="@(currentPriceFilter == "over199k" ? "page" : null)">Khóa Học Trên 199K</a>
+                    <a href="/Home/Index#khoa-hoc-uu-dai"
+                       class="sub-nav-item @(isHomePage && string.IsNullOrEmpty(currentPriceFilter) ? "active" : "")"
+                       aria-current="@(isHomePage && string.IsNullOrEmpty(currentPriceFilter) ? "page" : null)">Full Khóa Học</a>
+                </nav>
             </div>
         </div>
     </header>
@@ -1015,6 +1108,12 @@
                         </div>
 
                         <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">Đăng Nhập Ngay</button>
+                        <div class="text-center mb-3">
+                            <button type="button" class="btn btn-link btn-sm text-decoration-none"
+                                    data-bs-target="#resendConfirmationModal" data-bs-toggle="modal" data-bs-dismiss="modal">
+                                Chưa nhận được email xác nhận? Gửi lại
+                            </button>
+                        </div>
 
                         <div class="position-relative text-center my-3">
                             <hr class="text-secondary opacity-25">
@@ -1095,6 +1194,40 @@
                         <div class="text-center text-muted small">
                             <a href="#" data-bs-target="#loginModal" data-bs-toggle="modal" data-bs-dismiss="modal" class="text-decoration-none fw-bold text-secondary">
                                 <i class="fa-solid fa-arrow-left me-1"></i> Quay lại đăng nhập
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Gửi Lại Email Xác Nhận -->
+    <div class="modal fade" id="resendConfirmationModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 shadow-lg border-0">
+                <div class="modal-header border-bottom-0 p-4 pb-0">
+                    <h4 class="modal-title fw-bold text-primary">
+                        <i class="fa-solid fa-envelope me-2"></i>Gửi Lại Email Xác Nhận
+                    </h4>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 pt-3">
+                    <p class="text-muted small mb-4">Nhập email đăng ký để nhận lại liên kết xác nhận tài khoản.</p>
+                    <form action="/Auth/ResendConfirmationEmail" method="POST">
+                        @Html.AntiForgeryToken()
+                        <div class="form-floating mb-4">
+                            <input type="email" class="form-control rounded-3" id="resendConfirmationEmail"
+                                   name="email" placeholder="name@example.com" required>
+                            <label for="resendConfirmationEmail">Email đăng ký</label>
+                        </div>
+                        <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">
+                            Gửi lại email
+                        </button>
+                        <div class="text-center text-muted small">
+                            <a href="#" data-bs-target="#loginModal" data-bs-toggle="modal" data-bs-dismiss="modal"
+                               class="text-decoration-none fw-bold text-secondary">
+                                <i class="fa-solid fa-arrow-left me-1"></i>Quay lại đăng nhập
                             </a>
                         </div>
                     </form>

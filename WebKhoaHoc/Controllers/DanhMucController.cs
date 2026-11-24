@@ -29,7 +29,7 @@ namespace WebKhoaHoc.Controllers
             // Truy vấn khóa học thuộc danh mục này
             var query = _context.KhoaHocs
                 .Include(k => k.GiangVien)
-                .Include(k => k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5))
+                .Include(k => k.DanhGias.Where(d => d.DaDuyet && d.SoSao >= 1 && d.SoSao <= 5))
                 .Where(k => k.TrangThai == true && k.DanhMucId == id);
 
             // 1. Tìm kiếm theo từ khóa (Tên khóa học hoặc Tên giảng viên)
@@ -48,8 +48,8 @@ namespace WebKhoaHoc.Controllers
             if (rating.HasValue && rating.Value > 0)
             {
                 query = query.Where(k =>
-                    k.DanhGias.Any(d => d.SoSao >= 1 && d.SoSao <= 5) &&
-                    k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5)
+                    k.DanhGias.Any(d => d.DaDuyet && d.SoSao >= 1 && d.SoSao <= 5) &&
+                    k.DanhGias.Where(d => d.DaDuyet && d.SoSao >= 1 && d.SoSao <= 5)
                         .Average(d => d.SoSao) >= rating.Value);
             }
 
@@ -74,8 +74,8 @@ namespace WebKhoaHoc.Controllers
             {
                 case "rating":
                     query = query.OrderByDescending(k =>
-                        k.DanhGias.Any(d => d.SoSao >= 1 && d.SoSao <= 5)
-                            ? k.DanhGias.Where(d => d.SoSao >= 1 && d.SoSao <= 5)
+                        k.DanhGias.Any(d => d.DaDuyet && d.SoSao >= 1 && d.SoSao <= 5)
+                            ? k.DanhGias.Where(d => d.DaDuyet && d.SoSao >= 1 && d.SoSao <= 5)
                                 .Average(d => d.SoSao)
                             : 0);
                     break;

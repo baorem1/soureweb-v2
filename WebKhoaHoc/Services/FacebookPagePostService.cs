@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -39,26 +40,32 @@ namespace WebKhoaHoc.Services
             _configuration = configuration;
         }
 
-        public Task<bool> QueueCoursePublishedPostAsync(
+        public async Task<bool> QueueCoursePublishedPostAsync(
             KhoaHoc course,
             string? createdByUserId,
             CancellationToken cancellationToken = default)
         {
             var eventKey = CreateEventKey($"course-published:{course.Id}");
-            var message = $"📣 Khóa học mới tại spaceX-VN!\n\n{course.TenKhoaHoc}";
-
-            if (!string.IsNullOrWhiteSpace(course.MoTaNgan))
-            {
-                message += $"\n\n{course.MoTaNgan.Trim()}";
-            }
-
+            var courseDetails = await _context.KhoaHocs
+                .AsNoTracking()
+                .Where(item => item.Id == course.Id)
+                .Select(item => new CoursePostDetails
+                {
+                    TenKhoaHoc = item.TenKhoaHoc,
+                    MoTaNgan = item.MoTaNgan,
+                    CapDo = item.CapDo,
+                    ThoiLuong = item.ThoiLuong,
+                    GiaGoc = item.GiaGoc,
+                    GiaKhuyenMai = item.GiaKhuyenMai,
+                    LaMienPhi = item.LaMienPhi,
+                    InstructorName = item.GiangVien.HoTen,
+                    CategoryName = item.DanhMuc.TenDanhMuc
+                })
+                .FirstAsync(cancellationToken);
             var courseUrl = BuildCourseUrl(course.Id);
-            if (courseUrl != null)
-            {
-                message += $"\n\nTìm hiểu khóa học: {courseUrl}";
-            }
+            var message = BuildCoursePublishedMessage(courseDetails, courseUrl);
 
-            return AddPostIfMissingAsync(
+            return await AddPostIfMissingAsync(
                 eventKey,
                 FacebookPagePostType.CoursePublished,
                 course.Id,
@@ -73,9 +80,15 @@ namespace WebKhoaHoc.Services
             CancellationToken cancellationToken = default)
         {
             var eventKey = CreateEventKey($"student-graduated:{userId}:{course.Id}");
-            var anonymousMessage =
-                $"🎓 Chúc mừng một học viên đã hoàn thành khóa học \"{course.TenKhoaHoc}\"!\n\n" +
-                "Cảm ơn bạn đã học tập cùng spaceX-VN. Chúc bạn tiếp tục thành công trên hành trình của mình!";
+            var courseDetails = await _context.KhoaHocs
+                .AsNoTracking()
+                .Where(item => item.Id == course.Id)
+                .Select(item => new { item.TenKhoaHoc, InstructorName = item.GiangVien.HoTen })
+                .FirstAsync(cancellationToken);
+            var anonymousMessage = BuildGraduationMessage(
+                courseDetails.TenKhoaHoc,
+                courseDetails.InstructorName,
+                null);
             var student = await _context.ApplicationUsers
                 .AsNoTracking()
                 .Where(user => user.Id == userId)
@@ -87,21 +100,31 @@ namespace WebKhoaHoc.Services
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
+            if (student?.DongYCongKhaiTotNghiep != true)
+            {
+                return await AddPostIfMissingAsync(
+                    eventKey,
+                    FacebookPagePostType.StudentGraduated,
+                    course.Id,
+                    anonymousMessage,
+                    null,
+                    cancellationToken);
+            }
+
+            var message = BuildGraduationMessage(
+                courseDetails.TenKhoaHoc,
+                courseDetails.InstructorName,
+                student.HoTen);
             return await AddPostIfMissingAsync(
                 eventKey,
                 FacebookPagePostType.StudentGraduated,
                 course.Id,
-                student?.DongYCongKhaiTotNghiep == true
-                    ? $"🎓 Chúc mừng {student.HoTen ?? "một học viên"} đã hoàn thành khóa học \"{course.TenKhoaHoc}\"!\n\n" +
-                      "Cảm ơn bạn đã học tập cùng spaceX-VN. Chúc bạn tiếp tục thành công trên hành trình của mình!"
-                    : anonymousMessage,
+                message,
                 null,
                 cancellationToken,
-                student?.DongYCongKhaiTotNghiep == true ? anonymousMessage : null,
-                student?.DongYCongKhaiTotNghiep == true
-                    ? BuildAvatarUrl(student.AnhDaiDien)
-                    : null,
-                student?.DongYCongKhaiTotNghiep == true ? userId : null);
+                anonymousMessage,
+                student.AnhDaiDien,
+                userId);
         }
 
         public async Task<string> PublishAsync(FacebookPagePost post, CancellationToken cancellationToken = default)
@@ -257,31 +280,119 @@ namespace WebKhoaHoc.Services
             return new Uri(baseUri, $"/KhoaHoc/ChiTiet/{courseId}").AbsoluteUri;
         }
 
-        private string? BuildAvatarUrl(string? avatar)
+        private static string BuildGraduationMessage(
+            string courseName,
+            string? instructorName,
+            string? studentName)
         {
-            if (string.IsNullOrWhiteSpace(avatar))
+            var student = string.IsNullOrWhiteSpace(studentName) ? "một học viên" : studentName.Trim();
+            var instructor = string.IsNullOrWhiteSpace(instructorName)
+                ? "đội ngũ giảng viên"
+                : instructorName.Trim();
+
+            return
+                $"CHÍNH THỨC \"TỐT NGHIỆP\" KHÓA {courseName} CÙNG SPACEX-VN! 🎓✨\n\n" +
+                $"Vậy là hành trình đồng hành cùng khóa {courseName} của {student} trên nền tảng spaceX-VN " +
+                "đã chính thức khép lại với thật nhiều cảm xúc và kiến thức giá trị.\n\n" +
+                "Từ những chuyên đề khó, những buổi luyện đề và từng câu hỏi được giải đáp, " +
+                "học viên đã nỗ lực từng ngày để tự tin hơn trên hành trình chinh phục mục tiêu.\n\n" +
+                "Xin gửi lời cảm ơn chân thành đến:\n" +
+                $"• Thầy/Cô {instructor}: đã tận tâm truyền đạt và đồng hành cùng học viên.\n" +
+                "• Hệ thống học tập spaceX-VN: với bài giảng và lộ trình học tập hỗ trợ việc tự học hiệu quả.\n" +
+                "• Các bạn học viên: đã cùng thảo luận và tiếp thêm động lực cho nhau.\n\n" +
+                "Hoàn thành khóa học không phải là điểm kết thúc, mà là bước đệm vững chắc cho chặng đường tiếp theo. " +
+                "Chúc các sĩ tử luôn giữ vững phong độ và đạt được nguyện vọng mơ ước! 🚀🔥\n\n" +
+                "#spaceX #totnghiep #chucmung";
+        }
+
+        private static string BuildCoursePublishedMessage(
+            CoursePostDetails course,
+            string? courseUrl)
+        {
+            var paragraphs = new List<string>
             {
-                return null;
+                "🚀 TIN VUI! KHÓA HỌC MỚI ĐÃ CÓ MẶT TẠI SPACEX-VN 🎓✨",
+                $"Bạn đang tìm một lộ trình học tập rõ ràng để củng cố kiến thức và tiến gần hơn tới mục tiêu của mình? " +
+                $"Khóa học {course.TenKhoaHoc} đã sẵn sàng đồng hành cùng bạn!"
+            };
+
+            var details = new List<string>
+            {
+                $"📚 Khóa học: {course.TenKhoaHoc}"
+            };
+            if (!string.IsNullOrWhiteSpace(course.InstructorName))
+            {
+                details.Add($"👨‍🏫 Giảng viên: {course.InstructorName}");
             }
 
-            if (Uri.TryCreate(avatar, UriKind.Absolute, out var absoluteAvatar))
+            if (!string.IsNullOrWhiteSpace(course.CategoryName))
             {
-                var absoluteUrl = absoluteAvatar.AbsoluteUri;
-                return absoluteAvatar.Scheme == Uri.UriSchemeHttps && absoluteUrl.Length <= 2048
-                    ? absoluteUrl
-                    : null;
+                details.Add($"📂 Danh mục: {course.CategoryName}");
             }
 
-            var siteUrl = _configuration["FacebookPage:SiteUrl"]?.TrimEnd('/');
-            if (string.IsNullOrWhiteSpace(siteUrl) ||
-                !Uri.TryCreate(siteUrl, UriKind.Absolute, out var baseUri) ||
-                baseUri.Scheme != Uri.UriSchemeHttps)
+            details.Add($"📈 Cấp độ: {GetCourseLevel(course.CapDo)}");
+            if (course.ThoiLuong > 0)
             {
-                return null;
+                details.Add($"⏱️ Thời lượng: {FormatCourseDuration(course.ThoiLuong)}");
             }
 
-            var publicUrl = new Uri(new Uri(siteUrl.TrimEnd('/') + "/"), avatar.TrimStart('/')).AbsoluteUri;
-            return publicUrl.Length <= 2048 ? publicUrl : null;
+            var tuition = course.LaMienPhi
+                ? "Miễn phí"
+                : $"{(course.GiaKhuyenMai is > 0 ? course.GiaKhuyenMai.Value : course.GiaGoc).ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))}đ";
+            details.Add($"💰 Học phí: {tuition}");
+            paragraphs.Add(string.Join("\n", details));
+
+            var description = course.MoTaNgan?.Trim();
+            if (!string.IsNullOrWhiteSpace(description) && description.Length >= 20)
+            {
+                paragraphs.Add($"✨ Giới thiệu khóa học:\n{description}");
+            }
+
+            paragraphs.Add(
+                "Hãy khám phá nội dung bài học và lộ trình chi tiết để xem khóa học có phù hợp với mục tiêu của bạn không. " +
+                "Bắt đầu học ngay hôm nay, chủ động từng bước và bền bỉ tiến về phía trước! 💪");
+
+            if (courseUrl != null)
+            {
+                paragraphs.Add($"🔗 Xem chương trình và thông tin khóa học tại đây:\n{courseUrl}");
+            }
+
+            paragraphs.Add("#spaceXVN #khoahocmoi #hoctructuyen");
+            return string.Join("\n\n", paragraphs);
+        }
+
+        private static string GetCourseLevel(CapDoKhoaHoc level) => level switch
+        {
+            CapDoKhoaHoc.CoBan => "Cơ bản",
+            CapDoKhoaHoc.TrungCap => "Trung cấp",
+            CapDoKhoaHoc.NangCao => "Nâng cao",
+            _ => "Đang cập nhật"
+        };
+
+        private static string FormatCourseDuration(int minutes)
+        {
+            var hours = Math.DivRem(minutes, 60, out var remainingMinutes);
+            if (hours == 0)
+            {
+                return $"{remainingMinutes} phút";
+            }
+
+            return remainingMinutes == 0
+                ? $"{hours} giờ"
+                : $"{hours} giờ {remainingMinutes} phút";
+        }
+
+        private sealed class CoursePostDetails
+        {
+            public string TenKhoaHoc { get; init; } = string.Empty;
+            public string? MoTaNgan { get; init; }
+            public CapDoKhoaHoc CapDo { get; init; }
+            public int ThoiLuong { get; init; }
+            public decimal GiaGoc { get; init; }
+            public decimal? GiaKhuyenMai { get; init; }
+            public bool LaMienPhi { get; init; }
+            public string? InstructorName { get; init; }
+            public string? CategoryName { get; init; }
         }
 
         private static string CreateEventKey(string value) =>

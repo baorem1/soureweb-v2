@@ -1,6 +1,7 @@
 ﻿@{
     ViewData["Title"] = "Bảng Điều Khiển Admin";
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+    decimal? doanhThuTang = ViewBag.DoanhThuTang is decimal value ? value : null;
 }
 
 <!-- Nhúng thư viện Chart.js và Flatpickr -->
@@ -56,6 +57,16 @@
                 <div>
                     <span class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">Doanh Thu Kỳ Này</span>
                     <h3 class="fw-black text-dark mb-0 mt-2" style="font-size: 1.5rem;">@(ViewBag.TongDoanhThu ?? "0 đ")</h3>
+                    @if (doanhThuTang.HasValue)
+                    {
+                        <small class="@(doanhThuTang.Value >= 0 ? "text-success" : "text-danger")">
+                            @(doanhThuTang.Value >= 0 ? "+" : "")@doanhThuTang.Value.ToString("N1")% so với kỳ liền trước
+                        </small>
+                    }
+                    else
+                    {
+                        <small class="text-muted">Chưa có doanh thu kỳ trước để so sánh</small>
+                    }
                 </div>
                 <div class="bg-warning bg-opacity-10 text-warning rounded-4 d-flex align-items-center justify-content-center" style="width: 55px; height: 55px;">
                     <i class="fa-solid fa-wallet fs-3"></i>
@@ -187,14 +198,15 @@
                     <tr>
                         <th width="10%">Hạng</th>
                         <th>Tên Khóa Học</th>
-                        <th width="20%" class="text-end">Số Lượt Đăng Ký</th>
+                        <th width="15%" class="text-end">Lượt đăng ký</th>
+                        <th width="30%">Học viên</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (ViewBag.TopKhoaHocs != null)
                     {
                         int rank = 1;
-                        foreach (var item in ViewBag.TopKhoaHocs)
+                        foreach (WebKhoaHoc.Areas.Admin.Models.DashboardCourseEnrollmentViewModel item in ViewBag.TopKhoaHocs)
                         {
                             <tr>
                                 <td>
@@ -218,8 +230,28 @@
                                         <span class="badge bg-light text-dark fs-6">#@rank</span>
                                     }
                                 </td>
-                                <td class="fw-bold text-dark">@item.Ten</td>
-                                <td class="text-end fw-bold text-primary fs-5">@item.SoLuong</td>
+                                <td class="fw-bold text-dark">@item.CourseName</td>
+                                <td class="text-end fw-bold text-primary fs-5">@item.EnrollmentCount</td>
+                                <td>
+                                    <details>
+                                        <summary class="text-primary" style="cursor:pointer">
+                                            Xem @item.Students.Count học viên
+                                        </summary>
+                                        <ul class="list-unstyled small mt-2 mb-0">
+                                            @foreach (var student in item.Students)
+                                            {
+                                                <li class="border-top py-2">
+                                                    <div class="fw-semibold">@student.FullName</div>
+                                                    @if (!string.IsNullOrWhiteSpace(student.Email))
+                                                    {
+                                                        <div class="text-muted">@student.Email</div>
+                                                    }
+                                                    <div class="text-muted">@student.EnrolledAt.ToString("dd/MM/yyyy HH:mm")</div>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </details>
+                                </td>
                             </tr>
                             rank++;
                         }

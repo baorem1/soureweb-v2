@@ -7,7 +7,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h3 class="fw-bold mb-1"><i class="fa-brands fa-facebook text-primary me-2"></i>Bài đăng Facebook</h3>
-        <p class="text-muted mb-0">Khóa học mới và hoàn thành khóa học sẽ tự đăng; bài tự soạn vẫn chờ bạn duyệt.</p>
+        <p class="text-muted mb-0">Bài tự động sẽ đăng khi đủ điều kiện; bài tự soạn chờ duyệt.</p>
     </div>
     <a asp-action="Create" class="btn btn-primary rounded-pill">
         <i class="fa-solid fa-pen-to-square me-1"></i>Soạn bài
@@ -24,8 +24,32 @@
 }
 
 <div class="card border-0 shadow-sm rounded-4 p-3">
+    <style>
+        .facebook-post-preview {
+            display: -webkit-box;
+            max-width: 430px;
+            overflow: hidden;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+
+        .facebook-post-details {
+            max-width: 430px;
+        }
+
+        .facebook-post-details summary {
+            cursor: pointer;
+            font-size: .85rem;
+        }
+
+        .facebook-post-full {
+            max-height: 260px;
+            overflow-y: auto;
+            white-space: pre-line;
+        }
+    </style>
     <div class="table-responsive">
-        <table class="table align-middle">
+        <table class="table table-sm align-middle mb-0">
             <thead>
                 <tr>
                     <th>Thời gian</th>
@@ -59,7 +83,13 @@
                     <tr>
                         <td class="text-nowrap">@post.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
                         <td><span class="badge bg-light text-dark">@typeLabel</span></td>
-                        <td style="min-width:280px;max-width:520px;white-space:pre-line">@post.Message</td>
+                        <td style="min-width:220px;max-width:460px">
+                            <div class="facebook-post-preview">@post.Message</div>
+                            <details class="facebook-post-details mt-1">
+                                <summary class="text-primary">Xem nội dung</summary>
+                                <div class="facebook-post-full small mt-2">@post.Message</div>
+                            </details>
+                        </td>
                         <td>
                             <span class="badge @(post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.Published ? "bg-success" : post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.Publishing ? "bg-info" : post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.Failed ? "bg-danger" : "bg-warning text-dark")">
                                 @statusLabel
@@ -70,41 +100,58 @@
                             }
                             @if (!string.IsNullOrWhiteSpace(post.LastError))
                             {
-                                <div class="small text-danger mt-1">@post.LastError</div>
+                                <details class="mt-1">
+                                    <summary class="small text-danger">Xem lỗi</summary>
+                                    <div class="small text-danger mt-1">@post.LastError</div>
+                                </details>
                             }
                             @if (post.FacebookPostId != null)
                             {
-                                <div class="small text-muted mt-1">ID: @post.FacebookPostId</div>
+                                <details class="mt-1">
+                                    <summary class="small text-muted">ID bài đăng</summary>
+                                    <div class="small text-muted mt-1">@post.FacebookPostId</div>
+                                </details>
                             }
                         </td>
                         <td class="text-end text-nowrap">
                             @if (post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.PendingReview)
                             {
-                                <a asp-action="Edit" asp-route-id="@post.Id" class="btn btn-sm btn-outline-primary">
-                                    <i class="fa-solid fa-pen me-1"></i>Sửa
+                                <a asp-action="Edit" asp-route-id="@post.Id" class="btn btn-sm btn-outline-primary"
+                                   title="Sửa bài" aria-label="Sửa bài">
+                                    <i class="fa-solid fa-pen"></i>
                                 </a>
                                 <form asp-action="Publish" method="post" class="d-inline"
                                       onsubmit="return confirm('Đăng bài này lên fanpage Facebook?');">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@post.Id" />
-                                    <button type="submit" class="btn btn-sm btn-primary">
-                                        <i class="fa-brands fa-facebook me-1"></i>Duyệt & đăng
+                                    <button type="submit" class="btn btn-sm btn-primary" title="Duyệt và đăng"
+                                            aria-label="Duyệt và đăng">
+                                        <i class="fa-brands fa-facebook"></i>
                                     </button>
                                 </form>
-                                <form asp-action="Discard" method="post" class="d-inline"
-                                      onsubmit="return confirm('Xóa bản nháp này?');">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@post.Id" />
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
-                                </form>
                             }
-                            else if (post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.Failed)
+                            @if (post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.Failed)
                             {
                                 <form asp-action="Retry" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@post.Id" />
-                                    <button type="submit" class="btn btn-sm btn-outline-primary">
-                                        <i class="fa-solid fa-rotate-right me-1"></i>Thử lại
+                                    <button type="submit" class="btn btn-sm btn-outline-primary" title="Thử đăng lại"
+                                            aria-label="Thử đăng lại">
+                                        <i class="fa-solid fa-rotate-right"></i>
+                                    </button>
+                                </form>
+                            }
+                            @if (post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.PendingReview ||
+                                 post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.PendingPublish ||
+                                 post.Status == WebKhoaHoc.Models.FacebookPagePostStatus.Failed)
+                            {
+                                <form asp-action="Delete" method="post" class="d-inline"
+                                      onsubmit="return confirm('Xóa bài này khỏi danh sách và hàng đợi? Bài đã đăng trên Facebook không bị ảnh hưởng.');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@post.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa khỏi danh sách"
+                                            aria-label="Xóa khỏi danh sách">
+                                        <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </form>
                             }

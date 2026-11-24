@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using System.Net;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using WebKhoaHoc.Data;
@@ -23,6 +25,13 @@ builder.Services.AddHttpClient<MoMoService>();
 builder.Services.AddHttpClient<IAdminAgentService, AzureAdminAgentService>();
 builder.Services.AddHttpClient<IFacebookPagePostService, FacebookPagePostService>(client =>
     client.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddScoped<IGraduationImageComposer, GraduationImageComposer>();
+builder.Services.AddHttpClient("GraduationAvatar", client =>
+    client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        AllowAutoRedirect = false
+    });
 builder.Services.AddHostedService<FacebookPagePostPublisher>();
 
 // Đăng ký Chatbot OpenRouter
@@ -98,6 +107,18 @@ builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "RequestVerificationToken";
 });
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto |
+        ForwardedHeaders.XForwardedHost;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.KnownProxies.Add(IPAddress.Loopback);
+    options.KnownProxies.Add(IPAddress.IPv6Loopback);
+});
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -105,7 +126,7 @@ builder.Services.AddRateLimiter(options =>
     {
         context.HttpContext.Response.ContentType = "application/json";
         await context.HttpContext.Response.WriteAsJsonAsync(
-            new { message = "Bạn gửi tin quá nhanh. Vui lòng chờ một phút rồi thử lại." },
+            new { message = "Bạn thao tác quá nhanh. Vui lòng chờ rồi thử lại." },
             cancellationToken);
     };
 
@@ -144,6 +165,17 @@ builder.Services.AddRateLimiter(options =>
             AutoReplenishment = true
         });
     });
+
+    options.AddPolicy("auth-email", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 builder.Services.AddHttpClient("FacebookAttachment", client =>
 {
@@ -335,6 +367,8 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Cấu hình HTTP request pipeline.
+app.UseForwardedHeaders();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");

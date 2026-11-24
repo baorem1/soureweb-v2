@@ -1,0 +1,85 @@
+@model IReadOnlyList<WebKhoaHoc.Models.DanhGia>
+@{
+    ViewData["Title"] = "Quản lý đánh giá";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+    bool? daDuyet = ViewBag.DaDuyet;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Quản lý đánh giá</h3>
+        <p class="text-muted mb-0">Ẩn đánh giá không phù hợp hoặc xóa nội dung spam.</p>
+    </div>
+    <div class="btn-group">
+        <a asp-action="Index" class="btn @(daDuyet == null ? "btn-primary" : "btn-outline-primary")">Tất cả</a>
+        <a asp-action="Index" asp-route-daDuyet="true" class="btn @(daDuyet == true ? "btn-primary" : "btn-outline-primary")">Đang hiển thị</a>
+        <a asp-action="Index" asp-route-daDuyet="false" class="btn @(daDuyet == false ? "btn-primary" : "btn-outline-primary")">Đã ẩn</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string successMessage)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Đánh giá</th>
+                    <th>Khóa học</th>
+                    <th>Học viên</th>
+                    <th>Ngày gửi</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-5">Chưa có đánh giá phù hợp.</td></tr>
+                }
+                @foreach (var review in Model)
+                {
+                    <tr>
+                        <td style="min-width: 260px;">
+                            <div class="text-warning mb-1">@string.Concat(Enumerable.Repeat("★", Math.Clamp(review.SoSao, 0, 5)))</div>
+                            <div class="text-break">@review.NoiDung</div>
+                        </td>
+                        <td>@review.KhoaHoc?.TenKhoaHoc</td>
+                        <td>
+                            <div>@review.User?.HoTen</div>
+                            <small class="text-muted">@review.User?.Email</small>
+                        </td>
+                        <td class="text-nowrap">@review.NgayDanhGia.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>
+                            <span class="badge @(review.DaDuyet ? "text-bg-success" : "text-bg-secondary")">
+                                @(review.DaDuyet ? "Đang hiển thị" : "Đã ẩn")
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <form asp-action="ToggleVisibility" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@review.Id" />
+                                <input type="hidden" name="daDuyet" value="@daDuyet" />
+                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                    @(review.DaDuyet ? "Ẩn" : "Hiện")
+                                </button>
+                            </form>
+                            <form asp-action="Delete" method="post" class="d-inline"
+                                  onsubmit="return confirm('Xóa vĩnh viễn đánh giá này?');">
+                                <input type="hidden" name="id" value="@review.Id" />
+                                <input type="hidden" name="daDuyet" value="@daDuyet" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer text-muted small">Hiển thị tối đa 200 đánh giá mới nhất.</div>
+</div>

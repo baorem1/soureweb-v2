@@ -49,6 +49,7 @@ namespace WebKhoaHoc.Services
             await using var scope = _scopeFactory.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var postService = scope.ServiceProvider.GetRequiredService<IFacebookPagePostService>();
+            var graduationImageComposer = scope.ServiceProvider.GetRequiredService<IGraduationImageComposer>();
             var now = DateTime.Now;
 
             await RecoverStalePostsAsync(context, now, cancellationToken);
@@ -112,9 +113,38 @@ namespace WebKhoaHoc.Services
                             return true;
                         }
 
+                        await graduationImageComposer.DeleteAsync(post.ImageUrl);
                         post.Message = anonymousMessage;
                         post.ImageUrl = null;
                     }
+                }
+
+                if (post.StudentUserId != null &&
+                    !string.IsNullOrWhiteSpace(post.ImageUrl) &&
+                    !IsGraduationImage(post.ImageUrl))
+                {
+                    var imageUrl = await graduationImageComposer.CreateAsync(post.ImageUrl, cancellationToken);
+                    int updated;
+                    try
+                    {
+                        updated = await context.FacebookPagePosts
+                            .Where(item => item.Id == postId && item.Status == FacebookPagePostStatus.Publishing)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(item => item.ImageUrl, imageUrl), cancellationToken);
+                    }
+                    catch
+                    {
+                        await graduationImageComposer.DeleteAsync(imageUrl);
+                        throw;
+                    }
+
+                    if (updated == 0)
+                    {
+                        await graduationImageComposer.DeleteAsync(imageUrl);
+                        return true;
+                    }
+
+                    post.ImageUrl = imageUrl;
                 }
 
                 var facebookPostId = await postService.PublishAsync(post, cancellationToken);
@@ -128,6 +158,7 @@ namespace WebKhoaHoc.Services
                         .SetProperty(item => item.StudentUserId, (string?)null)
                         .SetProperty(item => item.AnonymousMessage, (string?)null)
                         .SetProperty(item => item.ImageUrl, (string?)null), cancellationToken);
+                await graduationImageComposer.DeleteAsync(post.ImageUrl);
 
                 _logger.LogInformation(
                     "Published Facebook Page post {PostId} as {FacebookPostId}.",
@@ -137,6 +168,7 @@ namespace WebKhoaHoc.Services
             catch (Exception exception) when (
                 exception is HttpRequestException ||
                 exception is InvalidOperationException ||
+                exception is IOException ||
                 exception is TaskCanceledException ||
                 exception is JsonException)
             {
@@ -169,6 +201,14 @@ namespace WebKhoaHoc.Services
             }
 
             return true;
+        }
+
+        private static bool IsGraduationImage(string imageUrl)
+        {
+            var path = Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
+                ? uri.AbsolutePath
+                : imageUrl;
+            return path.StartsWith("/uploads/facebook-graduation/", StringComparison.OrdinalIgnoreCase);
         }
 
         private static Task<int> RecoverStalePostsAsync(

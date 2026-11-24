@@ -536,12 +536,11 @@ namespace WebKhoaHoc.Controllers
             string orderInfo = $"Thanh toan don hang #{donHang.Id} - EduTech";
             long amount = (long)thanhTien;
 
-            string domain = _config["MoMo:BaseUrl"].TrimEnd('/');
-            string returnUrl = $"{domain}/GioHang/MoMoReturn";
-            string notifyUrl = $"{domain}/GioHang/MoMoIPN";
-
             try
             {
+                var domain = GetMoMoBaseUrl();
+                var returnUrl = $"{domain}/GioHang/MoMoReturn";
+                var notifyUrl = $"{domain}/GioHang/MoMoIPN";
                 var payUrl = await _momoService.CreatePaymentUrl(orderId, orderInfo, amount, returnUrl, notifyUrl);
 
                 if (payUrl != null)
@@ -730,12 +729,11 @@ namespace WebKhoaHoc.Controllers
             string orderInfo = $"Thanh toan lai don hang #{donHang.Id} - EduTech";
             long amount = (long)donHang.ThanhTien;
 
-            string domain = _config["MoMo:BaseUrl"].TrimEnd('/');
-            string returnUrl = $"{domain}/GioHang/MoMoReturn";
-            string notifyUrl = $"{domain}/GioHang/MoMoIPN";
-
             try
             {
+                var domain = GetMoMoBaseUrl();
+                var returnUrl = $"{domain}/GioHang/MoMoReturn";
+                var notifyUrl = $"{domain}/GioHang/MoMoIPN";
                 var payUrl = await _momoService.CreatePaymentUrl(orderId, orderInfo, amount, returnUrl, notifyUrl);
                 if (payUrl != null)
                 {
@@ -748,6 +746,19 @@ namespace WebKhoaHoc.Controllers
             }
 
             return RedirectToAction("LichSuDonHang", "Profile");
+        }
+
+        private string GetMoMoBaseUrl()
+        {
+            var configuredUrl = _config["MoMo:BaseUrl"];
+            if (!Uri.TryCreate(configuredUrl, UriKind.Absolute, out var uri) ||
+                !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "Cần cấu hình MoMo:BaseUrl bằng URL HTTPS công khai hiện tại trong User Secrets hoặc biến môi trường.");
+            }
+
+            return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
         }
 
         // 12. THANH TOÁN LẠI ĐƠN HÀNG CHUYỂN KHOẢN (KHÔNG BAO GIỜ BỊ HỦY)

@@ -16,15 +16,18 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IFacebookPagePostService _facebookPagePostService;
+        private readonly IGraduationImageComposer _graduationImageComposer;
         private readonly ILogger<FacebookPagePostsController> _logger;
 
         public FacebookPagePostsController(
             AppDbContext context,
             IFacebookPagePostService facebookPagePostService,
+            IGraduationImageComposer graduationImageComposer,
             ILogger<FacebookPagePostsController> logger)
         {
             _context = context;
             _facebookPagePostService = facebookPagePostService;
+            _graduationImageComposer = graduationImageComposer;
             _logger = logger;
         }
 
@@ -203,20 +206,40 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Discard(int id)
+        public async Task<IActionResult> Delete(int id)
         {
             var post = await _context.FacebookPagePosts
-                .FirstOrDefaultAsync(item =>
-                    item.Id == id && item.Status == FacebookPagePostStatus.PendingReview);
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == id);
             if (post == null)
             {
-                TempData["Error"] = "Chỉ có thể xóa bài viết đang chờ duyệt.";
+                return NotFound();
+            }
+
+            if (post.Status is not (
+                FacebookPagePostStatus.PendingReview or
+                FacebookPagePostStatus.PendingPublish or
+                FacebookPagePostStatus.Failed))
+            {
+                TempData["Error"] = "Chỉ có thể xóa bài đang chờ hoặc đăng thất bại.";
                 return RedirectToAction(nameof(Index));
             }
 
-            _context.FacebookPagePosts.Remove(post);
-            await _context.SaveChangesAsync();
-            TempData["Success"] = "Đã xóa bản nháp.";
+            var deleted = await _context.FacebookPagePosts
+                .Where(item =>
+                    item.Id == id &&
+                    (item.Status == FacebookPagePostStatus.PendingReview ||
+                     item.Status == FacebookPagePostStatus.PendingPublish ||
+                     item.Status == FacebookPagePostStatus.Failed))
+                .ExecuteDeleteAsync();
+            if (deleted == 0)
+            {
+                TempData["Error"] = "Bài viết đang được xử lý hoặc đã đăng nên không thể xóa khỏi danh sách.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            await _graduationImageComposer.DeleteAsync(post.ImageUrl);
+            TempData["Success"] = "Đã xóa bài viết khỏi hàng đợi.";
             return RedirectToAction(nameof(Index));
         }
     }

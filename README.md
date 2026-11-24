@@ -89,6 +89,17 @@ URL Cloudflare Quick Tunnel chỉ dùng tạm thời; tunnel phải đang chạy
 được ảnh đại diện và mở liên kết. Học viên chọn đồng ý trong hồ sơ thì bài chúc mừng
 mới công khai tên và ảnh; mặc định bài đăng ẩn danh.
 
+### MoMo callback URL
+
+Không lưu URL Quick Tunnel cố định trong `appsettings.json`. Mỗi khi tunnel đổi URL,
+cập nhật User Secrets bằng URL HTTPS mới để MoMo gọi đúng đường dẫn Return/IPN:
+
+```powershell
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$momoBaseUrl = Read-Host "URL HTTPS công khai hiện tại của website"
+dotnet user-secrets set "MoMo:BaseUrl" $momoBaseUrl --project $project
+```
+
 ## Tài khoản Admin mẫu
 
 Trong môi trường Development, nếu chưa có tài khoản mẫu:
@@ -97,3 +108,24 @@ Trong môi trường Development, nếu chưa có tài khoản mẫu:
 - Mật khẩu: `Admin@123`
 
 Chỉ dùng tài khoản này để phát triển local. Không dùng mật khẩu mặc định khi triển khai.
+---------------------------------------------------------
+
+cloudflared tunnel --url https://localhost:7058 --no-tls-verify
+----
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+$rng.GetBytes($bytes)
+$rng.Dispose()
+
+$verifyToken = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+dotnet user-secrets set "FacebookMessenger:VerifyToken" $verifyToken --project $project
+Set-Clipboard -Value $verifyToken
+Write-Host "Đã lưu mã và copy vào clipboard. Hãy dán vào ô 'Xác minh mã' trong Meta."
+
+-----
+$project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
+$tokenInput = Read-Host 'Dán Page Access Token mới' -AsSecureString
+$pageToken = [System.Net.NetworkCredential]::new('', $tokenInput).Password
+dotnet user-secrets set "FacebookMessenger:PageAccessToken" $pageToken --project $project
+Remove-Variable tokenInput, pageToken

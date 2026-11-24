@@ -21,9 +21,7 @@ namespace WebKhoaHoc.Controllers
         // GET: /KhoaHoc/ChiTiet/5
         public async Task<IActionResult> ChiTiet(int id)
         {
-            // Lấy khóa học kèm theo Danh mục, Giảng viên và toàn bộ Chương/Bài học
             var khoaHoc = await _context.KhoaHocs
-                .Where(k => k.TrangThai)
                 .Include(k => k.DanhMuc)
                 .Include(k => k.GiangVien)
                 .Include(k => k.ChuongHocs)
@@ -32,10 +30,27 @@ namespace WebKhoaHoc.Controllers
 
             if (khoaHoc == null) return NotFound();
 
+            if (!khoaHoc.TrangThai)
+            {
+                var user = await _userManager.GetUserAsync(User);
+                if (user == null)
+                {
+                    return NotFound();
+                }
+
+                var isAdmin = await _userManager.IsInRoleAsync(user, "Admin");
+                var isEnrolled = await _context.DangKyKhoaHocs
+                    .AnyAsync(enrollment => enrollment.UserId == user.Id && enrollment.KhoaHocId == id);
+                if (!isAdmin && !isEnrolled)
+                {
+                    return NotFound();
+                }
+            }
+
             // Lấy danh sách đánh giá
             var danhGias = await _context.DanhGias
                 .Include(d => d.User)
-                .Where(d => d.KhoaHocId == id && d.SoSao >= 1 && d.SoSao <= 5)
+                .Where(d => d.KhoaHocId == id && d.DaDuyet && d.SoSao >= 1 && d.SoSao <= 5)
                 .OrderByDescending(d => d.NgayDanhGia)
                 .ToListAsync();
             ViewBag.DanhGias = danhGias;

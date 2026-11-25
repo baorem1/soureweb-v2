@@ -177,6 +177,7 @@ namespace WebKhoaHoc.Controllers
             return View();
         }
 
+
         private static IQueryable<KhoaHoc> ApplyPriceFilter(IQueryable<KhoaHoc> query, string? priceFilter)
         {
             return priceFilter switch
@@ -242,6 +243,11 @@ namespace WebKhoaHoc.Controllers
                 "over199k" => "Khóa học trên 199K",
                 _ => "Khóa học ưu đãi nhiều"
             };
+        }
+
+        public IActionResult Privacy()
+        {
+            return View();
         }
     }
 }

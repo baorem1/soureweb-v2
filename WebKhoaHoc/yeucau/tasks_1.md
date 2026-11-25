@@ -1,0 +1,122 @@
+# Tasks: WebKhoaHoc
+
+> Danh sách việc theo thứ tự phụ thuộc, nhóm theo user story trong `spec.md`. `[x]` = đã làm theo file tổng hợp; `[ ]` = chưa làm. `[P]` = có thể làm song song. `[?]` = cần đối chiếu mã nguồn.
+
+## Giai đoạn 1. Nền tảng
+
+- [x] T001 Tạo giải pháp `WebKhoaHoc.slnx` ASP.NET Core MVC .NET 10
+- [x] T002 Tạo `AppDbContext`, kết nối SQL Server, cấu hình connection string / User Secrets
+- [x] T003 Cấu hình ASP.NET Core Identity (`ApplicationUser`, vai trò Admin)
+- [x] T004 Thêm đăng nhập Google
+- [x] T005 `Program.cs`: tự chạy `Database.MigrateAsync()` khi khởi động
+- [x] T006 `Program.cs`: seed danh mục, giảng viên, khóa học mẫu (2 chương, 6 bài), tài khoản mẫu
+- [x] T007 Thiết lập `wwwroot/css/site.css` với biến màu chung
+
+## Giai đoạn 2. Danh mục khóa học (US1, US2, US5)
+
+- [x] T010 Entity và migration: `KhoaHoc`, `ChuongHoc`, `BaiHoc`, danh mục, giảng viên
+- [x] T011 Trang chủ và tìm kiếm khóa học
+- [x] T012 Lọc theo danh mục, cấp độ, đánh giá (tag `.filter-nav` trong `Views/Home/Index.cshtml`)
+- [x] T013 Trang chi tiết khóa học
+- [x] T014 Đăng ký / đăng nhập, hồ sơ cá nhân
+- [x] T015 Đánh giá khóa học (`DanhGia`)
+
+## Giai đoạn 3. Bán hàng (US3)
+
+- [x] T020 Entity: `DonHang`, `ChiTietDonHang`, mã giảm giá
+- [x] T021 Giỏ hàng
+- [x] T022 Thanh toán MoMo
+- [x] T023 Thanh toán chuyển khoản
+- [x] T024 Dịch vụ email
+- [x] T025 Mục "khóa học đã mua" sau thanh toán
+
+## Giai đoạn 4. Học tập (US4)
+
+- [x] T030 Entity `DangKyKhoaHoc`, `TienDoHoc`
+- [x] T031 `HocTapController`: sắp bài theo thứ tự chương, bài
+- [x] T032 Học thử bài đầu tiên (cấu hình được)
+- [x] T033 Khóa bài sau cho tới khi hoàn thành bài trước
+- [x] T034 Máy chủ từ chối hoàn thành bài chưa mở
+- [x] T035 Chuyển sang bài kế tiếp sau khi hoàn thành
+- [x] T036 Hiển thị phần trăm tiến độ
+- [x] T037 Migration `AddLearningProgressUniqueIndexes` (unique đăng ký, unique tiến độ)
+
+## Giai đoạn 5. Admin (US7, US9, US10)
+
+- [x] T040 Dashboard: doanh thu, đơn hàng, học viên, đánh giá
+- [x] T041 Quản lý danh mục
+- [x] T042 Quản lý khóa học, chương, bài học
+- [x] T043 Quản lý giảng viên
+- [x] T044 Quản lý học viên
+- [x] T045 Quản lý hóa đơn
+- [x] T046 Quản lý mã giảm giá
+- [x] T047 Quản lý doanh thu
+- [x] T048 Quản lý hội thoại CSKH
+- [x] T049 Trang tiến độ `/Admin/HocVien/TienDo/{khoaHocId}` với biểu đồ và danh sách chi tiết
+
+## Giai đoạn 6. AI (US6, US8)
+
+- [x] T050 Entity `HoiThoai`, `TinNhan`, `KienThucAI`
+- [x] T051 Hỗ trợ khách hàng và hội thoại AI trên web
+- [ ] T052 [?] Phản hồi AI trên page Facebook
+- [ ] T053 [?] Phản hồi AI trên TikTok
+- [x] T054 `IAdminAgentService` + `AzureAdminAgentService`
+- [x] T055 Ô hỏi đáp trợ lý trên `Areas/Admin/Views/Dashboard/Index.cshtml`
+- [x] T056 Cấu hình Azure OpenAI bằng User Secrets; báo "chưa cấu hình" khi thiếu key
+
+## Giai đoạn 7. Việc còn lại: ưu tiên cao
+
+- [ ] T060 Kiểm thử toàn bộ luồng đăng ký, thanh toán, mở khóa bài học
+- [ ] T061 Test tự động cho `HocTapController`
+- [ ] T062 Kiểm tra dữ liệu trùng trước khi migrate unique index trên database cũ
+- [ ] T063 Gỡ secret thật khỏi `appsettings.json`
+- [ ] T064 Giới hạn dung lượng và loại tệp tải lên
+- [ ] T065 Kiểm tra quyền truy cập tài liệu của khóa học
+
+## Giai đoạn 8. Việc còn lại: ưu tiên trung bình
+
+- [ ] T070 [P] Nút bài trước / bài tiếp theo
+- [ ] T071 [P] Quiz sau mỗi chương
+- [ ] T072 [P] Chứng chỉ khi hoàn thành khóa học
+- [ ] T073 [P] Admin lọc tiến độ theo học viên và khóa học
+- [ ] T074 [P] Xuất báo cáo tiến độ ra Excel hoặc PDF
+- [ ] T075 Logging lỗi thanh toán và lỗi Agent
+
+## Giai đoạn 9. Nâng cấp agent
+
+- [ ] T080 Tách `AzureAdminAgentService` thành vòng lặp agent + `IAdminToolExecutor`
+- [ ] T081 Công cụ chỉ đọc: `get_revenue`, `get_top_courses`, `get_pending_conversations`
+- [ ] T082 Bảng `AgentAuditLog` và ghi log mỗi lần gọi công cụ
+- [ ] T083 Thêm công cụ `get_orders`, `get_student_progress`, `find_inactive_students`
+- [ ] T084 Cấp 2: soạn nháp email, trả lời CSKH, đề xuất mã giảm giá (Admin duyệt)
+- [ ] T085 Cấp 3: hành động có nút Xác nhận (tạo mã giảm giá, đóng/mở khóa học, gán hội thoại)
+
+## Giai đoạn 10. Triển khai thật
+
+- [ ] T090 Đổi mật khẩu tài khoản mẫu hoặc xóa chúng
+- [ ] T091 Đổi toàn bộ API key và secret dùng thử
+- [ ] T092 Kiểm tra HTTPS và cookie bảo mật
+- [ ] T093 Chuyển cấu hình Azure OpenAI sang biến môi trường hoặc Key Vault
+- [ ] T094 Sao lưu database
+- [ ] T095 Thiết lập CI/CD trên GitHub Actions
+
+## Giai đoạn 11. Luật trả lời cho AI (US11)
+
+- [x] T100 Đọc `SupportController`, xác định chỗ dựng prompt và gọi Azure OpenAI
+- [x] T101 Thêm entity `LuatAI`, `LuatAILichSu` vào `Models/` và `DbSet` trong `AppDbContext`
+- [x] T102 Tạo migration `AddLuatAI`, chạy thử trên database phát triển
+- [x] T103 Seed bộ luật mẫu trong `Program.cs` khi bảng trống
+- [x] T104 `ILuatAIService` + `LuatAIService`: CRUD, ghi lịch sử mỗi lần sửa, dựng đoạn luật cho prompt (sắp theo ưu tiên, giới hạn độ dài)
+- [x] T105 Khai báo luật an toàn cố định trong code (hằng số / lớp riêng), đứng đầu prompt
+- [x] T106 Sửa `SupportController` (hoặc tách `ISupportAiService`) để ghép luật an toàn + luật Admin + `KienThucAI` vào system prompt
+- [x] T107 `LuatAIController` (Admin, `[Authorize(Roles="Admin")]`, `[ValidateAntiForgeryToken]`): danh sách, tạo, sửa, bật/tắt, đổi thứ tự
+- [x] T108 View quản lý luật + xem trước prompt; thêm liên kết từ trang `ChamSocKhachHang/Index.cshtml`
+- [x] T109 Trang lịch sử sửa luật và nút khôi phục bản cũ
+- [x] T110 Kiểm thử build và rà soát luồng bật/tắt, prompt safety, prompt injection; checklist thủ công ghi trong `implement_1.md`
+- [x] T111 Kiểm tra quyền bằng `[Authorize(Roles="Admin")]` và anti-forgery trên các POST
+- [x] T112 Cập nhật `lsdoi.md` và `implement.md`
+## Phụ thuộc chính
+
+Giai đoạn 1 → 2 → 3 → 4 → 5 → 6; giai đoạn 7 và 10 chạy sau khi các chức năng ổn định; T080 → T081 → T082 → T083 → T084 → T085.
+
+Phụ thuộc: T100 → T101 → T102 → T103; T104, T105 → T106; T104 → T107 → T108 → T109; T106, T108 → T110, T111 → T112.

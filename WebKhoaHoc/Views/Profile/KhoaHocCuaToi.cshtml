@@ -1,4 +1,4 @@
-﻿@model IEnumerable<WebKhoaHoc.Models.DangKyKhoaHoc>
+@model IEnumerable<WebKhoaHoc.Models.DangKyKhoaHoc>
 @{
     ViewData["Title"] = "Khóa Học Của Tôi";
     var tienDos = ViewBag.TienDos as Dictionary<int, int>;
@@ -47,6 +47,13 @@
                                     <span><i class="fa-solid fa-forward me-1"></i> Tiếp tục học</span>
                                 }
                             </a>
+
+                            @if (phanTram == 100)
+                            {
+                                <a href="/ChungChi/Index?khoaHocId=@item.KhoaHocId" target="_blank" class="btn btn-outline-warning text-dark fw-bold w-100 mt-2">
+                                    <i class="fa-solid fa-award text-warning me-1"></i> Xem chứng nhận
+                                </a>
+                            }
                         </div>
                     </div>
                 </div>

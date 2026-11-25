@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
@@ -14,15 +14,18 @@ namespace WebKhoaHoc.Controllers
         private readonly AppDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IFacebookPagePostService _facebookPagePostService;
+        private readonly IChungChiService _chungChiService;
 
         public HocTapController(
             AppDbContext context,
             UserManager<ApplicationUser> userManager,
-            IFacebookPagePostService facebookPagePostService)
+            IFacebookPagePostService facebookPagePostService,
+            IChungChiService chungChiService)
         {
             _context = context;
             _userManager = userManager;
             _facebookPagePostService = facebookPagePostService;
+            _chungChiService = chungChiService;
         }
 
         // GET: /HocTap/Index/5 (5 là KhoaHocId)
@@ -171,14 +174,7 @@ namespace WebKhoaHoc.Controllers
             await _context.SaveChangesAsync();
             TempData["Success"] = "Đã đánh dấu hoàn thành bài học!";
 
-            // Tự động tìm bài tiếp theo để chuyển
-            var baiTiepTheo = allBai.SkipWhile(b => b.Id != baiHocId).Skip(1).FirstOrDefault();
-
-            if (baiTiepTheo != null)
-            {
-                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiTiepTheo.Id });
-            }
-
+            // Kiểm tra xem đã hoàn thành toàn bộ khóa học chưa để cấp chứng nhận (T144)
             if (allBai.Count > 0)
             {
                 var lessonIds = allBai.Select(lesson => lesson.Id).ToArray();
@@ -192,8 +188,25 @@ namespace WebKhoaHoc.Controllers
 
                 if (completedLessonIds == allBai.Count)
                 {
-                    await _facebookPagePostService.QueueGraduationPostAsync(khoaHoc!, user.Id);
+                    var chungChi = await _chungChiService.CapChungChiAsync(user.Id, khoaHocId);
+                    if (chungChi != null)
+                    {
+                        TempData["Success"] = "Chúc mừng bạn đã hoàn thành 100% khóa học và nhận được Chứng nhận!";
+                        TempData["ChungChiUrl"] = Url.Action("Index", "ChungChi", new { khoaHocId = khoaHocId });
+                    }
+                    else
+                    {
+                        await _facebookPagePostService.QueueGraduationPostAsync(khoaHoc!, user.Id);
+                    }
                 }
+            }
+
+            // Tự động tìm bài tiếp theo để chuyển
+            var baiTiepTheo = allBai.SkipWhile(b => b.Id != baiHocId).Skip(1).FirstOrDefault();
+
+            if (baiTiepTheo != null)
+            {
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiTiepTheo.Id });
             }
 
             return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiHocId });

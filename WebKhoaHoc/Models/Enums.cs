@@ -36,4 +36,10 @@ namespace WebKhoaHoc.Models
         CanNhanVien = 1,   // AI chuyển cho nhân viên xử lý
         DaDong = 2
     }
+
+    public enum TrangThaiChungChi
+    {
+        HieuLuc = 1,
+        ThuHoi = 2
+    }
 }

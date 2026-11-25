@@ -80,3 +80,56 @@ Bảo mật: `[Authorize(Roles="Admin")]` + `[ValidateAntiForgeryToken]`, kiểm
 | Prompt injection từ tin nhắn khách | Công cụ ghi luôn cần người xác nhận |
 | Phụ thuộc API Facebook/TikTok | Kiểm tra quyền và điều kiện nền tảng sớm |
 | Tải lên tệp độc hại | Giới hạn loại và dung lượng |
+
+## 9. Chức năng: Chứng nhận hoàn thành khóa học (US13)
+
+**Mục tiêu:** Tự động cấp chứng nhận khi học viên hoàn thành 100% bài; xem, in, xác thực; Admin quản lý và thu hồi.
+
+**Luồng**
+Học viên hoàn thành bài cuối → `HocTapController` xác nhận đủ 100% → `IChungChiService.CapChungChiAsync` tạo bản ghi (nếu chưa có) → học viên mở trang chứng nhận → người ngoài xác thực bằng mã.
+
+**Dữ liệu**
+- Bảng mới `ChungChi`: `Id`, `MaChungChi`, `UserId`, `KhoaHocId`, `TenHocVien` (bản sao lúc cấp), `TenKhoaHoc` (bản sao lúc cấp), `NgayHoanThanh`, `NgayCap`, `TrangThai` (HieuLuc / ThuHoi), `LyDoThuHoi`, `NgayThuHoi`.
+- **Unique (`UserId`, `KhoaHocId`)** và **unique `MaChungChi`**.
+- Lưu bản sao tên học viên và tên khóa học để chứng nhận không đổi khi sửa dữ liệu gốc.
+- Migration dự kiến: `AddChungChi`. Bảng mới nên không cần kiểm tra dữ liệu trùng. Học viên đã hoàn thành trước khi có chức năng này cần một bước cấp bổ sung (xem task T147).
+
+**Mã chứng nhận:** dạng `WKH-<năm>-<số thứ tự 6 chữ số>` hoặc chuỗi ngẫu nhiên khó đoán. Nên dùng chuỗi ngẫu nhiên khó đoán thay vì số tăng dần, để người ngoài không dò được chứng nhận của người khác `[CẦN XÁC NHẬN]`.
+
+**Thành phần code**
+| Lớp | Thêm / sửa | Việc |
+| --- | --- | --- |
+| Model | `Models/ChungChi.cs`, `ChungChiViewModel.cs` | Entity, enum trạng thái, ViewModel |
+| Data | `AppDbContext` | `DbSet`, hai unique index |
+| Service | `Services/IChungChiService.cs`, `ChungChiService.cs` | Cấp (idempotent), sinh mã, lấy chứng nhận, xác thực, thu hồi |
+| Điểm kích hoạt | `HocTapController` (nơi đánh dấu hoàn thành bài) | Sau khi hoàn thành bài, nếu đủ 100% thì gọi cấp chứng nhận |
+| Controller (người dùng) | `Controllers/ChungChiController.cs` | `Index/{khoaHocId}` xem của mình; `XacThuc/{ma}` công khai |
+| View | `Views/ChungChi/Index.cshtml` (mẫu A4 đã thiết kế), `XacThuc.cshtml` | Chứng nhận và trang xác thực |
+| Controller (Admin) | `Areas/Admin/Controllers/ChungChiController.cs` | Danh sách, tìm theo mã hoặc tên, thu hồi |
+| View (Admin) | `Areas/Admin/Views/ChungChi/` | Giao diện quản lý |
+| Giao diện học viên | Trang khóa học đã mua | Nút "Xem chứng nhận" khi đã hoàn thành 100% |
+
+**Quyết định**
+| Chủ đề | Quyết định | Lý do |
+| --- | --- | --- |
+| Thời điểm cấp | Tự động khi máy chủ xác nhận 100% | Constitution 3.1: không tin giao diện |
+| Chống cấp trùng | Unique (`UserId`, `KhoaHocId`) + kiểm tra trước khi tạo | Hoàn thành nhiều lần hoặc gọi lặp không tạo bản mới |
+| Nội dung chứng nhận | Lưu bản sao tên lúc cấp | Chứng nhận không đổi theo dữ liệu gốc |
+| In và PDF | Dùng in của trình duyệt (Lưu thành PDF) | Đơn giản, không thêm thư viện; xuất PDF phía máy chủ để sau |
+| Xác thực công khai | Trang chỉ đọc, chỉ tên, khóa học, ngày, trạng thái | Quyền riêng tư |
+| Thu hồi | Đổi trạng thái, không xóa bản ghi | Giữ lịch sử, trang xác thực báo "không còn hiệu lực" |
+
+**Bảo mật và quyền:** `[Authorize]` cho trang xem của học viên và kiểm tra chủ sở hữu (`UserId`); Admin dùng `[Authorize(Roles = "Admin")]` và `[ValidateAntiForgeryToken]` cho thu hồi; trang `XacThuc` cho phép ẩn danh nhưng giới hạn tốc độ dò mã nếu cần.
+
+**Rủi ro**
+| Rủi ro | Giảm thiểu |
+| --- | --- |
+| Dò mã để xem chứng nhận người khác | Mã ngẫu nhiên khó đoán; trang xác thực chỉ hiện tối thiểu |
+| Cấp nhầm khi tiến độ tính sai | Tính 100% ở máy chủ từ `TienDoHoc`, có kiểm thử |
+| Học viên đổi tên sau khi cấp, chứng nhận lệch | Lưu bản sao tên lúc cấp |
+| Học viên hoàn thành trước khi có chức năng | Task cấp bổ sung cho học viên cũ |
+| Lộ thông tin cá nhân | Không đưa email, số điện thoại lên chứng nhận hay trang xác thực |
+
+**Liên kết với chức năng khác:** sự kiện cấp chứng nhận là điểm kích hoạt "học viên hoàn thành khóa học" của US12 (bài đăng fanpage), chỉ khi học viên đã đồng ý chia sẻ.
+
+**Kiểm tra theo constitution:** 3.1 (kiểm tra ở máy chủ), 3.2 (unique index), 3.3 (quyền truy cập), 2.2 (tách lớp).

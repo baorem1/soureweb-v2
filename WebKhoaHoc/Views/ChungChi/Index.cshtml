@@ -1,0 +1,148 @@
+@model WebKhoaHoc.Models.ChungChiViewModel
+@{
+    // Trang chứng nhận độc lập, không dùng _Layout để in đúng khổ A4 ngang.
+    Layout = null;
+    ViewData["Title"] = "Chứng nhận hoàn thành khóa học";
+    bool daThuHoi = Model.TrangThai == WebKhoaHoc.Models.TrangThaiChungChi.ThuHoi;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@ViewData["Title"] - @Model.TenHocVien</title>
+<style>
+  @@page { size: A4 landscape; margin: 0; }
+  :root {
+    --ink: #172b4d;
+    --muted: #526173;
+    --gold: #a77c2a;
+    --gold-soft: #d9bd7a;
+    --paper: #fffdf7;
+    --danger: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #e9edf3; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 24px 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .toolbar { width: 297mm; max-width: 95%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-family: system-ui, -apple-system, sans-serif; }
+  .toolbar-actions { display: flex; gap: 8px; }
+  .toolbar button, .toolbar a { padding: 8px 16px; border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; border-radius: 6px; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; font-weight: 500; }
+  .toolbar a.btn-secondary { background: #64748b; border-color: #64748b; }
+  .toolbar a.btn-outline { background: #fff; color: #1d4ed8; border-color: #1d4ed8; }
+  .revoked-alert { background: #fef2f2; border: 1px solid #f87171; color: #991b1b; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+  .cert {
+    width: 297mm; height: 210mm; background: var(--paper);
+    position: relative; padding: 14mm; color: var(--ink);
+    font-family: "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+    overflow: hidden;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+  }
+  .frame-outer { position: absolute; inset: 8mm; border: 2.2mm solid var(--gold); }
+  .frame-inner { position: absolute; inset: 13.5mm; border: 0.4mm solid var(--gold-soft); }
+  .corner { position: absolute; width: 16mm; height: 16mm; border: 0.6mm solid var(--gold); background: var(--paper); }
+  .corner.tl { top: 5.5mm; left: 5.5mm; } .corner.tr { top: 5.5mm; right: 5.5mm; }
+  .corner.bl { bottom: 5.5mm; left: 5.5mm; } .corner.br { bottom: 5.5mm; right: 5.5mm; }
+  .content { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8mm 20mm 4mm; }
+  .brand { font-size: 17pt; letter-spacing: 0.2em; color: var(--gold); font-weight: 700; }
+  h1 { margin: 6mm 0 0; font-size: 34pt; letter-spacing: 0.08em; font-weight: 700; text-transform: uppercase; }
+  .sub { margin-top: 2mm; font-size: 15pt; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); }
+  .divider { width: 70mm; height: 0.6mm; background: linear-gradient(90deg, transparent, var(--gold), transparent); margin: 5mm 0 6mm; }
+  .lead { font-size: 14pt; color: var(--muted); font-style: italic; }
+  .field { display: inline-block; min-width: 150mm; max-width: 235mm; min-height: 14mm; border-bottom: 0.5mm solid var(--ink); }
+  .field.name { margin-top: 3mm; font-size: 28pt; font-style: italic; font-weight: 700; line-height: 14mm; padding: 0 6mm; }
+  .field.course { margin-top: 2mm; font-size: 20pt; font-weight: 700; line-height: 12mm; min-height: 12mm; padding: 0 6mm; text-transform: uppercase; }
+  .mid { margin-top: 5mm; font-size: 13.5pt; color: var(--muted); font-style: italic; }
+  .spacer { flex: 1; }
+  .footer { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 6mm; }
+  .col { width: 80mm; text-align: center; font-size: 11pt; color: var(--muted); }
+  .col .line { border-bottom: 0.4mm solid var(--ink); min-height: 10mm; line-height: 10mm; color: var(--ink); font-size: 13pt; font-weight: 700; }
+  .col .label { margin-top: 1.5mm; }
+  .seal { width: 30mm; height: 30mm; border-radius: 50%; border: 0.8mm solid var(--gold); overflow: hidden; background: #051430; }
+  .seal img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .code { margin-top: 5mm; font-size: 10pt; color: var(--muted); letter-spacing: 0.06em; }
+  .code .field-inline { display: inline-block; min-width: 44mm; border-bottom: 0.3mm solid var(--muted); color: var(--ink); font-weight: 700; }
+  .revoked-watermark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-25deg);
+    font-size: 40pt;
+    font-weight: 900;
+    color: rgba(220, 38, 38, 0.4);
+    border: 3.5mm solid rgba(220, 38, 38, 0.4);
+    padding: 6mm 18mm;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    pointer-events: none;
+    z-index: 50;
+    text-align: center;
+    border-radius: 4mm;
+  }
+  .revoked-watermark small { display: block; font-size: 13pt; font-weight: 600; letter-spacing: normal; margin-top: 3mm; }
+  @@media print {
+    html, body { background: none; }
+    body { padding: 0; display: block; }
+    .toolbar { display: none !important; }
+    .cert { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div>
+    @if (daThuHoi)
+    {
+      <div class="revoked-alert">⚠️ Chứng nhận này đã bị thu hồi: @Model.LyDoThuHoi</div>
+    }
+  </div>
+  <div class="toolbar-actions">
+    <a href="/Profile/KhoaHocCuaToi" class="btn-secondary">Quay lại</a>
+    <a href="/ChungChi/XacThuc?ma=@Model.MaChungChi" target="_blank" class="btn-outline">Tra cứu xác thực</a>
+    <button type="button" onclick="window.print()">In / Lưu PDF</button>
+  </div>
+</div>
+
+<div class="cert">
+  <div class="frame-outer"></div>
+  <div class="frame-inner"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  @if (daThuHoi)
+  {
+    <div class="revoked-watermark">
+      ĐÃ THU HỒI
+      <small>Lý do: @Model.LyDoThuHoi</small>
+    </div>
+  }
+
+  <div class="content">
+    <div class="brand">SPACEX - VNEDU</div>
+    <h1>Chứng nhận</h1>
+    <div class="sub">Hoàn thành khóa học</div>
+    <div class="divider"></div>
+
+    <div class="lead">Chứng nhận rằng</div>
+    <div class="field name">@Model.TenHocVien</div>
+
+    <div class="mid">đã hoàn thành toàn bộ chương trình của khóa học</div>
+    <div class="field course">@Model.TenKhoaHoc</div>
+
+    <div class="spacer"></div>
+
+    <div class="footer">
+      <div class="col">
+        <div class="line">@Model.NgayHoanThanh.ToString("dd/MM/yyyy")</div>
+        <div class="label">Ngày hoàn thành</div>
+      </div>
+      <div class="seal"><img src="~/uploads/avatars/avt.png" alt="spaceX-VNedu"></div>
+      <div class="col">
+        <div class="line">spaceX-VN Education</div>
+        <div class="label">Đại diện đơn vị đào tạo</div>
+      </div>
+    </div>
+    <div class="code">Mã chứng nhận: <span class="field-inline">@Model.MaChungChi</span></div>
+  </div>
+</div>
+</body>
+</html>

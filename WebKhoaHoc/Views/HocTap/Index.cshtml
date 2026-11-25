@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Học Tập";
     var khoaHoc = ViewBag.KhoaHoc as WebKhoaHoc.Models.KhoaHoc;
     var currentBaiHoc = ViewBag.CurrentBaiHoc as WebKhoaHoc.Models.BaiHoc;
@@ -70,6 +70,38 @@
             <small class="text-muted">Giảng viên: @khoaHoc?.GiangVien?.HoTen</small>
         </div>
     </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 mb-4 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i> @TempData["Success"]
+            @if (TempData["ChungChiUrl"] != null)
+            {
+                <div class="mt-2">
+                    <a href="@TempData["ChungChiUrl"]" class="btn btn-warning btn-sm fw-bold text-dark" target="_blank">
+                        <i class="bi bi-award-fill me-1"></i> Xem Chứng Nhận Của Bạn
+                    </a>
+                </div>
+            }
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (daMua && phanTram == 100)
+    {
+        <div class="alert alert-warning border-0 shadow-sm rounded-4 d-flex align-items-center justify-content-between p-3 mb-4 flex-wrap gap-2">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-award-fill text-warning fs-2 me-3"></i>
+                <div>
+                    <h6 class="fw-bold mb-0 text-dark">Chúc mừng! Bạn đã hoàn thành 100% khóa học.</h6>
+                    <small class="text-muted">Chứng nhận đã sẵn sàng. Bạn có thể xem hoặc in lưu trữ bất cứ lúc nào.</small>
+                </div>
+            </div>
+            <a href="/ChungChi/Index?khoaHocId=@khoaHoc?.Id" class="btn btn-primary fw-bold px-3 py-2" target="_blank">
+                <i class="bi bi-patch-check-fill me-1"></i> Xem chứng nhận
+            </a>
+        </div>
+    }
 
     <!-- THANH TIẾN ĐỘ -->
     @if (daMua)

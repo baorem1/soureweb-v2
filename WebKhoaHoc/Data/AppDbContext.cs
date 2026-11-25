@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Models;
 
@@ -12,6 +12,7 @@ namespace WebKhoaHoc.Data
         public DbSet<ApplicationUser> ApplicationUsers { get; set; }
         public DbSet<BaiHoc> BaiHocs { get; set; }
         public DbSet<CauHinhKenh> CauHinhKenhs { get; set; }
+        public DbSet<ChungChi> ChungChis { get; set; }
         public DbSet<ChuongHoc> ChuongHocs { get; set; }
         public DbSet<DangKyKhoaHoc> DangKyKhoaHocs { get; set; }
         public DbSet<DanhGia> DanhGias { get; set; }
@@ -72,6 +73,14 @@ namespace WebKhoaHoc.Data
 
             builder.Entity<TienDoHoc>()
                 .HasIndex(t => new { t.UserId, t.BaiHocId })
+                .IsUnique();
+
+            builder.Entity<ChungChi>()
+                .HasIndex(c => new { c.UserId, c.KhoaHocId })
+                .IsUnique();
+
+            builder.Entity<ChungChi>()
+                .HasIndex(c => c.MaChungChi)
                 .IsUnique();
 
             builder.Entity<FacebookPagePost>()

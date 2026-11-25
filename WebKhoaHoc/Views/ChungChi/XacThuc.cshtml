@@ -1,0 +1,150 @@
+@model WebKhoaHoc.Models.XacThucChungChiViewModel
+@{
+    ViewData["Title"] = "Tra Cứu & Xác Thực Chứng Nhận";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Header Section -->
+            <div class="text-center mb-5">
+                <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-circle mb-3" style="width: 72px; height: 72px;">
+                    <i class="fa-solid fa-certificate fs-1"></i>
+                </div>
+                <h2 class="fw-bold text-dark mb-2">Tra Cứu & Xác Thực Chứng Nhận</h2>
+                <p class="text-muted">Nhập mã chứng nhận để kiểm tra tính hợp lệ và thông tin tốt nghiệp khóa học trực tuyến tại spaceX-VN.</p>
+            </div>
+
+            <!-- Form Tra Cứu -->
+            <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+                <form method="get" asp-action="XacThuc" class="row g-2">
+                    <div class="col-sm-9">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="fa-solid fa-qrcode"></i></span>
+                            <input type="text" name="ma" value="@Model.MaTraCuu" class="form-control border-start-0 ps-0" placeholder="Ví dụ: WKH-2026-A1B2C3" required autofocus />
+                        </div>
+                    </div>
+                    <div class="col-sm-3">
+                        <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold">
+                            <i class="fa-solid fa-magnifying-glass me-1"></i> Tra cứu
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Kết Quả Tra Cứu -->
+            @if (Model.DaTimKiem)
+            {
+                if (Model.TimThay)
+                {
+                    if (Model.TrangThai == WebKhoaHoc.Models.TrangThaiChungChi.HieuLuc)
+                    {
+                        <!-- HỢP LỆ -->
+                        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 border-top border-4 border-success">
+                            <div class="card-body p-4 p-md-5">
+                                <div class="d-flex align-items-center mb-4">
+                                    <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 54px; height: 54px;">
+                                        <i class="fa-solid fa-circle-check fs-2"></i>
+                                    </div>
+                                    <div>
+                                        <span class="badge bg-success bg-opacity-10 text-success fw-bold px-3 py-2 rounded-pill mb-1">
+                                            <i class="fa-solid fa-shield-check me-1"></i> CHỨNG NHẬN HỢP LỆ
+                                        </span>
+                                        <h5 class="fw-bold text-dark mb-0">Hệ thống xác nhận chứng nhận này là chính thức</h5>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-borderless mb-0">
+                                        <tbody>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3" style="width: 35%;"><i class="fa-solid fa-user-graduate me-2 text-primary"></i>Học viên:</td>
+                                                <td class="fw-bold fs-5 text-dark py-3">@Model.TenHocVien</td>
+                                            </tr>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3"><i class="fa-solid fa-book-open me-2 text-primary"></i>Khóa học:</td>
+                                                <td class="fw-bold text-dark py-3">@Model.TenKhoaHoc</td>
+                                            </tr>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3"><i class="fa-solid fa-hashtag me-2 text-primary"></i>Mã chứng nhận:</td>
+                                                <td class="fw-bold text-primary py-3"><code>@Model.MaChungChi</code></td>
+                                            </tr>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3"><i class="fa-solid fa-calendar-check me-2 text-primary"></i>Ngày hoàn thành:</td>
+                                                <td class="fw-semibold text-dark py-3">@Model.NgayHoanThanh.ToString("dd/MM/yyyy")</td>
+                                            </tr>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3"><i class="fa-solid fa-calendar-plus me-2 text-primary"></i>Ngày cấp:</td>
+                                                <td class="fw-semibold text-dark py-3">@Model.NgayCap.ToString("dd/MM/yyyy")</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="text-muted py-3"><i class="fa-solid fa-building me-2 text-primary"></i>Đơn vị cấp:</td>
+                                                <td class="fw-semibold text-dark py-3">spaceX-VN Education Platform</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <!-- ĐÃ THU HỒI -->
+                        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 border-top border-4 border-danger">
+                            <div class="card-body p-4 p-md-5">
+                                <div class="d-flex align-items-center mb-4">
+                                    <div class="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 54px; height: 54px;">
+                                        <i class="fa-solid fa-triangle-exclamation fs-2"></i>
+                                    </div>
+                                    <div>
+                                        <span class="badge bg-danger bg-opacity-10 text-danger fw-bold px-3 py-2 rounded-pill mb-1">
+                                            <i class="fa-solid fa-ban me-1"></i> KHÔNG CÒN HIỆU LỰC
+                                        </span>
+                                        <h5 class="fw-bold text-danger mb-0">Chứng nhận này đã bị thu hồi bởi quản trị viên</h5>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-borderless mb-0">
+                                        <tbody>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3" style="width: 35%;">Học viên:</td>
+                                                <td class="fw-bold fs-5 text-dark py-3">@Model.TenHocVien</td>
+                                            </tr>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3">Khóa học:</td>
+                                                <td class="fw-bold text-dark py-3">@Model.TenKhoaHoc</td>
+                                            </tr>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3">Mã chứng nhận:</td>
+                                                <td class="fw-bold py-3"><code>@Model.MaChungChi</code></td>
+                                            </tr>
+                                            <tr class="border-bottom">
+                                                <td class="text-muted py-3">Ngày thu hồi:</td>
+                                                <td class="fw-semibold text-danger py-3">@(Model.NgayThuHoi.HasValue ? Model.NgayThuHoi.Value.ToString("dd/MM/yyyy") : "N/A")</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="text-muted py-3">Lý do thu hồi:</td>
+                                                <td class="fw-semibold text-danger py-3">@(string.IsNullOrWhiteSpace(Model.LyDoThuHoi) ? "Không có lý do cụ thể" : Model.LyDoThuHoi)</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <!-- KHÔNG TÌM THẤY -->
+                    <div class="alert alert-danger border-0 shadow-sm rounded-4 p-4 text-center">
+                        <i class="fa-solid fa-circle-xmark fs-1 text-danger mb-3 d-block"></i>
+                        <h5 class="fw-bold text-danger mb-2">Không tìm thấy chứng nhận</h5>
+                        <p class="text-muted mb-0">Mã chứng nhận <strong>@Model.MaTraCuu</strong> không tồn tại trong hệ thống spaceX-VN. Vui lòng kiểm tra lại tính chính xác của mã chứng nhận.</p>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+

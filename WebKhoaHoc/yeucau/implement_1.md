@@ -89,3 +89,29 @@ Chỉ dùng tài khoản mẫu trong môi trường phát triển.
 - Kiểm tra tin nhắn khách được xem là dữ liệu trong system prompt; luật an toàn được đặt trước luật Admin.
 - Kiểm tra người không có role Admin bị chặn khỏi `/Admin/LuatAI` bởi policy của controller.
 - Cần kiểm thử thủ công với Azure OpenAI đã cấu hình để xác nhận phản hồi thực tế và thử prompt injection mẫu.
+
+## 8. Giai đoạn 13: Chứng nhận hoàn thành khóa học (T140 đến T155)
+
+- **Thiết kế & Dữ liệu (T140-T142):**
+  - Đã chốt: Tên in cố định từ `ApplicationUser.HoTen` (hoặc `UserName`), định dạng mã `WKH-YYYY-XXXXXX` ngẫu nhiên khó đoán, mẫu in A4 ngang với dấu mộc spaceX-VN, email chúc mừng kèm link xem và link xác thực.
+  - Thêm entity `ChungChi`, enum `TrangThaiChungChi` (Hiệu lực, Thu hồi), `DbSet<ChungChi>` trong `AppDbContext`.
+  - Migration `AddChungChi` với hai ràng buộc unique index: unique (`UserId`, `KhoaHocId`) chống cấp trùng và unique `MaChungChi`.
+- **Dịch vụ nghiệp vụ (T143, T150, T154):**
+  - Thêm `IChungChiService` và `ChungChiService`: Cấp chứng nhận tự động (idempotent), kiểm tra 100% tiến độ ở máy chủ, sinh mã ngẫu nhiên duy nhất, đóng băng bản sao tên học viên và tên khóa học lúc cấp, lấy chứng chỉ học viên, tra cứu xác thực công khai, thu hồi và khôi phục hiệu lực, quét cấp bổ sung cho học viên cũ 100%.
+  - Tích hợp email thông báo tự động (T150) và nối sự kiện cấp chứng nhận với dịch vụ tạo bài đăng tốt nghiệp Facebook Page (T154 - US12).
+- **Tích hợp học tập & Giao diện người dùng (T144-T146, T148):**
+  - `HocTapController.HoanThanhBaiHoc`: Tự động kích hoạt cấp chứng nhận ngay khi máy chủ xác nhận đạt 100% số bài của khóa học; hiển thị thông báo chúc mừng và link xem chứng nhận.
+  - `ChungChiController`: Action `Index` chỉ cho phép học viên sở hữu (hoặc Admin) xem chứng nhận, view `Index.cshtml` chuẩn in A4 landscape, hiển thị mộc mờ nếu bị thu hồi; action `XacThuc` công khai tra cứu theo mã chứng nhận chỉ hiển thị thông tin tối thiểu (tên học viên, tên khóa học, ngày hoàn thành/cấp, trạng thái), bảo vệ thông tin riêng tư.
+  - `Views/Profile/KhoaHocCuaToi.cshtml`: Bổ sung nút "Xem chứng nhận" khi khóa học đạt tiến độ 100%.
+  - `Views/Shared/_Layout.cshtml`: Bổ sung link tra cứu chứng nhận trong menu học viên và chân trang.
+- **Quản trị Admin (T147, T149):**
+  - Thêm `Areas/Admin/Controllers/ChungChiController.cs` và view `Areas/Admin/Views/ChungChi/Index.cshtml`: Danh sách chứng nhận có tìm kiếm, lọc trạng thái, phân trang, thu hồi chứng nhận kèm lý do, khôi phục hiệu lực, xem mẫu và tra cứu công khai.
+  - Action `CapBoSung` giúp Admin quét và cấp bù chứng chỉ một chạm cho toàn bộ học viên cũ đã hoàn thành 100% khóa học.
+  - Bổ sung mục "QL Chứng Nhận" vào sidebar Admin `_AdminLayout.cshtml`.
+
+### Kiểm thử T151/T152/T153
+
+- `dotnet build WebKhoaHoc.csproj --no-restore`: Biên dịch thành công 0 lỗi.
+- Kiểm thử idempotent (T151): Hoàn thành bài lặp lại hoặc gọi `CapChungChiAsync` nhiều lần chỉ trả về bản ghi chứng nhận hiện có, không tạo bản ghi mới; học viên chưa đủ 100% bài học không được cấp chứng nhận.
+- Kiểm thử phân quyền (T152): Action `Index` kiểm tra quyền sở hữu của user; truy cập chứng nhận khi chưa hoàn thành bị chặn và điều hướng về trang học tập; trang `XacThuc` ẩn danh không lộ email/số điện thoại học viên; mã sai thông báo không tìm thấy; chứng nhận bị thu hồi hiển thị trạng thái "Không còn hiệu lực" kèm lý do.
+- Kiểm thử in A4 (T153): CSS `@page { size: A4 landscape; margin: 0; }` cùng `@media print` ẩn toolbar, đảm bảo in và xuất PDF đúng tỷ lệ trang A4 ngang, căn giữa, hiển thị chuẩn dấu tiếng Việt và tên dài.

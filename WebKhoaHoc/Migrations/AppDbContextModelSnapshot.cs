@@ -354,6 +354,65 @@ namespace WebKhoaHoc.Migrations
                     b.ToTable("ChiTietDonHangs");
                 });
 
+            modelBuilder.Entity("WebKhoaHoc.Models.ChungChi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("KhoaHocId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LyDoThuHoi")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("MaChungChi")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("NgayCap")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NgayHoanThanh")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("NgayThuHoi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TenHocVien")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("TenKhoaHoc")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KhoaHocId");
+
+                    b.HasIndex("MaChungChi")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "KhoaHocId")
+                        .IsUnique();
+
+                    b.ToTable("ChungChis");
+                });
+
             modelBuilder.Entity("WebKhoaHoc.Models.ChuongHoc", b =>
                 {
                     b.Property<int>("Id")
@@ -1187,6 +1246,25 @@ namespace WebKhoaHoc.Migrations
                     b.Navigation("DonHang");
 
                     b.Navigation("KhoaHoc");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.ChungChi", b =>
+                {
+                    b.HasOne("WebKhoaHoc.Models.KhoaHoc", "KhoaHoc")
+                        .WithMany()
+                        .HasForeignKey("KhoaHocId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("WebKhoaHoc.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("KhoaHoc");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("WebKhoaHoc.Models.ChuongHoc", b =>

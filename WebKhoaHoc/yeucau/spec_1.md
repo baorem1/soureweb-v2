@@ -92,3 +92,13 @@ Trang `/Admin/HocVien/TienDo/{khoaHocId}` hiển thị: tổng học viên, tổ
 2. AI quyết định khi nào chuyển hội thoại cho nhân viên?
 3. Mã giảm giá áp theo khóa học, theo đơn hay theo thời gian?
 4. Có hoàn tiền / thu hồi quyền học khi hủy đơn không?
+1. 
+### US13. Chứng nhận hoàn thành khóa học
+- Khi học viên hoàn thành 100% bài học của khóa, hệ thống **tự động cấp** chứng nhận.
+- Chứng nhận có: tên học viên, tên khóa học, ngày hoàn thành, mã chứng nhận duy nhất, theo mẫu A4 ngang đã thiết kế.
+- Học viên xem chứng nhận trong mục khóa học đã mua, in hoặc lưu PDF.
+- Mỗi học viên chỉ có một chứng nhận cho mỗi khóa học; hoàn thành lại không tạo bản mới.
+- Chứng nhận đã cấp **giữ nguyên** nội dung dù sau đó đổi tên khóa học hoặc đổi tên tài khoản.
+- Ai có mã chứng nhận có thể vào trang xác thực công khai để biết chứng nhận có thật không; trang chỉ hiển thị tên học viên, tên khóa học, ngày hoàn thành và trạng thái, không hiển thị email hay thông tin liên hệ.
+- Admin xem danh sách chứng nhận đã cấp và có thể **thu hồi** (kèm lý do); chứng nhận bị thu hồi hiển thị "không còn hiệu lực" ở trang xác thực.
+- Học viên chưa hoàn thành khóa, hoặc chưa mua khóa, không xem được chứng nhận của khóa đó.

@@ -120,3 +120,24 @@
 Giai đoạn 1 → 2 → 3 → 4 → 5 → 6; giai đoạn 7 và 10 chạy sau khi các chức năng ổn định; T080 → T081 → T082 → T083 → T084 → T085.
 
 Phụ thuộc: T100 → T101 → T102 → T103; T104, T105 → T106; T104 → T107 → T108 → T109; T106, T108 → T110, T111 → T112.
+
+## Giai đoạn 13. Chứng nhận hoàn thành (US13)
+
+- [x] T140 Chốt các câu hỏi mở: nguồn tên in trên chứng nhận, dạng mã, chữ ký, email thông báo
+- [x] T141 Entity `ChungChi` + enum trạng thái + `DbSet` trong `AppDbContext`
+- [x] T142 Migration `AddChungChi` (unique `UserId`+`KhoaHocId`, unique `MaChungChi`)
+- [x] T143 `IChungChiService` + `ChungChiService`: cấp (idempotent), sinh mã, lấy, xác thực, thu hồi
+- [x] T144 Gắn vào `HocTapController`: sau khi hoàn thành bài, nếu đủ 100% thì cấp chứng nhận
+- [x] T145 `Controllers/ChungChiController.cs`: `Index/{khoaHocId}` (chỉ chủ sở hữu) và `XacThuc/{ma}` (công khai)
+- [x] T146 Chép mẫu `ChungChi.cshtml` vào `Views/ChungChi/Index.cshtml`, nối `ChungChiViewModel`; thêm view `XacThuc.cshtml`
+- [x] T147 Cấp bổ sung chứng nhận cho học viên đã hoàn thành 100% trước khi có chức năng (script hoặc nút Admin chạy một lần)
+- [x] T148 Nút "Xem chứng nhận" trên trang khóa học đã mua khi đạt 100%
+- [x] T149 `Areas/Admin/Controllers/ChungChiController.cs` + view: danh sách, tìm, thu hồi kèm lý do
+- [x] T150 [P] Email thông báo kèm đường dẫn chứng nhận (nếu chọn ở T140)
+- [x] T151 Kiểm thử: hoàn thành bài cuối thì có chứng nhận; hoàn thành lặp không tạo bản mới; chưa đủ 100% không có chứng nhận
+- [x] T152 Kiểm thử quyền: người khác không xem được chứng nhận của mình; trang xác thực chỉ hiện thông tin tối thiểu; mã sai báo không tìm thấy; chứng nhận thu hồi báo không còn hiệu lực
+- [x] T153 Kiểm thử in: chứng nhận in đúng A4 ngang, chữ tiếng Việt có dấu, tên dài vẫn vừa khung
+- [x] T154 Nối với US12: sự kiện cấp chứng nhận tạo bản nháp bài fanpage (nếu học viên đồng ý)
+- [x] T155 Cập nhật `lsdoi.md` và `yeucau/implement.md`
+
+Phụ thuộc: T140 → T141 → T142 → T143 → T144 → T145 → T146 → T148; T143 → T147; T143 → T149; T144 → T151; T145, T149 → T152; T146 → T153; T144 → T154 (sau khi có T129); T151, T152, T153 → T155.

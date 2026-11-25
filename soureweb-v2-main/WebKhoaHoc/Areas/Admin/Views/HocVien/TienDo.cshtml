@@ -1,0 +1,74 @@
+﻿@model WebKhoaHoc.Models.ViewModels.AdminProgressViewModel
+@{
+    ViewData["Title"] = "Tiến Độ Học Viên";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-bold text-dark mb-1">Tiến Độ: @Model.CourseName</h3>
+    </div>
+    <a href="/Admin/HocVien" class="btn btn-outline-secondary rounded-pill fw-bold px-4">Quay Lại</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card border-0 shadow-sm rounded-4 p-3"><small class="text-muted">Tổng học viên</small><h3 class="fw-bold mb-0">@Model.TotalStudents</h3></div></div>
+    <div class="col-md-3"><div class="card border-0 shadow-sm rounded-4 p-3"><small class="text-muted">Tổng số bài</small><h3 class="fw-bold mb-0">@Model.TotalLessons</h3></div></div>
+    <div class="col-md-3"><div class="card border-0 shadow-sm rounded-4 p-3"><small class="text-muted">Hoàn thành khóa học</small><h3 class="fw-bold text-success mb-0">@Model.CompletedStudents</h3></div></div>
+    <div class="col-md-3"><div class="card border-0 shadow-sm rounded-4 p-3"><small class="text-muted">Tiến độ trung bình</small><h3 class="fw-bold text-primary mb-0">@Model.AverageProgress%</h3></div></div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+    <h5 class="fw-bold mb-3">Biểu đồ tiến độ học viên</h5>
+    <div style="height: 280px;"><canvas id="studentProgressChart"></canvas></div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr><th>Học Viên</th>
+                    <th>Email</th>
+                    <th>Số bài đã học</th>
+                    <th>Tổng số bài</th>
+                    <th>Bài học gần nhất</th>
+                    <th>Tiến Độ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Students.Any())
+                {
+                    foreach (var student in Model.Students)
+                    {
+                        <tr>
+                            <td class="fw-bold text-dark">@student.StudentName</td>
+                            <td class="text-muted">@student.Email</td>
+                            <td><span class="badge bg-primary fs-6">@student.CompletedLessons</span></td>
+                            <td><span class="badge bg-secondary fs-6">@student.TotalLessons</span></td>
+                            <td>@(student.LastLessonTitle ?? "Chưa bắt đầu")<br /><small class="text-muted">@student.LastCompletedAt?.ToString("dd/MM/yyyy HH:mm")</small></td>
+                            <td style="width: 250px;">
+                                <div class="progress" style="height: 20px;">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: @student.ProgressPercent%;" aria-valuenow="@student.ProgressPercent" aria-valuemin="0" aria-valuemax="100">@student.ProgressPercent%</div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+@section Scripts {
+    <script>
+        new Chart(document.getElementById('studentProgressChart'), {
+            type: 'bar',
+            data: {
+                labels: [@Html.Raw(string.Join(",", Model.Students.Select(s => System.Text.Json.JsonSerializer.Serialize(s.StudentName))))],
+                datasets: [{ label: 'Tiến độ (%)', data: [@string.Join(",", Model.Students.Select(s => s.ProgressPercent))], backgroundColor: '#198754', borderRadius: 8 }]
+            },
+            options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100, ticks: { callback: value => value + '%' } } }, plugins: { legend: { display: false } } }
+        });
+    </script>
+}
+</div>

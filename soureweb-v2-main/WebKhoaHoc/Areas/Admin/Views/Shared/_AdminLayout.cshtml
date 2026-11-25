@@ -1,0 +1,138 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"] - spaceX-VN Admin</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+            body {
+                font-family: 'Inter', sans-serif;
+                background-color: #f4f7fc;
+                color: #172b4d;
+            }
+
+            /* Sidebar */
+            .admin-sidebar-card {
+                background: linear-gradient(180deg, #061638 0%, #0b2452 100%);
+                min-height: 100vh;
+                height: 100vh;
+                border-radius: 0;
+                position: fixed;
+                width: 250px;
+                top: 0;
+                left: 0;
+                z-index: 1000;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+
+            .nav-pills .nav-link {
+                transition: all 0.2s ease;
+                padding: 12px 20px;
+                border-radius: 8px;
+                margin-bottom: 5px;
+            }
+
+                .nav-pills .nav-link:hover:not(.active) {
+                    background: rgba(255, 255, 255, 0.1);
+                    color: #ffffff !important;
+                }
+
+            /* Main Content */
+            .main-content {
+                margin-left: 250px;
+                padding: 2rem;
+                min-height: 100vh;
+            }
+
+            .admin-brand-logo {
+                width: 58px;
+                height: 58px;
+                object-fit: cover;
+                border-radius: 16px;
+            }
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR ADMIN -->
+    <div class="admin-sidebar-card p-3 shadow-lg">
+        <div class="text-center mb-4 pt-3 border-bottom border-secondary pb-4">
+            <img src="~/uploads/avatars/avt.png" alt="spaceX-VN" class="admin-brand-logo mb-3 shadow-sm" />
+            <h6 class="text-white fw-bold mb-0">SPACEX-VN</h6>
+            <small class="text-warning text-uppercase fw-bold" style="font-size: 0.7rem;">Admin Panel</small>
+        </div>
+
+        <div class="nav flex-column nav-pills mt-2">
+            @{
+                var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+            }
+
+            <a href="/Admin/Dashboard" class="nav-link text-white @(currentController == "Dashboard" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-chart-pie fa-fw me-2"></i> Thống Kê
+            </a>
+
+            <a href="/Admin/DanhMuc" class="nav-link text-white @(currentController == "DanhMuc" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-layer-group fa-fw me-2"></i> QL Danh Mục
+            </a>
+
+            <a href="/Admin/KhoaHoc" class="nav-link text-white @(currentController == "KhoaHoc" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-book fa-fw me-2"></i> QL Khóa Học
+            </a>
+            <a href="/Admin/GiangVien" class="nav-link text-white @(currentController == "GiangVien" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-chalkboard-user fa-fw me-2"></i> QL Giảng Viên
+            </a>
+
+           
+            <a href="/Admin/MaGiamGia" class="nav-link text-white @(currentController == "MaGiamGia" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-ticket fa-fw me-2"></i> QL Mã Giảm Giá
+            </a>
+            <!-- THÊM 2 LINK NÀY -->
+            <a href="/Admin/HoaDon" class="nav-link text-white @(currentController == "HoaDon" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-file-invoice-dollar fa-fw me-2"></i> QL Hóa Đơn
+            </a>
+            <a href="/Admin/HocVien" class="nav-link text-white @(currentController == "HocVien" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-user-graduate fa-fw me-2"></i> QL Học Viên
+            </a>
+
+            <a href="/Admin/DoanhThu" class="nav-link text-white @(currentController == "DoanhThu" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-wallet fa-fw me-2"></i> Doanh Thu
+            </a>
+
+            <a href="/Admin/ChamSocKhachHang" class="nav-link text-white @(currentController == "ChamSocKhachHang" ? "active bg-warning text-dark shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-headset fa-fw me-2"></i> CSKH & Hội thoại
+            </a>
+            <a href="/Admin/LuatAI" class="nav-link text-white @(currentController == "LuatAI" ? "active bg-warning text-dark shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-solid fa-scale-balanced fa-fw me-2"></i> Luật trả lời AI
+            </a>
+            <a href="/Admin/FacebookPagePosts" class="nav-link text-white @(currentController == "FacebookPagePosts" ? "active bg-primary shadow-sm fw-semibold" : "opacity-75")">
+                <i class="fa-brands fa-facebook fa-fw me-2"></i> Bài đăng Facebook
+            </a>
+
+            <div class="mt-4 pt-4 border-top border-secondary">
+                <a href="/" class="nav-link text-white opacity-75 mb-2">
+                    <i class="fa-solid fa-house fa-fw me-2"></i> Về Trang Web
+                </a>
+                <form asp-controller="Auth" asp-action="Logout" method="post">
+                    <button type="submit" class="nav-link text-danger fw-bold bg-danger bg-opacity-10 border-0 w-100 text-start">
+                        <i class="fa-solid fa-right-from-bracket fa-fw me-2"></i> Đăng Xuất
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- NỘI DUNG TỪNG TRANG -->
+    <div class="main-content bg-light">
+        @RenderBody()
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

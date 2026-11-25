@@ -1,0 +1,47 @@
+﻿@{
+    ViewData["Title"] = "Thanh Toán Chuyển Khoản";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8 text-center">
+            <div class="card border-0 shadow-lg rounded-4 p-5">
+                <h3 class="fw-bold text-success mb-3"><i class="fa-solid fa-circle-check me-2"></i>Đơn hàng đã được tạo!</h3>
+                <p class="text-muted mb-4">Vui lòng quét mã QR bên dưới để hoàn tất thanh toán. Đơn hàng của bạn sẽ được kích hoạt tự động sau khi Admin xác nhận.</p>
+
+                <div class="bg-light p-4 rounded-4 d-inline-block mb-4">
+                    <img src="@ViewBag.QrUrl" alt="Mã QR Thanh Toán" style="width: 300px; height: 300px; object-fit: contain;">
+                </div>
+
+                <div class="text-start mx-auto" style="max-width: 400px;">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Ngân hàng:</span>
+                        <strong class="text-dark">@ViewBag.TenNganHang</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Số tài khoản:</span>
+                        <strong class="text-dark">@ViewBag.SoTaiKhoan</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Chủ tài khoản:</span>
+                        <strong class="text-dark">@ViewBag.ChuTaiKhoan</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Số tiền:</span>
+                        <strong class="text-danger fs-5">@String.Format("{0:N0}đ", ViewBag.SoTien)</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Nội dung CK:</span>
+                        <strong class="text-primary">@ViewBag.NoiDung</strong>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning mt-4 small">
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i> <strong>Lưu ý:</strong> Bạn phải ghi đúng nội dung chuyển khoản là <strong>@ViewBag.NoiDung</strong> để hệ thống đối soát đơn hàng.
+                </div>
+
+                <a href="/Profile/LichSuDonHang" class="btn btn-primary rounded-pill px-4 mt-3 fw-bold">Xem Lịch Sử Đơn Hàng</a>
+            </div>
+        </div>
+    </div>
+</div>

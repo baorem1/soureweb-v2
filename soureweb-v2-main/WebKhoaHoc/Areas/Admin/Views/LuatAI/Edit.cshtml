@@ -1,0 +1,46 @@
+@model WebKhoaHoc.Models.LuatAI
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Thêm luật AI" : "Sửa luật AI";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+    var action = Model.Id == 0 ? "Create" : "Edit";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold">@ViewData["Title"]</h3>
+    <a asp-action="Index" class="btn btn-outline-secondary rounded-pill">Quay lại</a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4" style="max-width:900px">
+    <form asp-action="@action" method="post">
+        @Html.AntiForgeryToken()
+        <input asp-for="Id" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="mb-3">
+            <label asp-for="TenLuat" class="form-label fw-bold">Tên luật</label>
+            <input asp-for="TenLuat" class="form-control" />
+            <span asp-validation-for="TenLuat" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="PhamVi" class="form-label fw-bold">Phạm vi</label>
+            <input asp-for="PhamVi" class="form-control" placeholder="Ví dụ: CSKH web, thanh toán" />
+        </div>
+        <div class="mb-3">
+            <label asp-for="NoiDung" class="form-label fw-bold">Nội dung luật</label>
+            <textarea asp-for="NoiDung" class="form-control" rows="7" placeholder="Mô tả rõ cách AI phải trả lời..."></textarea>
+            <span asp-validation-for="NoiDung" class="text-danger"></span>
+        </div>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label asp-for="ThuTuUuTien" class="form-label fw-bold">Thứ tự ưu tiên</label>
+                <input asp-for="ThuTuUuTien" class="form-control" type="number" min="0" />
+            </div>
+            <div class="col-md-4 mb-3 d-flex align-items-end">
+                <div class="form-check mb-2">
+                    <input asp-for="KichHoat" class="form-check-input" />
+                    <label asp-for="KichHoat" class="form-check-label">Bật luật</label>
+                </div>
+            </div>
+        </div>
+        <button class="btn btn-primary rounded-pill px-4">Lưu luật</button>
+    </form>
+</div>

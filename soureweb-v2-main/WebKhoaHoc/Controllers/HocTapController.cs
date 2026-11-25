@@ -1,0 +1,219 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using WebKhoaHoc.Data;
+using WebKhoaHoc.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
+using WebKhoaHoc.Services;
+
+namespace WebKhoaHoc.Controllers
+{
+    [Authorize]
+    public class HocTapController : Controller
+    {
+        private readonly AppDbContext _context;
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IFacebookPagePostService _facebookPagePostService;
+
+        public HocTapController(
+            AppDbContext context,
+            UserManager<ApplicationUser> userManager,
+            IFacebookPagePostService facebookPagePostService)
+        {
+            _context = context;
+            _userManager = userManager;
+            _facebookPagePostService = facebookPagePostService;
+        }
+
+        // GET: /HocTap/Index/5 (5 là KhoaHocId)
+        public async Task<IActionResult> Index(int id, int? baiHocId)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            // 1. Lấy thông tin khóa học, chương, bài học VÀ TÀI LIỆU ĐÍNH KÈM
+            var khoaHoc = _context.KhoaHocs
+                .Include(k => k.GiangVien)
+                .Include(k => k.ChuongHocs)
+                    .ThenInclude(c => c.BaiHocs)
+                        .ThenInclude(b => b.TaiLieus)
+                .FirstOrDefault(k => k.Id == id);
+
+            if (khoaHoc == null) return NotFound();
+
+            // 2. Lấy danh sách tất cả bài học
+            var allBaiHocs = khoaHoc.ChuongHocs
+                .OrderBy(c => c.ThuTu)
+                .SelectMany(c => c.BaiHocs.OrderBy(b => b.ThuTu))
+                .ToList();
+
+            // 3. Xác định bài học đang xem (nếu không chọn thì lấy bài đầu tiên)
+            BaiHoc currentBaiHoc = null;
+            if (baiHocId.HasValue)
+            {
+                currentBaiHoc = allBaiHocs.FirstOrDefault(b => b.Id == baiHocId.Value);
+            }
+            if (currentBaiHoc == null && allBaiHocs.Any())
+            {
+                currentBaiHoc = allBaiHocs.First();
+            }
+
+            // 4. KIỂM TRA QUYỀN TRUY CẬP
+            var dangKy = _context.DangKyKhoaHocs.FirstOrDefault(d => d.UserId == user.Id && d.KhoaHocId == id);
+            bool daMua = dangKy != null;
+
+            // Nếu CHƯA MUA VÀ bài đang xem KHÔNG PHẢI là bài học thử -> Đuổi về trang chi tiết
+            if (!daMua && (currentBaiHoc == null || !currentBaiHoc.HocThu || currentBaiHoc.Id != allBaiHocs.FirstOrDefault()?.Id))
+            {
+                TempData["Error"] = "Bạn chưa sở hữu khóa học này! Vui lòng đăng ký mua để xem toàn bộ bài học.";
+                return RedirectToAction("ChiTiet", "KhoaHoc", new { id = id });
+            }
+
+            // 5. LƯU BÀI HỌC CUỐI CÙNG (Nếu đã mua khóa học)
+            if (daMua && currentBaiHoc != null)
+            {
+                dangKy.BaiHocCuoiCungId = currentBaiHoc.Id;
+                _context.Update(dangKy);
+                await _context.SaveChangesAsync();
+            }
+
+            // 6. Lấy danh sách các bài đã học xong và tính % tiến độ
+            var daHocXong = _context.TienDoHocs
+                .Where(t => t.UserId == user.Id && t.DaHoanThanh == true)
+                .Select(t => t.BaiHocId)
+                .ToList();
+
+            var baiDauTienChuaHoanThanh = allBaiHocs
+                .FirstOrDefault(b => !daHocXong.Contains(b.Id));
+
+            // Người học phải hoàn thành lần lượt từng bài, không thể mở bài phía sau.
+            if (daMua && currentBaiHoc != null && baiDauTienChuaHoanThanh != null
+                && allBaiHocs.IndexOf(currentBaiHoc) > allBaiHocs.IndexOf(baiDauTienChuaHoanThanh))
+            {
+                TempData["Error"] = $"Hãy hoàn thành bài \"{baiDauTienChuaHoanThanh.TieuDe}\" trước.";
+                return RedirectToAction("Index", new { id, baiHocId = baiDauTienChuaHoanThanh.Id });
+            }
+
+            int tongSoBai = allBaiHocs.Count;
+            int soBaiDaHoc = daHocXong.Count(bId => allBaiHocs.Any(b => b.Id == bId));
+            int phanTram = tongSoBai > 0 ? (soBaiDaHoc * 100 / tongSoBai) : 0;
+
+            ViewBag.KhoaHoc = khoaHoc;
+            ViewBag.CurrentBaiHoc = currentBaiHoc;
+            ViewBag.DaHocXong = daHocXong;
+            ViewBag.TatCaBaiHoc = allBaiHocs;
+            ViewBag.DaMua = daMua;
+            ViewBag.PhanTram = phanTram;
+            ViewBag.BaiDauTienChuaHoanThanh = baiDauTienChuaHoanThanh;
+
+            return View();
+        }
+
+        // POST: Đánh dấu đã học xong
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> HoanThanhBaiHoc(int baiHocId, int khoaHocId)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            // Chặn người dùng chưa mua không cho đánh dấu
+            var daMua = _context.DangKyKhoaHocs.Any(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
+            if (!daMua)
+            {
+                TempData["Error"] = "Bạn cần mua khóa học để lưu tiến độ!";
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiHocId });
+            }
+
+            var khoaHoc = await _context.KhoaHocs
+                .Include(k => k.ChuongHocs)
+                    .ThenInclude(c => c.BaiHocs)
+                .FirstOrDefaultAsync(k => k.Id == khoaHocId);
+            var allBai = khoaHoc?.ChuongHocs
+                .OrderBy(c => c.ThuTu)
+                .SelectMany(c => c.BaiHocs.OrderBy(b => b.ThuTu))
+                .ToList();
+
+            if (allBai == null || allBai.All(b => b.Id != baiHocId))
+            {
+                return NotFound();
+            }
+
+            var baiDauTienChuaHoanThanh = allBai.FirstOrDefault(b =>
+                !_context.TienDoHocs.Any(t => t.UserId == user.Id && t.BaiHocId == b.Id && t.DaHoanThanh));
+            if (baiDauTienChuaHoanThanh != null && baiDauTienChuaHoanThanh.Id != baiHocId)
+            {
+                TempData["Error"] = $"Hãy hoàn thành bài \"{baiDauTienChuaHoanThanh.TieuDe}\" trước.";
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiDauTienChuaHoanThanh.Id });
+            }
+
+            var tienDo = _context.TienDoHocs
+                .FirstOrDefault(t => t.UserId == user.Id && t.BaiHocId == baiHocId);
+
+            if (tienDo == null)
+            {
+                _context.TienDoHocs.Add(new TienDoHoc
+                {
+                    UserId = user.Id,
+                    BaiHocId = baiHocId,
+                    DaHoanThanh = true,
+                    NgayHoanThanh = DateTime.Now
+                });
+            }
+            else
+            {
+                tienDo.DaHoanThanh = true;
+                tienDo.NgayHoanThanh = DateTime.Now;
+                _context.Update(tienDo);
+            }
+
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "Đã đánh dấu hoàn thành bài học!";
+
+            // Tự động tìm bài tiếp theo để chuyển
+            var baiTiepTheo = allBai.SkipWhile(b => b.Id != baiHocId).Skip(1).FirstOrDefault();
+
+            if (baiTiepTheo != null)
+            {
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiTiepTheo.Id });
+            }
+
+            if (allBai.Count > 0)
+            {
+                var lessonIds = allBai.Select(lesson => lesson.Id).ToArray();
+                var completedLessonIds = await _context.TienDoHocs
+                    .Where(progress => progress.UserId == user.Id &&
+                        progress.DaHoanThanh &&
+                        lessonIds.Contains(progress.BaiHocId))
+                    .Select(progress => progress.BaiHocId)
+                    .Distinct()
+                    .CountAsync();
+
+                if (completedLessonIds == allBai.Count)
+                {
+                    await _facebookPagePostService.QueueGraduationPostAsync(khoaHoc!, user.Id);
+                }
+            }
+
+            return RedirectToAction("Index", new { id = khoaHocId, baiHocId = baiHocId });
+        }
+
+        // GET: Hàm xử lý nút "Tiếp tục học" từ trang Khóa học của tôi
+        public async Task<IActionResult> TiepTucHoc(int khoaHocId)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            var dangKy = _context.DangKyKhoaHocs.FirstOrDefault(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
+            if (dangKy == null) return RedirectToAction("KhoaHocCuaToi", "Profile");
+
+            // Nếu đã có bài học cuối cùng thì vào bài đó, nếu chưa thì vào bài đầu tiên
+            if (dangKy.BaiHocCuoiCungId.HasValue)
+            {
+                return RedirectToAction("Index", new { id = khoaHocId, baiHocId = dangKy.BaiHocCuoiCungId.Value });
+            }
+
+            return RedirectToAction("Index", new { id = khoaHocId });
+        }
+    }
+}

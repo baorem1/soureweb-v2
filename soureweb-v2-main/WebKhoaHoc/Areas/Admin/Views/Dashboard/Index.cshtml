@@ -1,0 +1,342 @@
+﻿@{
+    ViewData["Title"] = "Bảng Điều Khiển Admin";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+
+<!-- Nhúng thư viện Chart.js và Flatpickr -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<style>
+    .kpi-card {
+        border: none;
+        border-radius: 16px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.1) !important;
+        }
+
+    .date-picker-input {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        padding: 10px 15px;
+        border-radius: 10px;
+        font-weight: 600;
+        color: #334155;
+        cursor: pointer;
+    }
+</style>
+
+<!-- Header & Bộ lọc thời gian -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Bảng Điều Khiển</h3>
+        <p class="text-muted mb-0 small">Tổng quan số liệu kinh doanh và phân tích dữ liệu.</p>
+    </div>
+
+    <!-- FORM LỌC NGÀY THÁNG -->
+    <form method="get" action="/Admin/Dashboard" class="d-flex align-items-center gap-2 bg-white p-2 rounded-pill shadow-sm border">
+        <span class="ms-2 fw-semibold text-muted small">Từ</span>
+        <input type="text" name="startDate" id="startDate" class="date-picker-input" value="@ViewBag.StartDate" />
+        <span class="fw-semibold text-muted small">đến</span>
+        <input type="text" name="endDate" id="endDate" class="date-picker-input" value="@ViewBag.EndDate" />
+        <button type="submit" class="btn btn-primary rounded-pill fw-bold px-4 ms-1">Lọc</button>
+    </form>
+</div>
+
+<!-- KHU VỰC KPI (4 THẺ) -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card kpi-card shadow-sm border-start border-warning border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">Doanh Thu Kỳ Này</span>
+                    <h3 class="fw-black text-dark mb-0 mt-2" style="font-size: 1.5rem;">@(ViewBag.TongDoanhThu ?? "0 đ")</h3>
+                </div>
+                <div class="bg-warning bg-opacity-10 text-warning rounded-4 d-flex align-items-center justify-content-center" style="width: 55px; height: 55px;">
+                    <i class="fa-solid fa-wallet fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card kpi-card shadow-sm border-start border-primary border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">Đơn Hàng Kỳ Này</span>
+                    <h3 class="fw-black text-dark mb-0 mt-2" style="font-size: 1.5rem;">@(ViewBag.TongDonHang ?? 0)</h3>
+                </div>
+                <div class="bg-primary bg-opacity-10 text-primary rounded-4 d-flex align-items-center justify-content-center" style="width: 55px; height: 55px;">
+                    <i class="fa-solid fa-file-invoice fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card kpi-card shadow-sm border-start border-success border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">Học Viên Hệ Thống</span>
+                    <h3 class="fw-black text-dark mb-0 mt-2" style="font-size: 1.5rem;">@(ViewBag.TongHocVien ?? 0)</h3>
+                </div>
+                <div class="bg-success bg-opacity-10 text-success rounded-4 d-flex align-items-center justify-content-center" style="width: 55px; height: 55px;">
+                    <i class="fa-solid fa-users fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card kpi-card shadow-sm border-start border-info border-4 p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem; letter-spacing: 0.5px;">Đánh Giá Trung Bình</span>
+                    <h3 class="fw-black text-dark mb-0 mt-2" style="font-size: 1.5rem;">
+                        @(ViewBag.DiemTrungBinh) <i class="fa-solid fa-star text-warning fs-5"></i>
+                        <span class="text-muted fs-6 fw-normal">(@(ViewBag.TongDanhGia))</span>
+                    </h3>
+                </div>
+                <div class="bg-info bg-opacity-10 text-info rounded-4 d-flex align-items-center justify-content-center" style="width: 55px; height: 55px;">
+                    <i class="fa-solid fa-star-half-stroke fs-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="bg-warning bg-opacity-10 text-warning rounded-circle d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
+                <i class="fa-solid fa-headset fs-4"></i>
+            </div>
+            <div>
+                <h5 class="fw-bold mb-1">Trung tâm CSKH</h5>
+                <p class="text-muted small mb-0">Theo dõi các hội thoại AI đã chuyển sang nhân viên.</p>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <div class="text-center">
+                <div class="fs-4 fw-bold text-warning">@(ViewBag.HoiThoaiCanNhanVien ?? 0)</div>
+                <small class="text-muted">Cần xử lý</small>
+            </div>
+            <div class="text-center border-start ps-3">
+                <div class="fs-4 fw-bold text-primary">@(ViewBag.TongHoiThoai ?? 0)</div>
+                <small class="text-muted">Tổng hội thoại</small>
+            </div>
+            <a href="/Admin/ChamSocKhachHang" class="btn btn-primary rounded-pill fw-bold px-4">Mở CSKH <i class="fa-solid fa-arrow-right ms-1"></i></a>
+        </div>
+    </div>
+</div>
+
+<!-- BIỂU ĐỒ DOANH THU & ĐƠN HÀNG MỚI -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white">
+            <h5 class="fw-bold text-dark mb-4">Biểu Đồ Doanh Thu</h5>
+            <div style="position: relative; height: 350px; width: 100%;">
+                <canvas id="revenueChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white">
+            <h5 class="fw-bold text-dark mb-4">Đơn Hàng Mới Nhất</h5>
+            <div class="table-responsive">
+                <table class="table table-borderless align-middle">
+                    <tbody>
+                        @if (ViewBag.DonHangGanDay != null)
+                        {
+                            foreach (var don in ViewBag.DonHangGanDay as List<WebKhoaHoc.Models.DonHang>)
+                            {
+                                <tr>
+                                    <td class="ps-0">
+                                        <div class="fw-bold text-primary">#@don.Id.ToString("D4")</div>
+                                        <small class="text-muted" style="font-size: 0.75rem;">@don.NgayDat.ToString("dd/MM HH:mm")</small>
+                                    </td>
+                                    <td>
+                                        <div class="fw-medium text-dark">@don.HoTenNguoiNhan</div>
+                                        <small class="text-muted" style="font-size: 0.75rem;">@don.EmailNguoiNhan</small>
+                                    </td>
+                                    <td class="text-end fw-bold text-danger pe-0">@String.Format("{0:N0} đ", don.ThanhTien)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <a href="/Admin/HoaDon" class="btn btn-light w-100 fw-bold mt-3 text-primary">Xem Tất Cả Đơn Hàng</a>
+        </div>
+    </div>
+</div>
+
+<!-- BẢNG TOP KHÓA HỌC BÁN CHẠY -->
+<div class="row g-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <h5 class="fw-bold text-dark mb-4">Top Khóa Học Bán Chạy (Theo kỳ đã chọn)</h5>
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th width="10%">Hạng</th>
+                        <th>Tên Khóa Học</th>
+                        <th width="20%" class="text-end">Số Lượt Đăng Ký</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (ViewBag.TopKhoaHocs != null)
+                    {
+                        int rank = 1;
+                        foreach (var item in ViewBag.TopKhoaHocs)
+                        {
+                            <tr>
+                                <td>
+                                    @if (rank == 1)
+                                    {
+                                        <span class="badge bg-warning text-dark fs-6">🥇 Top 1</span>
+                                    }
+                                    else if (rank == 2)
+                                    {
+
+                                        <span class="badge bg-secondary fs-6">🥈 Top 2</span>
+                                    }
+                                    else if (rank == 3)
+                                    {
+
+                                        <span class="badge bg-danger fs-6">🥉 Top 3</span>
+                                    }
+                                    else
+                                    {
+
+                                        <span class="badge bg-light text-dark fs-6">#@rank</span>
+                                    }
+                                </td>
+                                <td class="fw-bold text-dark">@item.Ten</td>
+                                <td class="text-end fw-bold text-primary fs-5">@item.SoLuong</td>
+                            </tr>
+                            rank++;
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 mt-4 bg-white">
+    <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+            <i class="fa-solid fa-robot fs-4"></i>
+        </div>
+        <div>
+            <h5 class="fw-bold mb-1">Trợ lý báo cáo cho Admin</h5>
+            <p class="text-muted small mb-0">Hỏi số liệu trong khoảng thời gian đang chọn. Agent chỉ đọc báo cáo và không tự thay đổi dữ liệu.</p>
+        </div>
+    </div>
+    <form id="adminAgentForm">
+        @Html.AntiForgeryToken()
+        <div class="input-group">
+            <input id="adminAgentQuestion" name="question" class="form-control" maxlength="500" required placeholder="Ví dụ: Khóa học nào bán chạy nhất trong kỳ này?" />
+            <button id="adminAgentButton" class="btn btn-primary fw-bold px-4" type="submit"><i class="fa-solid fa-paper-plane me-1"></i> Hỏi Agent</button>
+        </div>
+    </form>
+    <div id="adminAgentAnswer" class="alert alert-light border mt-3 mb-0 d-none" style="white-space: pre-line;"></div>
+</div>
+
+@section Scripts {
+    <script>
+        // 1. Khởi tạo bộ chọn ngày tháng (Flatpickr)
+        flatpickr("#startDate", {
+            dateFormat: "Y-m-d",
+            maxDate: "today"
+        });
+
+        document.getElementById('adminAgentForm').addEventListener('submit', async function (event) {
+            event.preventDefault();
+            const button = document.getElementById('adminAgentButton');
+            const answer = document.getElementById('adminAgentAnswer');
+            const formData = new FormData(this);
+            formData.append('startDate', document.getElementById('startDate').value);
+            formData.append('endDate', document.getElementById('endDate').value);
+            button.disabled = true;
+            answer.classList.remove('d-none');
+            answer.textContent = 'Agent đang phân tích số liệu...';
+            try {
+                const response = await fetch('/Admin/Dashboard/AskAgent', { method: 'POST', body: formData });
+                const data = await response.json();
+                answer.textContent = data.answer || 'Không nhận được câu trả lời.';
+            } catch {
+                answer.textContent = 'Không thể kết nối tới Agent. Vui lòng thử lại.';
+            } finally {
+                button.disabled = false;
+            }
+        });
+        flatpickr("#endDate", {
+            dateFormat: "Y-m-d",
+            maxDate: "today"
+        });
+
+        // 2. Vẽ biểu đồ doanh thu (Chart.js)
+        const labels = @Html.Raw(ViewBag.ChartLabels);
+        const data = @Html.Raw(ViewBag.ChartData);
+
+        const ctx = document.getElementById('revenueChart').getContext('2d');
+
+        // Tạo Gradient màu cho biểu đồ
+        let gradient = ctx.createLinearGradient(0, 0, 0, 400);
+        gradient.addColorStop(0, 'rgba(13, 110, 253, 0.5)');
+        gradient.addColorStop(1, 'rgba(13, 110, 253, 0.05)');
+
+        new Chart(ctx, {
+            type: 'bar', // Dùng biểu đồ Cột (Bar) cho dễ nhìn
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Doanh thu',
+                    data: data,
+                    backgroundColor: gradient,
+                    borderColor: '#0d6efd',
+                    borderWidth: 2,
+                    borderRadius: 8, // Bo góc cột
+                    borderSkipped: false,
+                    barPercentage: 0.6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                return ' ' + context.parsed.y.toLocaleString('vi-VN') + ' đ';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function (value) {
+                                return value.toLocaleString('vi-VN') + ' đ';
+                            }
+                        },
+                        grid: { borderDash: [5, 5], color: '#e2e8f0' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    </script>
+}

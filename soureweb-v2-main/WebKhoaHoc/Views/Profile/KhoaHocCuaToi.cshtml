@@ -1,0 +1,60 @@
+﻿@model IEnumerable<WebKhoaHoc.Models.DangKyKhoaHoc>
+@{
+    ViewData["Title"] = "Khóa Học Của Tôi";
+    var tienDos = ViewBag.TienDos as Dictionary<int, int>;
+}
+
+<div class="container py-5">
+    <h2 class="fw-bold mb-4"><i class="fa-solid fa-graduation-cap text-primary me-2"></i>Khóa Học Của Tôi</h2>
+
+    @if (Model != null && Model.Any())
+    {
+        <div class="row g-4">
+            @foreach (var item in Model)
+            {
+                int phanTram = tienDos != null && tienDos.ContainsKey(item.KhoaHocId) ? tienDos[item.KhoaHocId] : 0;
+
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
+                        <img src="@(string.IsNullOrEmpty(item.KhoaHoc.AnhBia) ? "/images/course-placeholder.svg" : item.KhoaHoc.AnhBia)" class="card-img-top" style="height: 180px; object-fit: cover;">
+                        <div class="card-body d-flex flex-column">
+                            <h6 class="fw-bold text-dark mb-2 text-truncate">@item.KhoaHoc.TenKhoaHoc</h6>
+
+                            <!-- Thanh tiến độ -->
+                            <div class="mb-3 mt-auto">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <small class="text-muted fw-semibold" style="font-size: 0.75rem;">Tiến độ</small>
+                                    <small class="text-primary fw-bold" style="font-size: 0.75rem;">@phanTram%</small>
+                                </div>
+                                <div class="progress" style="height: 6px; border-radius: 10px;">
+                                    <div class="progress-bar @(phanTram == 100 ? "bg-success" : "bg-primary")" role="progressbar"
+                                         style="width: @phanTram%; border-radius: 10px;"></div>
+                                </div>
+                            </div>
+
+                            <!-- Nút Tiếp tục học -->
+                            <a href="/HocTap/TiepTucHoc?khoaHocId=@item.KhoaHocId" class="btn btn-primary w-100 fw-bold mt-2">
+                                @if (phanTram == 0)
+                                {
+                                    <span><i class="fa-solid fa-play me-1"></i> Bắt đầu học</span>
+                                }
+                                else if (phanTram == 100)
+                                {
+                                    <span><i class="fa-solid fa-rotate-right me-1"></i> Học lại</span>
+                                }
+                                else
+                                {
+                                    <span><i class="fa-solid fa-forward me-1"></i> Tiếp tục học</span>
+                                }
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info text-center">Bạn chưa đăng ký khóa học nào. <a href="/" class="fw-bold">Khám phá ngay!</a></div>
+    }
+</div>

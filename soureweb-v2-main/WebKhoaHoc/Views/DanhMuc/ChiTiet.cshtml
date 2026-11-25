@@ -1,0 +1,288 @@
+﻿@model IEnumerable<WebKhoaHoc.Models.KhoaHoc>
+@{
+    ViewData["Title"] = ViewBag.TenDanhMuc;
+}
+
+<style>
+    /* CSS cho trang Category */
+    .filter-card {
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+    }
+
+    .filter-title {
+        font-weight: 700;
+        font-size: 1rem;
+        color: #1e293b;
+        margin-bottom: 15px;
+    }
+
+    .filter-link {
+        display: block;
+        color: #475569;
+        text-decoration: none;
+        padding: 8px 0;
+        font-weight: 500;
+        transition: all 0.2s;
+    }
+
+        .filter-link:hover, .filter-link.active {
+            color: #2563eb;
+            font-weight: 700;
+        }
+
+    .sort-btn {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        color: #475569;
+        font-weight: 600;
+        padding: 8px 16px;
+        border-radius: 20px;
+        text-decoration: none;
+        display: inline-block;
+        transition: all 0.2s;
+    }
+
+        .sort-btn.active, .sort-btn:hover {
+            background: #eff6ff;
+            border-color: #2563eb;
+            color: #2563eb;
+        }
+
+    /* CSS bổ sung cho Course Card */
+    .course-card {
+        border-radius: 12px;
+        overflow: hidden;
+        transition: all 0.3s ease;
+    }
+
+        .course-card:hover {
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
+            transform: translateY(-3px);
+        }
+
+    .course-img-wrapper {
+        position: relative;
+        padding-top: 56.25%; /* 16:9 */
+        overflow: hidden;
+        background-color: #f1f5f9;
+    }
+
+        .course-img-wrapper img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+    .course-badge {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        color: white;
+        font-size: 0.75rem;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+</style>
+
+<div class="container py-5">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Trang chủ</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@ViewBag.TenDanhMuc</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <!-- CỘT TRÁI: BỘ LỌC (SIDEBAR) -->
+        <div class="col-lg-3 mb-4">
+
+            <!-- FORM LỌC VÀ TÌM KIẾM -->
+            <form method="get" action="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="filter-card p-4 mb-4">
+                <div class="filter-title">Tìm kiếm & Lọc</div>
+
+                <!-- Giữ lại trạng thái sắp xếp khi bấm lọc -->
+                <input type="hidden" name="sortOrder" value="@ViewBag.CurrentSort" />
+
+                <!-- Tìm kiếm từ khóa -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-muted small">Từ khóa</label>
+                    <div class="input-group">
+                        <input type="text" name="searchString" class="form-control" placeholder="Tên khóa học, giảng viên..." value="@ViewBag.SearchString">
+                        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-search"></i></button>
+                    </div>
+                </div>
+
+                <!-- Lọc cấp độ -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-muted small">Cấp độ</label>
+                    <select name="capDo" class="form-select">
+                        <option value="">Tất cả cấp độ</option>
+                        <option value="0" selected="@(ViewBag.CapDo == 0)">Cơ bản</option>
+                        <option value="1" selected="@(ViewBag.CapDo == 1)">Trung cấp</option>
+                        <option value="2" selected="@(ViewBag.CapDo == 2)">Nâng cao</option>
+                    </select>
+                </div>
+
+                <!-- Lọc đánh giá -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold text-muted small">Đánh giá</label>
+                    <select name="rating" class="form-select">
+                        <option value="">Tất cả đánh giá</option>
+                        <option value="5" selected="@(ViewBag.Rating == 5)">5 Sao ⭐</option>
+                        <option value="4" selected="@(ViewBag.Rating == 4)">Từ 4 Sao ⭐</option>
+                        <option value="3" selected="@(ViewBag.Rating == 3)">Từ 3 Sao ⭐</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm">Áp Dụng Bộ Lọc</button>
+                <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="btn btn-link w-100 text-muted btn-sm mt-2 text-decoration-none">Xóa tất cả bộ lọc</a>
+            </form>
+
+            <!-- DANH MỤC KHÓA HỌC -->
+            <div class="filter-card p-4 mb-4">
+                <div class="filter-title">Danh mục khóa học</div>
+                <div class="d-flex flex-column">
+                    @if (ViewBag.DanhMucs != null)
+                    {
+                        foreach (var dm in ViewBag.DanhMucs as List<WebKhoaHoc.Models.DanhMuc>)
+                        {
+                            var isActive = dm.Id == ViewBag.CurrentDanhMucId;
+                            <a href="/DanhMuc/ChiTiet/@dm.Id" class="filter-link @(isActive ? "active" : "")">
+                                <i class="fa-solid fa-chevron-right me-1 small" style="font-size: 0.7rem;"></i> @dm.TenDanhMuc
+                            </a>
+                        }
+                    }
+                </div>
+            </div>
+
+            <!-- BỘ LỌC GIÁ (Cần bổ sung logic vào Controller nếu muốn hoạt động) -->
+            <div class="filter-card p-4">
+                <div class="filter-title">Mức giá</div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="price" id="priceAll" checked>
+                    <label class="form-check-label" for="priceAll">Tất cả</label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="price" id="priceFree">
+                    <label class="form-check-label" for="priceFree">Miễn phí</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="price" id="pricePaid">
+                    <label class="form-check-label" for="pricePaid">Có phí</label>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CỘT PHẢI: DANH SÁCH KHÓA HỌC -->
+        <div class="col-lg-9">
+            <!-- Thanh sắp xếp -->
+            <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3 flex-wrap gap-2">
+                <div class="d-flex gap-2">
+                    <!-- Nối thêm các tham số lọc hiện tại vào link sắp xếp để không bị mất bộ lọc -->
+                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=popular&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
+                       class="sort-btn @(ViewBag.CurrentSort == null || ViewBag.CurrentSort == "popular" ? "active" : "")">Phổ biến nhất</a>
+
+                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=rating&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
+                       class="sort-btn @(ViewBag.CurrentSort == "rating" ? "active" : "")">Rating cao nhất</a>
+
+                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=newest&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
+                       class="sort-btn @(ViewBag.CurrentSort == "newest" ? "active" : "")">Mới nhất</a>
+                </div>
+                <div class="fw-bold text-dark">
+                    @ViewBag.SoLuongKhoaHoc khóa học
+                </div>
+            </div>
+
+            <!-- Danh sách khóa học -->
+            <div class="row g-4">
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var item in Model)
+                    {
+                        <div class="col-md-6 col-xl-4">
+                            <div class="course-card h-100 d-flex flex-column shadow-sm border-0 bg-white">
+                                <div class="course-img-wrapper">
+                                    <img src="@(string.IsNullOrEmpty(item.AnhBia) ? "/images/course-placeholder.svg" : item.AnhBia)" alt="@item.TenKhoaHoc">
+
+                                    @if (item.GiaKhuyenMai.HasValue && item.GiaKhuyenMai > 0 && item.GiaKhuyenMai < item.GiaGoc)
+                                    {
+                                        int phanTramGiam = (int)((item.GiaGoc - item.GiaKhuyenMai.Value) / item.GiaGoc * 100);
+                                        <span class="course-badge bg-danger" style="background: #10b981 !important;">-@phanTramGiam%</span>
+                                    }
+                                </div>
+                                <div class="p-3 d-flex flex-column flex-grow-1">
+                                    <h6 class="fw-bold text-dark mb-2" style="line-height: 1.4; min-height: 42px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                        @item.TenKhoaHoc
+                                    </h6>
+                                    <small class="text-muted mb-2"><i class="bi bi-person-video3 me-1"></i> @item.GiangVien?.HoTen</small>
+
+                                    <!-- Đánh giá -->
+                                    <div class="mb-3 d-flex align-items-center text-warning" style="font-size: 0.85rem;">
+                                        @{
+                                            double diemTrungBinh = item.DanhGias != null && item.DanhGias.Any() ? item.DanhGias.Average(d => d.SoSao) : 0;
+                                            int tongDanhGia = item.DanhGias != null ? item.DanhGias.Count : 0;
+                                            int saoDay = (int)Math.Floor(diemTrungBinh);
+                                            int saoLe = (int)Math.Round(diemTrungBinh - saoDay);
+                                            for (int i = 0; i < 5; i++)
+                                            {
+                                                if (i < saoDay)
+                                                {
+                                                    <i class="bi bi-star-fill"></i>
+                                                }
+                                                else if (i == saoDay && saoLe == 1)
+                                                {
+                                                    <i class="bi bi-star-half"></i>
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-star"></i>
+                                                }
+                                            }
+                                        }
+                                        <span class="text-dark ms-1 fw-bold me-2">@diemTrungBinh.ToString("0.0")</span>
+                                        <span class="text-muted">(@tongDanhGia)</span>
+                                    </div>
+
+                                    <!-- Giá cả -->
+                                    <div class="mt-auto d-flex justify-content-between align-items-end pt-3 border-top">
+                                        <div>
+                                            @if (item.GiaKhuyenMai.HasValue && item.GiaKhuyenMai > 0 && item.GiaKhuyenMai < item.GiaGoc)
+                                            {
+                                                <div class="text-danger fw-bold fs-5 mb-0">@String.Format("{0:N0}đ", item.GiaKhuyenMai)</div>
+                                                <del class="text-muted small">@String.Format("{0:N0}đ", item.GiaGoc)</del>
+                                            }
+                                            else
+                                            {
+                                                <div class="text-danger fw-bold fs-5 mb-0">@String.Format("{0:N0}đ", item.GiaGoc)</div>
+                                            }
+                                        </div>
+                                        <a href="/KhoaHoc/ChiTiet/@item.Id" class="btn btn-sm btn-outline-danger rounded-circle" style="width: 35px; height: 35px; line-height: 22px;"><i class="bi bi-arrow-right"></i></a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="col-12">
+                        <div class="alert alert-warning text-center py-5 shadow-sm rounded-4">
+                            <i class="bi bi-search fs-1 mb-3 d-block text-muted"></i>
+                            <h5 class="fw-bold">Không tìm thấy khóa học nào!</h5>
+                            <p class="mb-0">Thử thay đổi từ khóa hoặc bộ lọc của bạn xem sao nhé.</p>
+                            <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="btn btn-outline-primary mt-3 rounded-pill px-4">Xóa Bộ Lọc</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

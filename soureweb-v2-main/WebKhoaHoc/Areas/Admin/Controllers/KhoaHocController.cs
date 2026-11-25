@@ -1,0 +1,260 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
+using WebKhoaHoc.Models;
+using WebKhoaHoc.Services;
+using System.IO;
+
+namespace WebKhoaHoc.Areas.Admin.Controllers
+{
+    [Area("Admin")]
+    [Authorize(Roles = "Admin")]
+    public class KhoaHocController : Controller
+    {
+        private readonly AppDbContext _context;
+        private readonly IWebHostEnvironment _hostEnvironment;
+        private readonly IFacebookPagePostService _facebookPagePostService;
+
+        public KhoaHocController(
+            AppDbContext context,
+            IWebHostEnvironment hostEnvironment,
+            IFacebookPagePostService facebookPagePostService)
+        {
+            _context = context;
+            _hostEnvironment = hostEnvironment;
+            _facebookPagePostService = facebookPagePostService;
+        }
+
+        // 1. Hiển thị danh sách (Lấy kèm Chương, Bài học, Tài liệu để làm Popup)
+        public async Task<IActionResult> Index()
+        {
+            var list = await _context.KhoaHocs
+                .Include(k => k.DanhMuc)
+                .Include(k => k.GiangVien)
+                .Include(k => k.ChuongHocs)
+                    .ThenInclude(c => c.BaiHocs)
+                        .ThenInclude(b => b.TaiLieus)
+                .OrderByDescending(k => k.Id)
+                .ToListAsync();
+
+            var soHocVienTheoKhoaHoc = list.ToDictionary(k => k.Id, _ => 0);
+            var soLuongDangKy = await _context.DangKyKhoaHocs
+                .GroupBy(d => d.KhoaHocId)
+                .Select(g => new
+                {
+                    KhoaHocId = g.Key,
+                    SoLuong = g.Select(d => d.UserId).Distinct().Count()
+                })
+                .ToListAsync();
+
+            foreach (var dangKy in soLuongDangKy)
+            {
+                if (soHocVienTheoKhoaHoc.ContainsKey(dangKy.KhoaHocId))
+                {
+                    soHocVienTheoKhoaHoc[dangKy.KhoaHocId] = dangKy.SoLuong;
+                }
+            }
+
+            ViewBag.SoHocVienTheoKhoaHoc = soHocVienTheoKhoaHoc;
+            return View(list);
+        }
+
+        // 2. GET: Thêm mới
+        public IActionResult Create()
+        {
+            return View();
+        }
+
+        // 3. POST: Xử lý Thêm mới
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
+        public async Task<IActionResult> Create(KhoaHoc model, IFormFile? fileAnhBia)
+        {
+            var imageUpload = fileAnhBia == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnhBia);
+            if (imageUpload != null && !imageUpload.IsValid)
+            {
+                TempData["Error"] = imageUpload.Error;
+                return View(model);
+            }
+
+            if (string.IsNullOrWhiteSpace(model.Slug))
+            {
+                ModelState.Remove(nameof(model.Slug));
+                model.Slug = CreateSlug(model.TenKhoaHoc);
+            }
+
+            if (string.IsNullOrWhiteSpace(model.MoTaNgan))
+            {
+                ModelState.Remove(nameof(model.MoTaNgan));
+                model.MoTaNgan = string.Empty;
+            }
+
+            // Bỏ qua lỗi các trường liên kết
+            ModelState.Remove("DanhMuc");
+            ModelState.Remove("GiangVien");
+            ModelState.Remove("ChuongHocs");
+            ModelState.Remove("ChiTietDonHangs");
+            ModelState.Remove("DangKyKhoaHocs");
+            ModelState.Remove("DanhGias");
+            ModelState.Remove("GioHangChiTiets");
+            ModelState.Remove("KienThucAIs");
+            ModelState.Remove("AnhBia");
+            ModelState.Remove("MoTaChiTiet");
+            model.MoTaChiTiet ??= string.Empty;
+
+            if (ModelState.IsValid)
+            {
+                // Xử lý logic Miễn phí
+                model.LaMienPhi = Request.Form["LaMienPhi"].ToString().ToLower() == "true";
+                if (model.LaMienPhi)
+                {
+                    model.GiaGoc = 0;
+                    model.GiaKhuyenMai = 0;
+                }
+
+                if (imageUpload != null)
+                {
+                    var fileName = await UploadFileValidator.SaveAsync(
+                        imageUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "khoahoc"));
+                    model.AnhBia = "/uploads/khoahoc/" + fileName;
+                }
+
+                _context.KhoaHocs.Add(model);
+                await _context.SaveChangesAsync();
+                if (model.TrangThai)
+                {
+                    await _facebookPagePostService.QueueCoursePublishedPostAsync(
+                        model,
+                        User.FindFirstValue(ClaimTypes.NameIdentifier));
+                }
+                TempData["Success"] = "Thêm khóa học thành công!";
+                return RedirectToAction("Index");
+            }
+
+            var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            TempData["Error"] = "Lỗi: " + errors;
+            return View(model);
+        }
+
+        // 4. GET: Hiển thị form Sửa
+        public IActionResult Edit(int id)
+        {
+            var kh = _context.KhoaHocs.Find(id);
+            if (kh == null) return NotFound();
+            return View(kh);
+        }
+
+        // 5. POST: Xử lý Sửa
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
+        public async Task<IActionResult> Edit(KhoaHoc model, IFormFile? fileAnhBia)
+        {
+            var imageUpload = fileAnhBia == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnhBia);
+            if (imageUpload != null && !imageUpload.IsValid)
+            {
+                TempData["Error"] = imageUpload.Error;
+                return View(model);
+            }
+
+            if (string.IsNullOrWhiteSpace(model.Slug))
+            {
+                ModelState.Remove(nameof(model.Slug));
+                model.Slug = CreateSlug(model.TenKhoaHoc);
+            }
+
+            if (string.IsNullOrWhiteSpace(model.MoTaNgan))
+            {
+                ModelState.Remove(nameof(model.MoTaNgan));
+                model.MoTaNgan = string.Empty;
+            }
+
+            ModelState.Remove("DanhMuc");
+            ModelState.Remove("GiangVien");
+            ModelState.Remove("ChuongHocs");
+            ModelState.Remove("ChiTietDonHangs");
+            ModelState.Remove("DangKyKhoaHocs");
+            ModelState.Remove("DanhGias");
+            ModelState.Remove("GioHangChiTiets");
+            ModelState.Remove("KienThucAIs");
+            ModelState.Remove("AnhBia");
+            ModelState.Remove("MoTaChiTiet");
+            model.MoTaChiTiet ??= string.Empty;
+
+            if (ModelState.IsValid)
+            {
+                var kh = await _context.KhoaHocs.FindAsync(model.Id);
+                if (kh != null)
+                {
+                    var isPublishingNow = !kh.TrangThai && model.TrangThai;
+                    // Xử lý logic Miễn phí
+                    model.LaMienPhi = Request.Form["LaMienPhi"].ToString().ToLower() == "true";
+                    if (model.LaMienPhi)
+                    {
+                        model.GiaGoc = 0;
+                        model.GiaKhuyenMai = 0;
+                    }
+
+                    kh.TenKhoaHoc = model.TenKhoaHoc;
+                    kh.Slug = model.Slug;
+                    kh.MoTaNgan = model.MoTaNgan;
+                    kh.MoTaChiTiet = model.MoTaChiTiet;
+                    kh.ThoiLuong = model.ThoiLuong;
+                    kh.GiaGoc = model.GiaGoc;
+                    kh.GiaKhuyenMai = model.GiaKhuyenMai;
+                    kh.LaMienPhi = model.LaMienPhi; // Lưu trạng thái miễn phí
+                    kh.DanhMucId = model.DanhMucId;
+                    kh.GiangVienId = model.GiangVienId;
+                    kh.CapDo = model.CapDo;
+                    kh.TrangThai = model.TrangThai;
+                    kh.NoiBat = model.NoiBat;
+
+                    if (imageUpload != null)
+                    {
+                        var fileName = await UploadFileValidator.SaveAsync(
+                            imageUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "khoahoc"));
+                        kh.AnhBia = "/uploads/khoahoc/" + fileName;
+                    }
+
+                    _context.SaveChanges();
+                    if (isPublishingNow)
+                    {
+                        await _facebookPagePostService.QueueCoursePublishedPostAsync(
+                            kh,
+                            User.FindFirstValue(ClaimTypes.NameIdentifier));
+                    }
+                    TempData["Success"] = "Cập nhật khóa học thành công!";
+                    return RedirectToAction("Index");
+                }
+            }
+
+            var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            TempData["Error"] = "Lỗi: " + errors;
+            return View(model);
+        }
+
+        // 6. POST: Xử lý Xóa
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id)
+        {
+            var kh = _context.KhoaHocs.Find(id);
+            if (kh != null)
+            {
+                _context.KhoaHocs.Remove(kh);
+                _context.SaveChanges();
+                TempData["Success"] = "Đã xóa khóa học thành công!";
+            }
+            return RedirectToAction("Index");
+        }
+
+        private static string CreateSlug(string? title) =>
+            string.IsNullOrWhiteSpace(title)
+                ? string.Empty
+                : title.Trim().ToLowerInvariant().Replace(" ", "-").Replace("đ", "d");
+    }
+}

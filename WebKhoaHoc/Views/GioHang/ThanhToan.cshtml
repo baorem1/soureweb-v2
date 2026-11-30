@@ -34,26 +34,14 @@
                     <h4 class="fw-bold mt-5 mb-3 border-bottom pb-2">Chọn cách thanh toán</h4>
                     <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" style="border: 1px solid #ffcdd2 !important; background-color: #fff9f9;">
 
-                        <!-- MoMo -->
-                        <label class="card border-0 shadow-sm rounded-3 p-3 mb-3" style="cursor: pointer;">
-                            <div class="d-flex align-items-center">
-                                <input type="radio" name="phuongThuc" value="Ví MoMo" class="form-check-input me-3" checked style="width: 20px; height: 20px;">
-                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-wallet fs-4 text-danger"></i></div>
-                                <div>
-                                    <h6 class="fw-bold mb-0">Ví MoMo</h6>
-                                    <small class="text-muted">Thanh toán qua cổng MoMo</small>
-                                </div>
-                            </div>
-                        </label>
-
-                        <!-- Chuyển khoản VietQR -->
+                        <!-- VietQR via PayOS -->
                         <label class="card border-0 shadow-sm rounded-3 p-3 mb-2" style="cursor: pointer;">
                             <div class="d-flex align-items-center">
-                                <input type="radio" name="phuongThuc" value="Chuyển khoản" class="form-check-input me-3" style="width: 20px; height: 20px;">
-                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-building-columns fs-4 text-primary"></i></div>
+                                <input type="radio" name="phuongThuc" value="PayOS" class="form-check-input me-3" checked style="width: 20px; height: 20px;">
+                                <div class="bg-light rounded p-2 me-3"><i class="fa-solid fa-qrcode fs-4 text-success"></i></div>
                                 <div>
-                                    <h6 class="fw-bold mb-0">Chuyển khoản ngân hàng (VietQR)</h6>
-                                    <small class="text-muted">Quét mã QR qua app ngân hàng</small>
+                                    <h6 class="fw-bold mb-0">Thanh toán QR qua VietQR</h6>
+                                    <small class="text-muted">Quét mã VietQR và hệ thống tự xác nhận thanh toán</small>
                                 </div>
                             </div>
                         </label>
@@ -116,15 +104,7 @@
                 return; // Nếu thiếu thông tin thì dừng lại
             }
 
-            let phuongThuc = document.querySelector('input[name="phuongThuc"]:checked').value;
-
-            if (phuongThuc === 'Ví MoMo') {
-                form.action = '/GioHang/ThanhToanMoMo';
-            } else if (phuongThuc === 'Chuyển khoản') {
-                form.action = '/GioHang/ThanhToanChuyenKhoan';
-            } else {
-                form.action = '/GioHang/XuLyThanhToan';
-            }
+            form.action = '/GioHang/ThanhToanPayOS';
             form.submit();
         }
 

@@ -1,0 +1,24 @@
+@model string
+@{
+    ViewData["Title"] = "Cấu hình webhook PayOS";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4 p-4">
+                <h3 class="fw-bold mb-3">Xác nhận webhook PayOS</h3>
+                <p class="text-muted">
+                    Đảm bảo website và Cloudflare Tunnel đang chạy. PayOS cần truy cập được URL bên dưới để gửi thông báo thanh toán.
+                </p>
+                <div class="form-control bg-light mb-3" style="overflow-wrap:anywhere">@Model</div>
+                <form asp-action="PayOSWebhookSetup" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold">
+                        Xác nhận với PayOS
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

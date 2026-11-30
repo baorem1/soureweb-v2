@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -29,15 +30,18 @@ namespace WebKhoaHoc.Services
         private readonly AppDbContext _context;
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
+        private readonly IWebHostEnvironment _environment;
 
         public FacebookPagePostService(
             AppDbContext context,
             HttpClient httpClient,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IWebHostEnvironment environment)
         {
             _context = context;
             _httpClient = httpClient;
             _configuration = configuration;
+            _environment = environment;
         }
 
         public async Task<bool> QueueCoursePublishedPostAsync(
@@ -146,34 +150,42 @@ namespace WebKhoaHoc.Services
             }
 
             var hasImage = !string.IsNullOrWhiteSpace(post.ImageUrl);
-            if (hasImage &&
-                (!Uri.TryCreate(post.ImageUrl, UriKind.Absolute, out var imageUri) ||
-                 imageUri.Scheme != Uri.UriSchemeHttps))
+            Uri? imageUri = null;
+            if (hasImage)
             {
-                throw new InvalidOperationException("Ảnh đại diện phải có URL HTTPS công khai để Facebook tải được.");
+                if (!Uri.TryCreate(post.ImageUrl, UriKind.Absolute, out var parsedImageUri) ||
+                    parsedImageUri.Scheme != Uri.UriSchemeHttps)
+                {
+                    throw new InvalidOperationException("Ảnh tốt nghiệp phải có URL HTTPS hợp lệ.");
+                }
+
+                imageUri = parsedImageUri;
             }
 
             var edge = hasImage ? "photos" : "feed";
             var endpoint =
                 $"https://graph.facebook.com/{Uri.EscapeDataString(graphApiVersion)}/{Uri.EscapeDataString(pageId)}/{edge}";
-            var fields = new Dictionary<string, string>
-            {
-                ["access_token"] = accessToken
-            };
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
             if (hasImage)
             {
-                fields["url"] = post.ImageUrl!;
-                fields["caption"] = post.Message;
+                var imagePath = GetLocalGraduationImagePath(imageUri!);
+                var imageBytes = await File.ReadAllBytesAsync(imagePath, cancellationToken);
+                var content = new MultipartFormDataContent();
+                content.Add(new StringContent(accessToken), "access_token");
+                content.Add(new StringContent(post.Message), "caption");
+                var imageContent = new ByteArrayContent(imageBytes);
+                imageContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+                content.Add(imageContent, "source", Path.GetFileName(imagePath));
+                request.Content = content;
             }
             else
             {
-                fields["message"] = post.Message;
+                request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["access_token"] = accessToken,
+                    ["message"] = post.Message
+                });
             }
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
-            {
-                Content = new FormUrlEncodedContent(fields)
-            };
 
             using var response = await _httpClient.SendAsync(request, cancellationToken);
             var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -214,6 +226,33 @@ namespace WebKhoaHoc.Services
             }
 
             return idElement.GetString()!;
+        }
+
+        private string GetLocalGraduationImagePath(Uri imageUri)
+        {
+            const string generatedImagePrefix = "/uploads/facebook-graduation/";
+            var imageUrlPath = Uri.UnescapeDataString(imageUri.AbsolutePath);
+            var fileName = Path.GetFileName(imageUrlPath);
+            if (!imageUrlPath.StartsWith(generatedImagePrefix, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetExtension(fileName), ".png", StringComparison.OrdinalIgnoreCase) ||
+                !Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _))
+            {
+                throw new InvalidOperationException("Chỉ hỗ trợ ảnh tốt nghiệp được tạo bởi hệ thống.");
+            }
+
+            var webRoot = _environment.WebRootPath
+                ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
+            var imagePath = Path.GetFullPath(Path.Combine(
+                webRoot,
+                "uploads",
+                "facebook-graduation",
+                fileName));
+            if (!File.Exists(imagePath))
+            {
+                throw new FileNotFoundException("Không tìm thấy ảnh tốt nghiệp trên máy chủ.", imagePath);
+            }
+
+            return imagePath;
         }
 
         private async Task<bool> AddPostIfMissingAsync(

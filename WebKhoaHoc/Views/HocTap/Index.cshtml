@@ -1,5 +1,6 @@
 @{
     ViewData["Title"] = "Học Tập";
+    ViewData["HideMenu"] = true;
     var khoaHoc = ViewBag.KhoaHoc as WebKhoaHoc.Models.KhoaHoc;
     var currentBaiHoc = ViewBag.CurrentBaiHoc as WebKhoaHoc.Models.BaiHoc;
     var daHocXong = ViewBag.DaHocXong as List<int>;
@@ -60,7 +61,7 @@
     }
 </style>
 
-<div class="container-fluid py-4 px-lg-5">
+<div class="container-fluid py-3 px-lg-5">
 
     <!-- Header Khóa học -->
     <div class="d-flex align-items-center mb-4 border-bottom pb-3">

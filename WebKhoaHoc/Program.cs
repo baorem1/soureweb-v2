@@ -20,6 +20,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // 2. Đăng ký Email Service và MoMo Service
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IChungChiService, ChungChiService>();
+builder.Services.AddScoped<PayOSService>();
 builder.Services.AddScoped<MaGiamGiaRedemptionService>();
 builder.Services.AddScoped<ILuatAIService, LuatAIService>();
 builder.Services.AddHttpClient<MoMoService>();

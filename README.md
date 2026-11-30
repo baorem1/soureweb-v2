@@ -85,9 +85,11 @@ if (-not [string]::IsNullOrWhiteSpace($verifyToken)) {
 Remove-Variable tokenInput, pageToken
 ```
 
-URL Cloudflare Quick Tunnel chỉ dùng tạm thời; tunnel phải đang chạy để Facebook tải
-được ảnh đại diện và mở liên kết. Học viên chọn đồng ý trong hồ sơ thì bài chúc mừng
-mới công khai tên và ảnh; mặc định bài đăng ẩn danh.
+URL Cloudflare Quick Tunnel chỉ dùng tạm thời; cập nhật `FacebookPage:SiteUrl` mỗi khi
+URL tunnel thay đổi để các liên kết khóa học trong bài đăng trỏ đúng website. Ảnh tốt
+nghiệp được gửi trực tiếp lên Facebook từ máy chủ, không phụ thuộc Facebook tải ảnh qua
+tunnel. Học viên chọn đồng ý trong hồ sơ thì bài chúc mừng mới công khai tên và ảnh;
+mặc định bài đăng ẩn danh.
 
 ### MoMo callback URL
 
@@ -99,6 +101,32 @@ $project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
 $momoBaseUrl = Read-Host "URL HTTPS công khai hiện tại của website"
 dotnet user-secrets set "MoMo:BaseUrl" $momoBaseUrl --project $project
 ```
+
+### PayOS
+
+Lưu Client ID, API Key và Checksum Key bằng User Secrets. Không đưa các khóa vào
+`appsettings.json` hoặc Git. `PayOS:BaseUrl` phải là URL HTTPS công khai để PayOS
+gọi webhook; khi chạy local, dùng URL tunnel đang hoạt động.
+
+```powershell
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$clientId = Read-Host "PayOS Client ID"
+$apiKeyInput = Read-Host "PayOS API Key" -AsSecureString
+$apiKey = [System.Net.NetworkCredential]::new('', $apiKeyInput).Password
+$checksumInput = Read-Host "PayOS Checksum Key" -AsSecureString
+$checksumKey = [System.Net.NetworkCredential]::new('', $checksumInput).Password
+$siteUrl = Read-Host "URL HTTPS công khai hiện tại của website"
+
+dotnet user-secrets set "PayOS:ClientId" $clientId --project $project
+dotnet user-secrets set "PayOS:ApiKey" $apiKey --project $project
+dotnet user-secrets set "PayOS:ChecksumKey" $checksumKey --project $project
+dotnet user-secrets set "PayOS:BaseUrl" $siteUrl --project $project
+Remove-Variable clientId, apiKeyInput, apiKey, checksumInput, checksumKey, siteUrl
+```
+
+Sau khi deploy hoặc mở tunnel, đăng nhập bằng Admin rồi mở
+`<PayOS:BaseUrl>/GioHang/PayOSWebhookSetup` và bấm **Xác nhận với PayOS**.
+Website và tunnel phải đang chạy. Không dùng URL `localhost` cho webhook.
 
 ## Tài khoản Admin mẫu
 

@@ -17,6 +17,7 @@ namespace WebKhoaHoc.Controllers
         private readonly AppDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly MoMoService _momoService;
+        private readonly PayOSService _payOSService;
         private readonly IConfiguration _config;
         private readonly IWebHostEnvironment _env;
         private readonly MaGiamGiaRedemptionService _maGiamGiaRedemptionService;
@@ -26,6 +27,7 @@ namespace WebKhoaHoc.Controllers
             AppDbContext context,
             UserManager<ApplicationUser> userManager,
             MoMoService momoService,
+            PayOSService payOSService,
             IConfiguration config,
             IWebHostEnvironment env,
             MaGiamGiaRedemptionService maGiamGiaRedemptionService,
@@ -34,6 +36,7 @@ namespace WebKhoaHoc.Controllers
             _context = context;
             _userManager = userManager;
             _momoService = momoService;
+            _payOSService = payOSService;
             _config = config;
             _env = env;
             _maGiamGiaRedemptionService = maGiamGiaRedemptionService;
@@ -469,6 +472,164 @@ namespace WebKhoaHoc.Controllers
                 return RedirectToAction("ThanhToan");
             }
 
+            return await XuLyThanhToanMoMoAsync(hoTen, soDienThoai, email, maGiamGiaCode);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ThanhToanPayOS(
+            string hoTen,
+            string soDienThoai,
+            string email,
+            string maGiamGiaCode)
+        {
+            if (!KiemTraThongTin(hoTen, soDienThoai, email))
+            {
+                TempData["Error"] = "Vui lòng điền đầy đủ thông tin!";
+                return RedirectToAction("ThanhToan");
+            }
+
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+                return RedirectToAction("Index", "Home");
+
+            var cartItems = await _context.GioHangChiTiets
+                .Include(item => item.KhoaHoc)
+                .Where(item => item.UserId == user.Id)
+                .ToListAsync();
+            if (cartItems.Count == 0)
+                return RedirectToAction("Index", "Home");
+
+            var cartValidationError = await KiemTraGioHangMuaAsync(user.Id, cartItems);
+            if (cartValidationError != null)
+            {
+                TempData["Error"] = cartValidationError;
+                return RedirectToAction("ThanhToan");
+            }
+
+            var tongTienGoc = cartItems.Sum(item => item.KhoaHoc.GiaBan);
+            decimal soTienGiam = 0;
+            int? maGiamGiaId = null;
+            if (!string.IsNullOrWhiteSpace(maGiamGiaCode))
+            {
+                var ma = await _context.MaGiamGias
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(item =>
+                        item.Ma == maGiamGiaCode.Trim() &&
+                        item.KichHoat &&
+                        item.NgayBatDau <= DateTime.Now &&
+                        item.NgayHetHan >= DateTime.Now &&
+                        item.SoLuong > 0);
+
+                if (ma == null)
+                {
+                    TempData["Error"] = "Mã giảm giá không hợp lệ hoặc đã hết lượt!";
+                    return RedirectToAction("ThanhToan");
+                }
+
+                if (await _maGiamGiaRedemptionService.HasUserRedeemedAsync(ma.Id, user.Id))
+                {
+                    TempData["Error"] = "Bạn đã sử dụng mã này rồi!";
+                    return RedirectToAction("ThanhToan");
+                }
+
+                soTienGiam = tongTienGoc * ma.PhanTram / 100;
+                maGiamGiaId = ma.Id;
+            }
+
+            var thanhTien = tongTienGoc - soTienGiam;
+            if (thanhTien <= 0 ||
+                decimal.Truncate(thanhTien) != thanhTien ||
+                thanhTien > int.MaxValue)
+            {
+                TempData["Error"] = "Số tiền thanh toán không hợp lệ. Vui lòng kiểm tra lại giỏ hàng.";
+                return RedirectToAction("ThanhToan");
+            }
+
+            try
+            {
+                _payOSService.ValidateConfiguration();
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, "Cấu hình PayOS chưa hợp lệ.");
+                TempData["Error"] = "PayOS chưa được cấu hình đầy đủ. Vui lòng liên hệ quản trị viên.";
+                return RedirectToAction("ThanhToan");
+            }
+
+            var donHang = new DonHang
+            {
+                UserId = user.Id,
+                NgayDat = DateTime.Now,
+                TongTien = tongTienGoc,
+                SoTienGiam = soTienGiam,
+                ThanhTien = thanhTien,
+                PhuongThucThanhToan = "VietQR (PayOS)",
+                TrangThai = TrangThaiDonHang.ChoThanhToan,
+                MaGiamGiaId = maGiamGiaId,
+                HoTenNguoiNhan = hoTen,
+                SoDienThoaiNguoiNhan = soDienThoai,
+                EmailNguoiNhan = email,
+                GhiChu = string.Empty,
+                MaGiaoDich = "PAYOS-PENDING"
+            };
+
+            await using (var transaction = await _context.Database.BeginTransactionAsync())
+            {
+                _context.DonHangs.Add(donHang);
+                await _context.SaveChangesAsync();
+
+                var orderCode = (long)donHang.Id;
+                donHang.MaGiaoDich = $"PAYOS-{orderCode}";
+                foreach (var item in cartItems)
+                {
+                    _context.ChiTietDonHangs.Add(new ChiTietDonHang
+                    {
+                        DonHangId = donHang.Id,
+                        KhoaHocId = item.KhoaHocId,
+                        DonGia = item.KhoaHoc.GiaBan
+                    });
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+
+            try
+            {
+                var returnBaseUrl = GetPayOSReturnBaseUrl();
+                var returnUrl = $"{returnBaseUrl}/GioHang/PayOSReturn?donHangId={donHang.Id}";
+                var cancelUrl = $"{returnBaseUrl}/GioHang/PayOSReturn?donHangId={donHang.Id}&cancel=true";
+                var checkoutUrl = await _payOSService.CreatePaymentLinkAsync(
+                    donHang.Id,
+                    checked((int)thanhTien),
+                    $"SPACEX-VN DH {donHang.Id}",
+                    returnUrl,
+                    cancelUrl,
+                    HttpContext.RequestAborted);
+
+                return Redirect(checkoutUrl);
+            }
+            catch (PayOS.Exceptions.PayOSException ex)
+            {
+                _logger.LogError(ex, "Không tạo được link PayOS cho đơn hàng {OrderId}.", donHang.Id);
+                TempData["Error"] = "Không tạo được link thanh toán PayOS. Đơn hàng vẫn đang chờ thanh toán; vui lòng thử lại.";
+                return RedirectToAction("ThanhToan");
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, "Cấu hình PayOS chưa hợp lệ cho đơn hàng {OrderId}.", donHang.Id);
+                TempData["Error"] = "PayOS chưa được cấu hình đầy đủ. Vui lòng liên hệ quản trị viên.";
+                return RedirectToAction("ThanhToan");
+            }
+        }
+
+        private async Task<IActionResult> XuLyThanhToanMoMoAsync(
+            string hoTen,
+            string soDienThoai,
+            string email,
+            string maGiamGiaCode)
+        {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
             var cartItems = _context.GioHangChiTiets.Include(g => g.KhoaHoc).Where(g => g.UserId == user.Id).ToList();
@@ -703,6 +864,191 @@ namespace WebKhoaHoc.Controllers
             }
         }
 
+        [AllowAnonymous]
+        public IActionResult PayOSReturn(bool cancel = false)
+        {
+            TempData[cancel ? "Error" : "Success"] = cancel
+                ? "Bạn đã hủy thanh toán. Đơn hàng vẫn đang chờ thanh toán."
+                : "PayOS đã chuyển bạn về website. Trạng thái đơn sẽ được cập nhật sau khi hệ thống xác thực giao dịch.";
+            return RedirectToAction("LichSuDonHang", "Profile");
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpGet]
+        public IActionResult PayOSWebhookSetup()
+        {
+            var webhookUrl = $"{GetPayOSBaseUrl()}/GioHang/PayOSWebhook";
+            return View("PayOSWebhookSetup", webhookUrl);
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PayOSWebhookSetup(CancellationToken cancellationToken)
+        {
+            string webhookUrl;
+            try
+            {
+                webhookUrl = $"{GetPayOSBaseUrl()}/GioHang/PayOSWebhook";
+                _payOSService.ValidateConfiguration();
+                await _payOSService.ConfirmWebhookAsync(webhookUrl, cancellationToken);
+            }
+            catch (PayOS.Exceptions.PayOSException ex)
+            {
+                _logger.LogError(ex, "Không xác nhận được webhook PayOS.");
+                TempData["Error"] = "PayOS không xác nhận được webhook. Kiểm tra URL công khai và thử lại.";
+                return View("PayOSWebhookSetup", _config["PayOS:BaseUrl"]?.TrimEnd('/') + "/GioHang/PayOSWebhook");
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, "Cấu hình webhook PayOS chưa hợp lệ.");
+                TempData["Error"] = "Cấu hình PayOS chưa hợp lệ. Kiểm tra User Secrets và URL HTTPS công khai.";
+                return View("PayOSWebhookSetup", _config["PayOS:BaseUrl"]?.TrimEnd('/') + "/GioHang/PayOSWebhook");
+            }
+
+            TempData["Success"] = "Webhook PayOS đã được xác nhận.";
+            return View("PayOSWebhookSetup", webhookUrl);
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> PayOSWebhook()
+        {
+            using var reader = new StreamReader(Request.Body);
+            var rawBody = await reader.ReadToEndAsync(HttpContext.RequestAborted);
+
+            PayOS.Models.Webhooks.WebhookData webhookData;
+            try
+            {
+                webhookData = await _payOSService.VerifyWebhookAsync(rawBody);
+            }
+            catch (PayOS.Exceptions.WebhookException ex)
+            {
+                _logger.LogWarning(ex, "PayOS gửi webhook có chữ ký hoặc nội dung không hợp lệ.");
+                return BadRequest();
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, "Thiếu cấu hình để xác minh webhook PayOS.");
+                return StatusCode(StatusCodes.Status500InternalServerError);
+            }
+
+            if (!string.Equals(webhookData.Code, "00", StringComparison.Ordinal))
+                return Ok();
+
+            var donHang = await _context.DonHangs
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    order => order.MaGiaoDich == $"PAYOS-{webhookData.OrderCode}",
+                    HttpContext.RequestAborted);
+            if (donHang == null)
+            {
+                _logger.LogWarning("PayOS webhook tham chiếu mã đơn không tồn tại: {OrderCode}.", webhookData.OrderCode);
+                return Ok();
+            }
+
+            if ((decimal)webhookData.Amount != donHang.ThanhTien)
+            {
+                _logger.LogWarning(
+                    "PayOS webhook sai số tiền cho đơn {OrderId}. Nhận {Amount}, cần {ExpectedAmount}.",
+                    donHang.Id,
+                    webhookData.Amount,
+                    donHang.ThanhTien);
+                return BadRequest();
+            }
+
+            if (donHang.TrangThai != TrangThaiDonHang.ChoThanhToan)
+                return Ok();
+
+            string? redemptionConflict = null;
+            await using (var transaction = await _context.Database.BeginTransactionAsync(HttpContext.RequestAborted))
+            {
+                var ngayThanhToan = DateTime.Now;
+                var claimed = await _context.DonHangs
+                    .Where(order =>
+                        order.Id == donHang.Id &&
+                        order.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(order => order.TrangThai, TrangThaiDonHang.DaThanhToan)
+                        .SetProperty(order => order.NgayThanhToan, ngayThanhToan)
+                        .SetProperty(order => order.GhiChu, string.Empty),
+                        HttpContext.RequestAborted);
+
+                if (claimed == 0)
+                    return Ok();
+
+                if (donHang.MaGiamGiaId.HasValue)
+                {
+                    var redemption = await _maGiamGiaRedemptionService.TryRedeemAsync(
+                        donHang.MaGiamGiaId.Value,
+                        donHang.UserId,
+                        donHang.Id,
+                        HttpContext.RequestAborted);
+                    if (redemption != MaGiamGiaRedemptionResult.Redeemed)
+                    {
+                        redemptionConflict = redemption == MaGiamGiaRedemptionResult.AlreadyUsedByUser
+                            ? "tài khoản đã sử dụng mã này cho đơn hàng khác"
+                            : "mã giảm giá đã hết lượt";
+                        await transaction.RollbackAsync(HttpContext.RequestAborted);
+                    }
+                }
+
+                if (redemptionConflict == null)
+                {
+                    var chiTiets = await _context.ChiTietDonHangs
+                        .AsNoTracking()
+                        .Where(item => item.DonHangId == donHang.Id)
+                        .ToListAsync(HttpContext.RequestAborted);
+                    foreach (var item in chiTiets)
+                    {
+                        var daDangKy = await _context.DangKyKhoaHocs.AnyAsync(
+                            registration =>
+                                registration.UserId == donHang.UserId &&
+                                registration.KhoaHocId == item.KhoaHocId,
+                            HttpContext.RequestAborted);
+                        if (!daDangKy)
+                        {
+                            _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc
+                            {
+                                UserId = donHang.UserId,
+                                KhoaHocId = item.KhoaHocId,
+                                DonHangId = donHang.Id,
+                                NgayDangKy = ngayThanhToan
+                            });
+                        }
+                    }
+
+                    var khoaHocIds = chiTiets.Select(item => item.KhoaHocId).ToList();
+                    var cartItems = await _context.GioHangChiTiets
+                        .Where(item =>
+                            item.UserId == donHang.UserId &&
+                            khoaHocIds.Contains(item.KhoaHocId))
+                        .ToListAsync(HttpContext.RequestAborted);
+                    if (cartItems.Count > 0)
+                        _context.GioHangChiTiets.RemoveRange(cartItems);
+
+                    await _context.SaveChangesAsync(HttpContext.RequestAborted);
+                    await transaction.CommitAsync(HttpContext.RequestAborted);
+                    return Ok();
+                }
+            }
+
+            var ghiChu = $"PayOS đã nhận tiền nhưng {redemptionConflict}; cần admin xử lý thủ công.";
+            await _context.DonHangs
+                .Where(order =>
+                    order.Id == donHang.Id &&
+                    order.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.GhiChu, ghiChu),
+                    HttpContext.RequestAborted);
+            _logger.LogError(
+                "PayOS payment {TransactionId} for order {OrderId} received, but voucher redemption failed: {Reason}",
+                webhookData.Reference,
+                donHang.Id,
+                redemptionConflict);
+            return Ok();
+        }
+
         // =========================================================
         // TÍNH NĂNG THANH TOÁN LẠI (TỪ LỊCH SỬ ĐƠN HÀNG)
         // =========================================================
@@ -756,6 +1102,35 @@ namespace WebKhoaHoc.Controllers
             {
                 throw new InvalidOperationException(
                     "Cần cấu hình MoMo:BaseUrl bằng URL HTTPS công khai hiện tại trong User Secrets hoặc biến môi trường.");
+            }
+
+            return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+        }
+
+        private string GetPayOSBaseUrl()
+        {
+            var configuredUrl = _config["PayOS:BaseUrl"];
+            if (!Uri.TryCreate(configuredUrl, UriKind.Absolute, out var uri) ||
+                !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "Cần cấu hình PayOS:BaseUrl bằng URL HTTPS công khai trong User Secrets hoặc biến môi trường.");
+            }
+
+            return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+        }
+
+        private string GetPayOSReturnBaseUrl()
+        {
+            if (!_env.IsDevelopment())
+                return GetPayOSBaseUrl();
+
+            var requestUrl = $"{Request.Scheme}://{Request.Host}";
+            if (!Uri.TryCreate(requestUrl, UriKind.Absolute, out var uri) ||
+                !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "URL quay về PayOS cần dùng HTTPS. Hãy mở website bằng URL HTTPS.");
             }
 
             return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');

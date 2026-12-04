@@ -225,5 +225,22 @@ namespace WebKhoaHoc.Controllers
 
             return View(donHangs);
         }
+
+        public async Task<IActionResult> InHoaDon(int id)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var donHang = await _context.DonHangs
+                .Include(order => order.MaGiamGia)
+                .Include(order => order.ChiTiets)
+                    .ThenInclude(item => item.KhoaHoc)
+                .FirstOrDefaultAsync(order =>
+                    order.Id == id &&
+                    order.UserId == user.Id &&
+                    order.TrangThai == TrangThaiDonHang.DaThanhToan);
+
+            return donHang == null ? NotFound() : View(donHang);
+        }
     }
 }

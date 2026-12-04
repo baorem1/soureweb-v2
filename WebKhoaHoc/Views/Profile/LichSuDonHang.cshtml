@@ -177,7 +177,7 @@
                     <div class="text-end mt-3 pt-3 border-top">
                         @if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.DaThanhToan)
                         {
-                            <a href="/Admin/HoaDon/ChiTiet/@item.Id" target="_blank" class="btn btn-outline-danger btn-sm fw-bold rounded-pill px-4">
+                            <a asp-controller="Profile" asp-action="InHoaDon" asp-route-id="@item.Id" target="_blank" class="btn btn-outline-danger btn-sm fw-bold rounded-pill px-4">
                                 <i class="bi bi-printer me-1"></i> In Hóa Đơn
                             </a>
                             <a href="/Profile/KhoaHocCuaToi" class="btn btn-success btn-sm fw-bold rounded-pill px-4 ms-2">

@@ -12,7 +12,8 @@
 </div>
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-    <table class="table table-hover align-middle">
+    @await Html.PartialAsync("_AdminTableSearch", "adminStudentsTable")
+    <table id="adminStudentsTable" class="table table-hover align-middle">
         <thead class="table-light">
             <tr>
                 <th>Học Viên</th>
@@ -26,7 +27,7 @@
             {
                 foreach (var item in Model)
                 {
-                    <tr>
+                    <tr data-search-row>
                         <td>
                             <div class="fw-bold">@item.User?.HoTen</div>
                             <small class="text-muted">@item.User?.Email</small>

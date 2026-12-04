@@ -28,8 +28,9 @@
 }
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    @await Html.PartialAsync("_AdminTableSearch", "adminOrdersTable")
     <div class="table-responsive">
-        <table class="table table-hover align-middle">
+        <table id="adminOrdersTable" class="table table-hover align-middle">
             <thead class="table-light">
                 <tr>
                     <th>Mã ĐH</th>
@@ -46,7 +47,7 @@
                 {
                     foreach (var item in Model)
                     {
-                        <tr>
+                        <tr data-search-row>
                             <td class="fw-bold text-primary">#@item.Id.ToString("D5")</td>
                             <td>
                                 <div class="fw-bold">@item.HoTenNguoiNhan</div>

@@ -91,16 +91,7 @@ nghiệp được gửi trực tiếp lên Facebook từ máy chủ, không ph�
 tunnel. Học viên chọn đồng ý trong hồ sơ thì bài chúc mừng mới công khai tên và ảnh;
 mặc định bài đăng ẩn danh.
 
-### MoMo callback URL
 
-Không lưu URL Quick Tunnel cố định trong `appsettings.json`. Mỗi khi tunnel đổi URL,
-cập nhật User Secrets bằng URL HTTPS mới để MoMo gọi đúng đường dẫn Return/IPN:
-
-```powershell
-$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
-$momoBaseUrl = Read-Host "URL HTTPS công khai hiện tại của website"
-dotnet user-secrets set "MoMo:BaseUrl" $momoBaseUrl --project $project
-```
 
 ### PayOS
 
@@ -157,3 +148,5 @@ $tokenInput = Read-Host 'Dán Page Access Token mới' -AsSecureString
 $pageToken = [System.Net.NetworkCredential]::new('', $tokenInput).Password
 dotnet user-secrets set "FacebookMessenger:PageAccessToken" $pageToken --project $project
 Remove-Variable tokenInput, pageToken
+
+

@@ -26,8 +26,11 @@
 }
 
 <div class="card border-0 shadow-sm">
+    <div class="card-body pb-0">
+        @await Html.PartialAsync("_AdminTableSearch", "adminReviewsTable")
+    </div>
     <div class="table-responsive">
-        <table class="table align-middle mb-0">
+        <table id="adminReviewsTable" class="table align-middle mb-0">
             <thead class="table-light">
                 <tr>
                     <th>Đánh giá</th>
@@ -45,7 +48,7 @@
                 }
                 @foreach (var review in Model)
                 {
-                    <tr>
+                    <tr data-search-row>
                         <td style="min-width: 260px;">
                             <div class="text-warning mb-1">@string.Concat(Enumerable.Repeat("★", Math.Clamp(review.SoSao, 0, 5)))</div>
                             <div class="text-break">@review.NoiDung</div>

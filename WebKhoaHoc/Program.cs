@@ -1,9 +1,12 @@
+using System.Text;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using System.Net;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
@@ -16,15 +19,23 @@ var builder = WebApplication.CreateBuilder(args);
 // 1. Cấu hình Database
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddOpenApi();
 
 // 2. Đăng ký Email Service và MoMo Service
 builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddScoped<IMobileRegistrationService, MobileRegistrationService>();
+builder.Services.AddScoped<IMobileLoginService, MobileLoginService>();
+builder.Services.AddScoped<IMobileAccessTokenService, MobileAccessTokenService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<PasswordResetOtpHasher>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<IChungChiService, ChungChiService>();
 builder.Services.AddScoped<PayOSService>();
 builder.Services.AddScoped<MaGiamGiaRedemptionService>();
 builder.Services.AddScoped<ILuatAIService, LuatAIService>();
 builder.Services.AddHttpClient<MoMoService>();
-builder.Services.AddHttpClient<IAdminAgentService, AzureAdminAgentService>();
+builder.Services.AddHttpClient<IAdminAgentService, GeminiAdminAgentService>(client =>
+    client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddHttpClient<IFacebookPagePostService, FacebookPagePostService>(client =>
     client.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddScoped<IGraduationImageComposer, GraduationImageComposer>();
@@ -65,7 +76,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequiredLength = 6;
     options.User.RequireUniqueEmail = true;
-    options.SignIn.RequireConfirmedEmail = true;
+    options.SignIn.RequireConfirmedEmail = false;
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Lockout.AllowedForNewUsers = true;
@@ -92,6 +103,33 @@ if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(goo
                 context.Identity?.AddClaim(new Claim("picture", picture.GetString() ?? string.Empty));
             }
             return Task.CompletedTask;
+        };
+    });
+}
+
+var mobileJwtSecret = builder.Configuration["MobileAuth:JwtSecret"];
+if (!string.IsNullOrWhiteSpace(mobileJwtSecret) &&
+    Encoding.UTF8.GetByteCount(mobileJwtSecret) >= 32)
+{
+    var mobileJwtIssuer = builder.Configuration["MobileAuth:Issuer"] ?? MobileAuthDefaults.Issuer;
+    var mobileJwtAudience = builder.Configuration["MobileAuth:Audience"] ?? MobileAuthDefaults.Audience;
+    var mobileSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(mobileJwtSecret));
+
+    authenticationBuilder.AddJwtBearer(MobileAuthDefaults.BearerScheme, options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = mobileSigningKey,
+            ValidateIssuer = true,
+            ValidIssuer = mobileJwtIssuer,
+            ValidateAudience = true,
+            ValidAudience = mobileJwtAudience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = "name",
+            RoleClaimType = "role"
         };
     });
 }
@@ -392,5 +430,10 @@ app.MapControllerRoute(
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 app.Run();

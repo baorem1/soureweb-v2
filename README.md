@@ -52,6 +52,31 @@ dotnet user-secrets set "OpenRouter:ApiKey" $openRouterKey --project $project
 Remove-Variable keyInput, openRouterKey
 ```
 
+### Trợ lý phân tích trên Dashboard Admin
+
+Tạo Gemini API key trong [Google AI Studio](https://aistudio.google.com/apikey), sau đó
+lưu key bằng User Secrets. Không đưa key vào `appsettings.json`, Git hoặc ứng dụng mobile.
+Agent ưu tiên model nhanh `gemini-3.5-flash-lite`, tự chuyển sang `gemini-3.8-flash`
+nếu model chính quá tải hoặc mất quá 15 giây; có thể đổi bằng `Gemini:Model` và
+`Gemini:FallbackModel`.
+
+```powershell
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$keyInput = Read-Host "Gemini API key" -AsSecureString
+$geminiKey = [System.Net.NetworkCredential]::new('', $keyInput).Password
+dotnet user-secrets set "Gemini:ApiKey" $geminiKey --project $project
+dotnet user-secrets set "Gemini:Model" "gemini-3.5-flash-lite" --project $project
+dotnet user-secrets set "Gemini:FallbackModel" "gemini-3.8-flash" --project $project
+Remove-Variable keyInput, geminiKey
+```
+
+Khởi động lại website rồi mở **Admin > Dashboard > Mở hội thoại**. Agent nhận số liệu
+tổng hợp từ database (doanh thu, chứng nhận, lượt đăng ký) và thông tin khóa học
+(danh mục, chương, bài học) để trả lời và hỗ trợ câu hỏi tiếp nối. Không gửi tên, email
+hay dữ liệu cá nhân học viên; Agent chỉ đọc báo cáo và không thay đổi dữ liệu. Hạn mức
+miễn phí tùy model/tài khoản và có thể thay đổi; xem
+[bảng giá Gemini API](https://ai.google.dev/gemini-api/docs/pricing).
+
 Nếu dùng chatbot Facebook Messenger, lưu Groq key tương tự:
 
 ```powershell

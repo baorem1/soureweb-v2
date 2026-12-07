@@ -5,6 +5,8 @@ using WebKhoaHoc.Areas.Admin.Models;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using System.Globalization;
+using System.Net;
+using System.Text.Json;
 using WebKhoaHoc.Services;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
@@ -167,11 +169,47 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AskAgent(string question, DateTime? startDate, DateTime? endDate, CancellationToken cancellationToken)
+        public async Task<IActionResult> AskAgent(
+            string question,
+            DateTime? startDate,
+            DateTime? endDate,
+            string? historyJson,
+            CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(question))
             {
                 return BadRequest(new { answer = "Vui lòng nhập câu hỏi." });
+            }
+            if (question.Length > 500)
+            {
+                return BadRequest(new { answer = "Câu hỏi không được dài quá 500 ký tự." });
+            }
+            if (historyJson?.Length > 12000)
+            {
+                return BadRequest(new { answer = "Lịch sử hội thoại quá dài. Hãy bắt đầu cuộc trò chuyện mới." });
+            }
+
+            List<AdminAgentChatMessage> history;
+            try
+            {
+                history = string.IsNullOrWhiteSpace(historyJson)
+                    ? new List<AdminAgentChatMessage>()
+                    : JsonSerializer.Deserialize<List<AdminAgentChatMessage>>(
+                        historyJson,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                        ?? new List<AdminAgentChatMessage>();
+            }
+            catch (JsonException)
+            {
+                return BadRequest(new { answer = "Không đọc được lịch sử hội thoại. Hãy bắt đầu cuộc trò chuyện mới." });
+            }
+
+            if (history.Count > 8 || history.Any(message => message == null ||
+                (message.Role != "user" && message.Role != "model") ||
+                string.IsNullOrWhiteSpace(message.Content) ||
+                message.Content.Length > (message.Role == "user" ? 500 : 1500)))
+            {
+                return BadRequest(new { answer = "Lịch sử hội thoại không hợp lệ. Hãy bắt đầu cuộc trò chuyện mới." });
             }
 
             var (start, end, endExclusive) = GetDateRange(startDate, endDate);
@@ -190,16 +228,148 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 .Take(5)
                 .ToListAsync(cancellationToken);
 
-            var context = $"Khoảng thời gian: {start:dd/MM/yyyy} - {end:dd/MM/yyyy}\n" +
-                          $"Doanh thu đã thanh toán: {doanhThu:N0} đ\n" +
-                          $"Số đơn hàng: {soDonHang}\n" +
-                          $"Số học viên: {soHocVien}\n" +
-                          $"Số khóa học: {soKhoaHoc}\n" +
-                          $"Hội thoại cần nhân viên: {hoiThoaiChoXuLy}\n" +
-                          $"Top khóa học: {string.Join(", ", topCourses.Select(x => $"{x.Name} ({x.Count} lượt)"))}";
+            var tongDoanhThu = await _context.DonHangs
+                .Where(order => order.TrangThai == TrangThaiDonHang.DaThanhToan)
+                .SumAsync(order => (decimal?)order.ThanhTien, cancellationToken) ?? 0;
+            var tongDonDaThanhToan = await _context.DonHangs
+                .CountAsync(order => order.TrangThai == TrangThaiDonHang.DaThanhToan, cancellationToken);
+            var tongLuotDangKy = await _context.DangKyKhoaHocs.CountAsync(cancellationToken);
+            var tongKhoaHocHienThi = await _context.KhoaHocs.CountAsync(course => course.TrangThai, cancellationToken);
+            var tongChungChi = await _context.ChungChis.CountAsync(cancellationToken);
+            var chungChiHieuLuc = await _context.ChungChis.CountAsync(
+                certificate => certificate.TrangThai == TrangThaiChungChi.HieuLuc,
+                cancellationToken);
+            var chungChiThuHoi = await _context.ChungChis.CountAsync(
+                certificate => certificate.TrangThai == TrangThaiChungChi.ThuHoi,
+                cancellationToken);
+            var chungChiTheoKhoaHoc = await _context.ChungChis
+                .AsNoTracking()
+                .GroupBy(certificate => certificate.TenKhoaHoc)
+                .Select(group => new
+                {
+                    CourseName = group.Key,
+                    Total = group.Count(),
+                    Active = group.Count(certificate => certificate.TrangThai == TrangThaiChungChi.HieuLuc)
+                })
+                .OrderByDescending(item => item.Total)
+                .ToListAsync(cancellationToken);
+            var danhGiaDaDuyet = _context.DanhGias
+                .Where(review => review.DaDuyet && review.SoSao >= 1 && review.SoSao <= 5);
+            var tongDanhGia = await danhGiaDaDuyet.CountAsync(cancellationToken);
+            var diemDanhGiaTrungBinh = tongDanhGia == 0
+                ? 0
+                : await danhGiaDaDuyet.AverageAsync(review => review.SoSao, cancellationToken);
+            var noiDungKhoaHoc = await _context.KhoaHocs
+                .AsNoTracking()
+                .OrderBy(course => course.TenKhoaHoc)
+                .Select(course => new
+                {
+                    course.TenKhoaHoc,
+                    DanhMuc = course.DanhMuc.TenDanhMuc,
+                    course.TrangThai,
+                    ChuongHocs = course.ChuongHocs
+                        .OrderBy(chapter => chapter.ThuTu)
+                        .Select(chapter => new
+                        {
+                            chapter.TenChuong,
+                            BaiHocs = chapter.BaiHocs
+                                .OrderBy(lesson => lesson.ThuTu)
+                                .Select(lesson => lesson.TieuDe)
+                                .ToList()
+                        })
+                        .ToList()
+                })
+                .ToListAsync(cancellationToken);
+            var baoCaoNoiDungKhoaHoc = noiDungKhoaHoc.Select(course =>
+                $"{course.TenKhoaHoc} (danh mục {course.DanhMuc}, " +
+                $"{(course.TrangThai ? "đang hiển thị" : "đang ẩn")}): " +
+                (course.ChuongHocs.Count == 0
+                    ? "chưa có chương"
+                    : string.Join("; ", course.ChuongHocs.Select(chapter =>
+                        $"{chapter.TenChuong}: {(chapter.BaiHocs.Count == 0 ? "chưa có bài học" : string.Join(", ", chapter.BaiHocs))}"))));
 
-            var answer = await _adminAgent.AskAsync(question.Trim(), context, cancellationToken);
-            return Json(new { answer });
+            var thangHienTai = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var thangBatDauBaoCao = thangHienTai.AddMonths(-11);
+            var thangKetThucBaoCao = thangHienTai.AddMonths(1);
+            var doanhThuTheoThang = await _context.DonHangs
+                .AsNoTracking()
+                .Where(order =>
+                    order.TrangThai == TrangThaiDonHang.DaThanhToan &&
+                    order.NgayDat >= thangBatDauBaoCao &&
+                    order.NgayDat < thangKetThucBaoCao)
+                .GroupBy(order => new { order.NgayDat.Year, order.NgayDat.Month })
+                .Select(group => new
+                {
+                    group.Key.Year,
+                    group.Key.Month,
+                    Revenue = group.Sum(order => order.ThanhTien),
+                    Orders = group.Count()
+                })
+                .ToListAsync(cancellationToken);
+            var doanhThuTheoThangLookup = doanhThuTheoThang.ToDictionary(
+                item => new DateTime(item.Year, item.Month, 1));
+            var baoCaoTheoThang = Enumerable.Range(0, 12)
+                .Select(offset =>
+                {
+                    var month = thangBatDauBaoCao.AddMonths(offset);
+                    return doanhThuTheoThangLookup.TryGetValue(month, out var totals)
+                        ? $"{month:MM/yyyy}: {totals.Revenue:N0} đ ({totals.Orders} đơn đã thanh toán)"
+                        : $"{month:MM/yyyy}: 0 đ (0 đơn đã thanh toán)";
+                });
+            var topCoursesAllTime = await _context.DangKyKhoaHocs
+                .AsNoTracking()
+                .GroupBy(enrollment => enrollment.KhoaHoc.TenKhoaHoc)
+                .Select(group => new { Name = group.Key, Count = group.Count() })
+                .OrderByDescending(item => item.Count)
+                .Take(10)
+                .ToListAsync(cancellationToken);
+
+            var context =
+                $"Phạm vi: Chỉ số liệu tổng hợp, danh mục và nội dung chương/bài học. " +
+                $"Không có tên, email hoặc dữ liệu cá nhân học viên.\n" +
+                $"Kỳ đang chọn trên Dashboard: {start:dd/MM/yyyy} - {end:dd/MM/yyyy}\n" +
+                $"Trong kỳ đã chọn: doanh thu đã thanh toán {doanhThu:N0} đ; {soDonHang} đơn mọi trạng thái; " +
+                $"top khóa học theo lượt đăng ký: {string.Join(", ", topCourses.Select(item => $"{item.Name} ({item.Count} lượt)"))}\n" +
+                $"Toàn hệ thống: doanh thu đã thanh toán {tongDoanhThu:N0} đ; {tongDonDaThanhToan} đơn đã thanh toán; " +
+                $"{tongLuotDangKy} lượt đăng ký khóa học; {soHocVien} tài khoản học viên; " +
+                $"{tongKhoaHocHienThi}/{soKhoaHoc} khóa học đang hiển thị; " +
+                $"{tongChungChi} chứng nhận đã cấp ({chungChiHieuLuc} còn hiệu lực, {chungChiThuHoi} đã thu hồi); " +
+                $"{tongDanhGia} đánh giá đã duyệt, trung bình {diemDanhGiaTrungBinh:N1}/5; " +
+                $"{hoiThoaiChoXuLy} hội thoại cần nhân viên xử lý.\n" +
+                $"Chứng nhận theo khóa học: " +
+                $"{string.Join(", ", chungChiTheoKhoaHoc.Select(item => $"{item.CourseName} ({item.Total} đã cấp, {item.Active} còn hiệu lực)"))}\n" +
+                $"Danh mục, chương và bài học các khóa học: " +
+                $"{(baoCaoNoiDungKhoaHoc.Any() ? string.Join(" | ", baoCaoNoiDungKhoaHoc) : "chưa có dữ liệu")}\n" +
+                $"Doanh thu theo tháng trong 12 tháng gần nhất (đơn đã thanh toán): {string.Join("; ", baoCaoTheoThang)}\n" +
+                $"Top khóa học theo lượt đăng ký toàn hệ thống: " +
+                $"{string.Join(", ", topCoursesAllTime.Select(item => $"{item.Name} ({item.Count} lượt)"))}";
+
+            try
+            {
+                var answer = await _adminAgent.AskAsync(
+                    question.Trim(),
+                    context,
+                    history,
+                    cancellationToken);
+                return Json(new { answer });
+            }
+            catch (InvalidOperationException exception)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { answer = exception.Message });
+            }
+            catch (HttpRequestException exception)
+            {
+                var statusCode = exception.StatusCode == HttpStatusCode.TooManyRequests
+                    ? StatusCodes.Status429TooManyRequests
+                    : StatusCodes.Status502BadGateway;
+                return StatusCode(statusCode, new { answer = exception.Message });
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return StatusCode(
+                    StatusCodes.Status504GatewayTimeout,
+                    new { answer = "Gemini phản hồi quá lâu. Vui lòng thử lại." });
+            }
         }
 
         private Task<decimal> GetRevenueAsync(

@@ -1112,13 +1112,6 @@
                         </div>
 
                         <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">Đăng Nhập Ngay</button>
-                        <div class="text-center mb-3">
-                            <button type="button" class="btn btn-link btn-sm text-decoration-none"
-                                    data-bs-target="#resendConfirmationModal" data-bs-toggle="modal" data-bs-dismiss="modal">
-                                Chưa nhận được email xác nhận? Gửi lại
-                            </button>
-                        </div>
-
                         <div class="position-relative text-center my-3">
                             <hr class="text-secondary opacity-25">
                             <span class="position-absolute top-50 start-50 translate-middle bg-white px-3 text-muted small">Hoặc tiếp tục với</span>
@@ -1187,51 +1180,17 @@
                     <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4 pt-3">
-                    <p class="text-muted small mb-4">Nhập địa chỉ email của bạn để nhận liên kết đặt lại mật khẩu.</p>
+                    <p class="text-muted small mb-4">Nhập email để nhận mã OTP đặt lại mật khẩu.</p>
                     <form action="/Auth/ForgotPassword" method="POST">
                         @Html.AntiForgeryToken()
                         <div class="form-floating mb-4">
                             <input type="email" class="form-control rounded-3" id="forgotEmailModal" name="email" placeholder="name@example.com" required>
                             <label for="forgotEmailModal">Nhập Email đăng ký</label>
                         </div>
-                        <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">Gửi Liên Kết</button>
+                        <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">Gửi Mã OTP</button>
                         <div class="text-center text-muted small">
                             <a href="#" data-bs-target="#loginModal" data-bs-toggle="modal" data-bs-dismiss="modal" class="text-decoration-none fw-bold text-secondary">
                                 <i class="fa-solid fa-arrow-left me-1"></i> Quay lại đăng nhập
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Gửi Lại Email Xác Nhận -->
-    <div class="modal fade" id="resendConfirmationModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content rounded-4 shadow-lg border-0">
-                <div class="modal-header border-bottom-0 p-4 pb-0">
-                    <h4 class="modal-title fw-bold text-primary">
-                        <i class="fa-solid fa-envelope me-2"></i>Gửi Lại Email Xác Nhận
-                    </h4>
-                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body p-4 pt-3">
-                    <p class="text-muted small mb-4">Nhập email đăng ký để nhận lại liên kết xác nhận tài khoản.</p>
-                    <form action="/Auth/ResendConfirmationEmail" method="POST">
-                        @Html.AntiForgeryToken()
-                        <div class="form-floating mb-4">
-                            <input type="email" class="form-control rounded-3" id="resendConfirmationEmail"
-                                   name="email" placeholder="name@example.com" required>
-                            <label for="resendConfirmationEmail">Email đăng ký</label>
-                        </div>
-                        <button class="w-100 btn btn-lg btn-primary rounded-pill fw-bold mb-3" type="submit">
-                            Gửi lại email
-                        </button>
-                        <div class="text-center text-muted small">
-                            <a href="#" data-bs-target="#loginModal" data-bs-toggle="modal" data-bs-dismiss="modal"
-                               class="text-decoration-none fw-bold text-secondary">
-                                <i class="fa-solid fa-arrow-left me-1"></i>Quay lại đăng nhập
                             </a>
                         </div>
                     </form>

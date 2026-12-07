@@ -1,0 +1,39 @@
+@baseUrl = https://localhost:7058
+
+### Register a mobile student account
+POST {{baseUrl}}/api/mobile/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Nguyen Van A",
+  "email": "student.mobile@example.com",
+  "phoneNumber": "0901234567",
+  "password": "Student@123"
+}
+
+### Login immediately after registration
+POST {{baseUrl}}/api/mobile/auth/login
+Content-Type: application/json
+
+{
+  "email": "student.mobile@example.com",
+  "password": "Student@123"
+}
+
+### Request a six-digit password reset code
+POST {{baseUrl}}/api/mobile/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "student.mobile@example.com"
+}
+
+### Reset the password using the emailed code
+POST {{baseUrl}}/api/mobile/auth/reset-password
+Content-Type: application/json
+
+{
+  "email": "student.mobile@example.com",
+  "code": "123456",
+  "newPassword": "NewStudent@123"
+}

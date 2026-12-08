@@ -34,8 +34,9 @@
 
 <!-- Bảng dữ liệu -->
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    @await Html.PartialAsync("_AdminTableSearch", "adminCoursesTable")
     <div class="table-responsive">
-        <table class="table table-hover align-middle">
+        <table id="adminCoursesTable" class="table table-hover align-middle">
             <thead class="table-light">
                 <tr>
                     <th width="5%">ID</th>
@@ -67,7 +68,7 @@
                             })
                         }));
 
-                        <tr>
+                        <tr data-search-row>
                             <td class="fw-bold text-muted">@item.Id</td>
                             <td>
                                 <img src="@(string.IsNullOrWhiteSpace(item.AnhBia) ? "/images/course-placeholder.svg" : item.AnhBia)"

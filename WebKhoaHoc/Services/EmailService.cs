@@ -12,7 +12,11 @@ namespace WebKhoaHoc.Services
             _config = config;
         }
 
-        public async Task SendEmailAsync(string toEmail, string subject, string body)
+        public async Task SendEmailAsync(
+            string toEmail,
+            string subject,
+            string body,
+            CancellationToken cancellationToken = default)
         {
             var emailSettings = _config.GetSection("EmailSettings");
             var mail = emailSettings["Mail"];
@@ -27,13 +31,13 @@ namespace WebKhoaHoc.Services
             }
             var displayName = emailSettings["DisplayName"];
 
-            var client = new SmtpClient(host, port)
+            using var client = new SmtpClient(host, port)
             {
                 EnableSsl = true,
                 Credentials = new NetworkCredential(mail, password)
             };
 
-            var mailMessage = new MailMessage
+            using var mailMessage = new MailMessage
             {
                 From = new MailAddress(mail, displayName),
                 Subject = subject,
@@ -43,7 +47,7 @@ namespace WebKhoaHoc.Services
             mailMessage.To.Add(toEmail);
 
             // Dùng SendMailAsync thay vì Send
-            await client.SendMailAsync(mailMessage);
+            await client.SendMailAsync(mailMessage, cancellationToken);
         }
     }
 }

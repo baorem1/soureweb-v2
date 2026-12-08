@@ -52,6 +52,31 @@ dotnet user-secrets set "OpenRouter:ApiKey" $openRouterKey --project $project
 Remove-Variable keyInput, openRouterKey
 ```
 
+### Trợ lý phân tích trên Dashboard Admin
+
+Tạo Gemini API key trong [Google AI Studio](https://aistudio.google.com/apikey), sau đó
+lưu key bằng User Secrets. Không đưa key vào `appsettings.json`, Git hoặc ứng dụng mobile.
+Agent ưu tiên model nhanh `gemini-3.5-flash-lite`, tự chuyển sang `gemini-3.8-flash`
+nếu model chính quá tải hoặc mất quá 15 giây; có thể đổi bằng `Gemini:Model` và
+`Gemini:FallbackModel`.
+
+```powershell
+$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+$keyInput = Read-Host "Gemini API key" -AsSecureString
+$geminiKey = [System.Net.NetworkCredential]::new('', $keyInput).Password
+dotnet user-secrets set "Gemini:ApiKey" $geminiKey --project $project
+dotnet user-secrets set "Gemini:Model" "gemini-3.5-flash-lite" --project $project
+dotnet user-secrets set "Gemini:FallbackModel" "gemini-3.8-flash" --project $project
+Remove-Variable keyInput, geminiKey
+```
+
+Khởi động lại website rồi mở **Admin > Dashboard > Mở hội thoại**. Agent nhận số liệu
+tổng hợp từ database (doanh thu, chứng nhận, lượt đăng ký) và thông tin khóa học
+(danh mục, chương, bài học) để trả lời và hỗ trợ câu hỏi tiếp nối. Không gửi tên, email
+hay dữ liệu cá nhân học viên; Agent chỉ đọc báo cáo và không thay đổi dữ liệu. Hạn mức
+miễn phí tùy model/tài khoản và có thể thay đổi; xem
+[bảng giá Gemini API](https://ai.google.dev/gemini-api/docs/pricing).
+
 Nếu dùng chatbot Facebook Messenger, lưu Groq key tương tự:
 
 ```powershell
@@ -91,16 +116,7 @@ nghiệp được gửi trực tiếp lên Facebook từ máy chủ, không ph�
 tunnel. Học viên chọn đồng ý trong hồ sơ thì bài chúc mừng mới công khai tên và ảnh;
 mặc định bài đăng ẩn danh.
 
-### MoMo callback URL
 
-Không lưu URL Quick Tunnel cố định trong `appsettings.json`. Mỗi khi tunnel đổi URL,
-cập nhật User Secrets bằng URL HTTPS mới để MoMo gọi đúng đường dẫn Return/IPN:
-
-```powershell
-$project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
-$momoBaseUrl = Read-Host "URL HTTPS công khai hiện tại của website"
-dotnet user-secrets set "MoMo:BaseUrl" $momoBaseUrl --project $project
-```
 
 ### PayOS
 
@@ -157,3 +173,5 @@ $tokenInput = Read-Host 'Dán Page Access Token mới' -AsSecureString
 $pageToken = [System.Net.NetworkCredential]::new('', $tokenInput).Password
 dotnet user-secrets set "FacebookMessenger:PageAccessToken" $pageToken --project $project
 Remove-Variable tokenInput, pageToken
+
+

@@ -142,22 +142,21 @@ Agent hiện chỉ đọc dữ liệu báo cáo và không tự động thay đ�
 
 Không ghi API key vào Git hoặc `appsettings.json`.
 
-```powershell
-dotnet user-secrets set "AzureOpenAI:Endpoint" "https://your-resource.openai.azure.com"
-dotnet user-secrets set "AzureOpenAI:ApiKey" "YOUR_API_KEY"
-dotnet user-secrets set "AzureOpenAI:Deployment" "YOUR_DEPLOYMENT_NAME"
-```
+Tạo API key trong [Google AI Studio](https://aistudio.google.com/apikey), sau đó lưu
+bằng `Gemini:ApiKey` trong User Secrets. Dashboard ưu tiên `gemini-3.5-flash-lite`
+và tự chuyển sang `gemini-3.8-flash` khi model chính quá tải; xem hướng dẫn nhập key
+an toàn trong `README.md`.
 
 Các file liên quan:
 
 ```text
 Services/IAdminAgentService.cs
-Services/AzureAdminAgentService.cs
+Services/GeminiAdminAgentService.cs
 Areas/Admin/Controllers/DashboardController.cs
 Areas/Admin/Views/Dashboard/Index.cshtml
 ```
 
-Nếu chưa cấu hình key và deployment, website vẫn chạy bình thường nhưng Agent sẽ thông báo chưa được cấu hình.
+Nếu chưa cấu hình key, website vẫn chạy bình thường nhưng Agent sẽ thông báo chưa được cấu hình.
 
 ## 7. Dữ liệu mẫu
 

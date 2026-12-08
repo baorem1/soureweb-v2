@@ -23,8 +23,9 @@
 }
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    @await Html.PartialAsync("_AdminTableSearch", "adminVouchersTable")
     <div class="table-responsive">
-        <table class="table table-hover align-middle">
+        <table id="adminVouchersTable" class="table table-hover align-middle">
             <thead class="table-light">
                 <tr>
                     <th>ID</th>
@@ -49,7 +50,7 @@
                         // Nếu bạn muốn hiển thị tổng ban đầu, cần lưu thêm cột. Tạm thời hiển thị số còn lại trực tiếp từ DB.
                         int conLai = item.SoLuong;
 
-                        <tr>
+                        <tr data-search-row>
                             <td class="fw-bold text-muted">@item.Id</td>
                             <td><span class="badge bg-primary fs-6 px-3 py-2">@item.Ma</span></td>
                             <td class="fw-bold text-danger fs-5">@item.PhanTram%</td>

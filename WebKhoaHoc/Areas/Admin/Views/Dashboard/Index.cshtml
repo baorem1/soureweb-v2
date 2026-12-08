@@ -30,6 +30,18 @@
         color: #334155;
         cursor: pointer;
     }
+
+    .admin-agent-messages {
+        min-height: 260px;
+        overflow-y: auto;
+        background: #f8fafc;
+    }
+
+    .admin-agent-message {
+        max-width: min(85%, 680px);
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
 </style>
 
 <!-- Header & Bộ lọc thời gian -->
@@ -267,19 +279,59 @@
         <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
             <i class="fa-solid fa-robot fs-4"></i>
         </div>
-        <div>
-            <h5 class="fw-bold mb-1">Trợ lý báo cáo cho Admin</h5>
-            <p class="text-muted small mb-0">Hỏi số liệu trong khoảng thời gian đang chọn. Agent chỉ đọc báo cáo và không tự thay đổi dữ liệu.</p>
+        <div class="flex-grow-1">
+            <h5 class="fw-bold mb-1">Trợ lý dữ liệu cho Admin</h5>
+            <p class="text-muted small mb-0">Tra cứu số liệu tổng hợp, chứng nhận và nội dung chương/bài học của khóa học.</p>
+        </div>
+        <button type="button" class="btn btn-primary rounded-pill fw-bold px-4"
+                data-bs-toggle="modal" data-bs-target="#adminAgentModal">
+            <i class="fa-regular fa-comments me-2"></i>Mở hội thoại
+        </button>
+    </div>
+
+    <div class="modal fade" id="adminAgentModal" tabindex="-1" aria-labelledby="adminAgentModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4" style="height: min(78vh, 760px);">
+                <div class="modal-header text-white border-0" style="background: linear-gradient(110deg, #061638, #0c2b61);">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="bg-white bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold" id="adminAgentModalTitle">Trợ lý dữ liệu Admin</h5>
+                            <small class="text-white-50">Chỉ đọc số liệu tổng hợp và dữ liệu khóa học</small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-light" data-agent-clear>
+                            <i class="fa-solid fa-rotate me-1"></i>Cuộc trò chuyện mới
+                        </button>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                </div>
+                <div class="modal-body d-flex flex-column p-0">
+                    <div id="adminAgentMessages" class="admin-agent-messages flex-grow-1 p-3" role="log" aria-live="polite" aria-relevant="additions text"></div>
+                    <div class="d-flex flex-wrap gap-2 px-3 py-2 border-top" data-agent-suggestions aria-label="Câu hỏi gợi ý">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-agent-prompt="Doanh thu tháng trước là bao nhiêu?">Doanh thu tháng trước</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-agent-prompt="Khóa học nào có nhiều lượt đăng ký nhất toàn hệ thống?">Khóa học bán chạy</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-agent-prompt="Hiện có bao nhiêu học viên và bao nhiêu hội thoại cần xử lý?">Tổng quan hệ thống</button>
+                    </div>
+                    <form id="adminAgentForm" class="border-top p-3">
+                        @Html.AntiForgeryToken()
+                        <div class="input-group">
+                            <input id="adminAgentQuestion" name="question" class="form-control" maxlength="500" required
+                                   placeholder="Hỏi về doanh thu, chứng nhận, chương/bài học..." autocomplete="off" />
+                            <button id="adminAgentButton" class="btn btn-primary fw-bold px-4" type="submit">
+                                <i class="fa-solid fa-paper-plane me-1" data-agent-button-icon></i>
+                                <span data-agent-button-label>Gửi</span>
+                            </button>
+                        </div>
+                        <small class="text-muted d-block mt-2">Dữ liệu học viên cá nhân không được gửi tới Gemini.</small>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
-    <form id="adminAgentForm">
-        @Html.AntiForgeryToken()
-        <div class="input-group">
-            <input id="adminAgentQuestion" name="question" class="form-control" maxlength="500" required placeholder="Ví dụ: Khóa học nào bán chạy nhất trong kỳ này?" />
-            <button id="adminAgentButton" class="btn btn-primary fw-bold px-4" type="submit"><i class="fa-solid fa-paper-plane me-1"></i> Hỏi Agent</button>
-        </div>
-    </form>
-    <div id="adminAgentAnswer" class="alert alert-light border mt-3 mb-0 d-none" style="white-space: pre-line;"></div>
 </div>
 
 @section Scripts {
@@ -290,24 +342,88 @@
             maxDate: "today"
         });
 
-        document.getElementById('adminAgentForm').addEventListener('submit', async function (event) {
+        const adminAgentForm = document.getElementById('adminAgentForm');
+        const adminAgentQuestion = document.getElementById('adminAgentQuestion');
+        const adminAgentButton = document.getElementById('adminAgentButton');
+        const adminAgentMessages = document.getElementById('adminAgentMessages');
+        const adminAgentHistory = [];
+
+        function addAgentMessage(role, text, isError = false) {
+            const row = document.createElement('div');
+            row.className = `d-flex mb-3 ${role === 'user' ? 'justify-content-end' : 'justify-content-start'}`;
+            const bubble = document.createElement('div');
+            bubble.className = `admin-agent-message rounded-4 px-3 py-2 ${
+                role === 'user' ? 'bg-primary text-white' : isError ? 'bg-danger-subtle text-danger' : 'bg-white border shadow-sm'
+            }`;
+            bubble.textContent = text;
+            row.appendChild(bubble);
+            adminAgentMessages.appendChild(row);
+            adminAgentMessages.scrollTop = adminAgentMessages.scrollHeight;
+            return bubble;
+        }
+
+        function startAgentConversation() {
+            adminAgentHistory.length = 0;
+            adminAgentMessages.replaceChildren();
+            document.querySelector('[data-agent-suggestions]').classList.remove('d-none');
+            addAgentMessage('model', 'Chào Admin! Mình có thể tra cứu doanh thu, số chứng nhận và nội dung danh mục/chương/bài học của khóa học. Bạn muốn xem gì?');
+        }
+
+        startAgentConversation();
+        document.querySelector('[data-agent-clear]').addEventListener('click', startAgentConversation);
+
+        document.querySelectorAll('[data-agent-prompt]').forEach(promptButton => {
+            promptButton.addEventListener('click', () => {
+                adminAgentQuestion.value = promptButton.dataset.agentPrompt;
+                adminAgentForm.requestSubmit();
+            });
+        });
+
+        document.getElementById('adminAgentModal').addEventListener('shown.bs.modal', () => {
+            adminAgentQuestion.focus();
+        });
+
+        adminAgentForm.addEventListener('submit', async function (event) {
             event.preventDefault();
-            const button = document.getElementById('adminAgentButton');
-            const answer = document.getElementById('adminAgentAnswer');
+            const question = adminAgentQuestion.value.trim();
+            if (!question) return;
+
+            const previousHistory = adminAgentHistory.slice(-8);
             const formData = new FormData(this);
+            formData.set('question', question);
             formData.append('startDate', document.getElementById('startDate').value);
             formData.append('endDate', document.getElementById('endDate').value);
-            button.disabled = true;
-            answer.classList.remove('d-none');
-            answer.textContent = 'Agent đang phân tích số liệu...';
+            formData.append('historyJson', JSON.stringify(previousHistory));
+            addAgentMessage('user', question);
+            adminAgentQuestion.value = '';
+            document.querySelector('[data-agent-suggestions]').classList.add('d-none');
+            const pendingMessage = addAgentMessage('model', 'Đang soạn câu trả lời...');
+            const buttonIcon = adminAgentButton.querySelector('[data-agent-button-icon]');
+            const buttonLabel = adminAgentButton.querySelector('[data-agent-button-label]');
+            adminAgentButton.disabled = true;
+            buttonIcon.className = 'fa-solid fa-spinner fa-spin me-1';
+            buttonLabel.textContent = 'Đang gửi...';
             try {
                 const response = await fetch('/Admin/Dashboard/AskAgent', { method: 'POST', body: formData });
                 const data = await response.json();
-                answer.textContent = data.answer || 'Không nhận được câu trả lời.';
-            } catch {
-                answer.textContent = 'Không thể kết nối tới Agent. Vui lòng thử lại.';
+                pendingMessage.parentElement.remove();
+                if (!response.ok) {
+                    addAgentMessage('model', data.answer || 'Không thể lấy câu trả lời. Vui lòng thử lại.', true);
+                } else {
+                    const answer = data.answer || 'Không nhận được câu trả lời.';
+                    adminAgentHistory.push(
+                        { role: 'user', content: question },
+                        { role: 'model', content: answer });
+                    addAgentMessage('model', answer);
+                }
+            } catch (error) {
+                pendingMessage.textContent = 'Không thể kết nối tới Gemini. Kiểm tra mạng rồi thử lại.';
+                pendingMessage.className = 'admin-agent-message rounded-4 px-3 py-2 bg-danger-subtle text-danger';
             } finally {
-                button.disabled = false;
+                adminAgentButton.disabled = false;
+                buttonIcon.className = 'fa-solid fa-paper-plane me-1';
+                buttonLabel.textContent = 'Gửi';
+                adminAgentQuestion.focus();
             }
         });
         flatpickr("#endDate", {

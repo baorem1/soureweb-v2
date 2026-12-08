@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using WebKhoaHoc.Areas.Admin.Models;
 
 namespace WebKhoaHoc.Services
 {
@@ -15,7 +16,11 @@ namespace WebKhoaHoc.Services
             _configuration = configuration;
         }
 
-        public async Task<string> AskAsync(string question, string reportContext, CancellationToken cancellationToken = default)
+        public async Task<string> AskAsync(
+            string question,
+            string reportContext,
+            IReadOnlyList<AdminAgentChatMessage> history,
+            CancellationToken cancellationToken = default)
         {
             var settings = _configuration.GetSection("AzureOpenAI");
             var endpoint = settings["Endpoint"]?.TrimEnd('/');

@@ -49,7 +49,11 @@
                         <td>
                             @if (!string.IsNullOrEmpty(item.VideoUrl))
                             {
-                                <a href="@item.VideoUrl" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fa-brands fa-youtube"></i></a>
+                                var videoLink = item.VideoUrl.StartsWith("/protected-videos/", StringComparison.OrdinalIgnoreCase) ||
+                                    item.VideoUrl.StartsWith("/uploads/khoahoc/videos/", StringComparison.OrdinalIgnoreCase)
+                                    ? $"/HocTap/Video?baiHocId={item.Id}"
+                                    : item.VideoUrl;
+                                <a href="@videoLink" target="_blank" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-play"></i></a>
                             }
                         </td>
                         <td>
@@ -128,6 +132,11 @@
                     <input type="text" name="videoUrl" class="form-control" placeholder="https://youtube.com/...">
                 </div>
                 <div class="mb-3">
+                    <label class="form-label fw-bold">Hoặc tải video lên</label>
+                    <input type="file" name="fileVideo" class="form-control" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv">
+                    <small class="text-muted">Hỗ trợ MP4, WebM, OGG; tối đa 500 MB. Nếu chọn cả hai, video tải lên được ưu tiên.</small>
+                </div>
+                <div class="mb-3">
                     <label class="form-label fw-bold">Nội dung tóm tắt</label>
                     <textarea name="noiDung" class="form-control" rows="2"></textarea>
                 </div>
@@ -171,6 +180,11 @@
                 <div class="mb-3">
                     <label class="form-label fw-bold">Link Video (YouTube)</label>
                     <input type="text" name="videoUrl" id="edit_video" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Hoặc thay bằng video tải lên</label>
+                    <input type="file" name="fileVideoMoi" class="form-control" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv">
+                    <small class="text-muted">Để trống nếu giữ video hiện tại. Video mới tối đa 500 MB.</small>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Nội dung tóm tắt</label>

@@ -8,6 +8,7 @@ namespace WebKhoaHoc.Helpers
     {
         public const long MaxImageSize = 5 * 1024 * 1024;
         public const long MaxDocumentSize = 20 * 1024 * 1024;
+        public const long MaxVideoSize = 500 * 1024 * 1024;
 
         public static async Task<ValidatedUpload> ValidateImageAsync(IFormFile file, long maxSize = MaxImageSize)
         {
@@ -91,11 +92,56 @@ namespace WebKhoaHoc.Helpers
             return ValidatedUpload.Invalid("Chỉ hỗ trợ tài liệu PDF, DOCX, XLSX hoặc PPTX hợp lệ.");
         }
 
+        public static async Task<ValidatedUpload> ValidateVideoAsync(IFormFile file, long maxSize = MaxVideoSize)
+        {
+            if (file.Length == 0)
+                return ValidatedUpload.Invalid("Vui lòng chọn tệp video không rỗng.");
+            if (file.Length > maxSize)
+                return ValidatedUpload.Invalid($"Video vượt quá giới hạn {maxSize / (1024 * 1024)} MB.");
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var contentType = NormalizeContentType(file.ContentType);
+            var isSupported = (extension, contentType) switch
+            {
+                (".mp4", "video/mp4") => true,
+                (".webm", "video/webm") => true,
+                (".ogv", "video/ogg") => true,
+                _ => false
+            };
+
+            if (!isSupported)
+                return ValidatedUpload.Invalid("Chỉ hỗ trợ video MP4, WebM hoặc OGG hợp lệ.");
+
+            var header = new byte[12];
+            await using var stream = file.OpenReadStream();
+            var bytesRead = await stream.ReadAsync(header);
+            var hasValidSignature = extension switch
+            {
+                ".mp4" => bytesRead >= 8 && Encoding.ASCII.GetString(header, 4, 4) == "ftyp",
+                ".webm" => bytesRead >= 4 && header[0] == 0x1A && header[1] == 0x45 && header[2] == 0xDF && header[3] == 0xA3,
+                ".ogv" => bytesRead >= 4 && Encoding.ASCII.GetString(header, 0, 4) == "OggS",
+                _ => false
+            };
+
+            return hasValidSignature
+                ? ValidatedUpload.Valid(Array.Empty<byte>(), extension, contentType)
+                : ValidatedUpload.Invalid("Nội dung tệp không khớp với định dạng video đã chọn.");
+        }
+
         public static async Task<string> SaveAsync(ValidatedUpload upload, string directory)
         {
             Directory.CreateDirectory(directory);
             var fileName = Guid.NewGuid().ToString("N") + upload.Extension;
             await File.WriteAllBytesAsync(Path.Combine(directory, fileName), upload.Bytes!);
+            return fileName;
+        }
+
+        public static async Task<string> SaveVideoAsync(IFormFile file, string directory, string extension)
+        {
+            Directory.CreateDirectory(directory);
+            var fileName = Guid.NewGuid().ToString("N") + extension;
+            await using var target = File.Create(Path.Combine(directory, fileName));
+            await file.CopyToAsync(target);
             return fileName;
         }
 

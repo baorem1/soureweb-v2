@@ -130,17 +130,28 @@
                     <div class="video-container">
                         @if (!string.IsNullOrEmpty(currentBaiHoc.VideoUrl))
                         {
-                            string videoId = "";
-                            if (currentBaiHoc.VideoUrl.Contains("v="))
+                            if (currentBaiHoc.VideoUrl.StartsWith("/protected-videos/", StringComparison.OrdinalIgnoreCase) ||
+                                currentBaiHoc.VideoUrl.StartsWith("/uploads/khoahoc/videos/", StringComparison.OrdinalIgnoreCase))
                             {
-                                videoId = currentBaiHoc.VideoUrl.Split("v=")[1].Split("&")[0];
+                                <video controls preload="metadata" class="w-100 h-100">
+                                    <source src="/HocTap/Video?baiHocId=@currentBaiHoc.Id" />
+                                    Trình duyệt của bạn không hỗ trợ phát video.
+                                </video>
                             }
-                            else if (currentBaiHoc.VideoUrl.Contains("youtu.be/"))
+                            else
                             {
-                                videoId = currentBaiHoc.VideoUrl.Split("youtu.be/")[1].Split("?")[0];
-                            }
+                                string videoId = "";
+                                if (currentBaiHoc.VideoUrl.Contains("v="))
+                                {
+                                    videoId = currentBaiHoc.VideoUrl.Split("v=")[1].Split("&")[0];
+                                }
+                                else if (currentBaiHoc.VideoUrl.Contains("youtu.be/"))
+                                {
+                                    videoId = currentBaiHoc.VideoUrl.Split("youtu.be/")[1].Split("?")[0];
+                                }
 
-                            <iframe src="https://www.youtube.com/embed/@videoId" allowfullscreen></iframe>
+                                <iframe src="https://www.youtube.com/embed/@videoId" allowfullscreen></iframe>
+                            }
                         }
                         else
                         {

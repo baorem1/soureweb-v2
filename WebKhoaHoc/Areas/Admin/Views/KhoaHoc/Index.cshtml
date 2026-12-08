@@ -62,6 +62,7 @@
                             {
                                 TieuDe = b.TieuDe,
                                 VideoUrl = b.VideoUrl,
+                                Id = b.Id,
                                 TaiLieus = b.TaiLieus.Select(t => new { TenFile = t.TenFile, DuongDan = t.DuongDan })
                             })
                         }));
@@ -207,7 +208,10 @@
                                                 <div class="d-flex flex-wrap gap-2 mt-2">`;
 
                             if (bai.VideoUrl) {
-                                html += `<a href="${bai.VideoUrl}" target="_blank" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1" style="font-size: 0.8rem;">
+                                const videoLink = bai.VideoUrl.startsWith('/protected-videos/') || bai.VideoUrl.startsWith('/uploads/khoahoc/videos/')
+                                    ? `/HocTap/Video?baiHocId=${bai.Id}`
+                                    : bai.VideoUrl;
+                                html += `<a href="${videoLink}" target="_blank" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1" style="font-size: 0.8rem;">
                                                                     <i class="fa-brands fa-youtube me-1"></i> Xem Video
                                                                  </a>`;
                             } else {

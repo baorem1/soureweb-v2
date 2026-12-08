@@ -5,6 +5,8 @@ using WebKhoaHoc.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using WebKhoaHoc.Services;
+using System.Net.Mime;
+using System.IO;
 
 namespace WebKhoaHoc.Controllers
 {
@@ -15,17 +17,20 @@ namespace WebKhoaHoc.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IFacebookPagePostService _facebookPagePostService;
         private readonly IChungChiService _chungChiService;
+        private readonly IWebHostEnvironment _hostEnvironment;
 
         public HocTapController(
             AppDbContext context,
             UserManager<ApplicationUser> userManager,
             IFacebookPagePostService facebookPagePostService,
-            IChungChiService chungChiService)
+            IChungChiService chungChiService,
+            IWebHostEnvironment hostEnvironment)
         {
             _context = context;
             _userManager = userManager;
             _facebookPagePostService = facebookPagePostService;
             _chungChiService = chungChiService;
+            _hostEnvironment = hostEnvironment;
         }
 
         // GET: /HocTap/Index/5 (5 là KhoaHocId)
@@ -110,6 +115,57 @@ namespace WebKhoaHoc.Controllers
             ViewBag.BaiDauTienChuaHoanThanh = baiDauTienChuaHoanThanh;
 
             return View();
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Video(int baiHocId)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            var baiHoc = await _context.BaiHocs
+                .Include(b => b.ChuongHoc)
+                .ThenInclude(c => c.BaiHocs)
+                .Include(b => b.ChuongHoc)
+                .ThenInclude(c => c.KhoaHoc)
+                .FirstOrDefaultAsync(b => b.Id == baiHocId);
+            if (baiHoc == null || string.IsNullOrWhiteSpace(baiHoc.VideoUrl))
+                return NotFound();
+
+            var khoaHocId = baiHoc.ChuongHoc.KhoaHocId;
+            var daMua = User.IsInRole("Admin") || await _context.DangKyKhoaHocs
+                .AnyAsync(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
+            var baiDauTien = baiHoc.ChuongHoc.KhoaHoc?.ChuongHocs
+                .OrderBy(c => c.ThuTu)
+                .SelectMany(c => c.BaiHocs.OrderBy(b => b.ThuTu))
+                .FirstOrDefault();
+            var duocHocThu = baiHoc.HocThu && baiDauTien?.Id == baiHoc.Id;
+
+            if (!daMua && !duocHocThu)
+                return Forbid();
+
+            string? filePath = null;
+            if (baiHoc.VideoUrl.StartsWith("/protected-videos/", StringComparison.OrdinalIgnoreCase))
+            {
+                filePath = Path.Combine(
+                    _hostEnvironment.ContentRootPath,
+                    "App_Data", "khoahoc", "videos", Path.GetFileName(baiHoc.VideoUrl));
+            }
+            else if (baiHoc.VideoUrl.StartsWith("/uploads/khoahoc/videos/", StringComparison.OrdinalIgnoreCase))
+            {
+                filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "khoahoc", "videos", Path.GetFileName(baiHoc.VideoUrl));
+            }
+
+            if (filePath == null || !System.IO.File.Exists(filePath))
+                return NotFound();
+
+            var contentType = Path.GetExtension(filePath).ToLowerInvariant() switch
+            {
+                ".webm" => "video/webm",
+                ".ogv" => "video/ogg",
+                _ => "video/mp4"
+            };
+            return PhysicalFile(filePath, contentType, enableRangeProcessing: true);
         }
 
         // POST: Đánh dấu đã học xong

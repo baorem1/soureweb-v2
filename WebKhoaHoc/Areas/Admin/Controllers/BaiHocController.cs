@@ -45,13 +45,20 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // POST: Thêm Bài học mới
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [RequestSizeLimit(UploadFileValidator.MaxDocumentSize + 128 * 1024)]
-        public async Task<IActionResult> Create(int chuongId, string tieuDe, string? videoUrl, string? noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieu)
+        [RequestSizeLimit(UploadFileValidator.MaxVideoSize + 128 * 1024)]
+        public async Task<IActionResult> Create(int chuongId, string tieuDe, string? videoUrl, string? noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieu, IFormFile? fileVideo)
         {
             var documentUpload = fileTaiLieu == null ? null : await UploadFileValidator.ValidateDocumentAsync(fileTaiLieu);
             if (documentUpload != null && !documentUpload.IsValid)
             {
                 TempData["Error"] = documentUpload.Error;
+                return RedirectToAction("Index", new { chuongId });
+            }
+
+            var videoUpload = fileVideo == null ? null : await UploadFileValidator.ValidateVideoAsync(fileVideo);
+            if (videoUpload != null && !videoUpload.IsValid)
+            {
+                TempData["Error"] = videoUpload.Error;
                 return RedirectToAction("Index", new { chuongId });
             }
 
@@ -71,6 +78,15 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 HocThu = hocThu, // LƯU TRẠNG THÁI HỌC THỬ
                 ThuTu = _context.BaiHocs.Count(b => b.ChuongHocId == chuongId) + 1
             };
+
+            if (fileVideo != null && videoUpload != null)
+            {
+                var fileName = await UploadFileValidator.SaveVideoAsync(
+                    fileVideo,
+                    GetProtectedVideoDirectory(),
+                    videoUpload.Extension);
+                baiHoc.VideoUrl = "/protected-videos/" + fileName;
+            }
 
             _context.BaiHocs.Add(baiHoc);
             await _context.SaveChangesAsync();
@@ -95,13 +111,20 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // POST: Cập nhật Bài học (SỬA)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [RequestSizeLimit(UploadFileValidator.MaxDocumentSize + 128 * 1024)]
-        public async Task<IActionResult> Edit(int id, int chuongId, string tieuDe, string? videoUrl, string? noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieuMoi)
+        [RequestSizeLimit(UploadFileValidator.MaxVideoSize + 128 * 1024)]
+        public async Task<IActionResult> Edit(int id, int chuongId, string tieuDe, string? videoUrl, string? noiDung, int thoiLuong, bool hocThu, IFormFile? fileTaiLieuMoi, IFormFile? fileVideoMoi)
         {
             var documentUpload = fileTaiLieuMoi == null ? null : await UploadFileValidator.ValidateDocumentAsync(fileTaiLieuMoi);
             if (documentUpload != null && !documentUpload.IsValid)
             {
                 TempData["Error"] = documentUpload.Error;
+                return RedirectToAction("Index", new { chuongId });
+            }
+
+            var videoUpload = fileVideoMoi == null ? null : await UploadFileValidator.ValidateVideoAsync(fileVideoMoi);
+            if (videoUpload != null && !videoUpload.IsValid)
+            {
+                TempData["Error"] = videoUpload.Error;
                 return RedirectToAction("Index", new { chuongId });
             }
 
@@ -113,6 +136,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 baiHoc.NoiDung = noiDung;
                 baiHoc.ThoiLuong = thoiLuong;
                 baiHoc.HocThu = hocThu; // CẬP NHẬT TRẠNG THÁI HỌC THỬ
+
+                if (fileVideoMoi != null && videoUpload != null)
+                {
+                    DeleteLocalVideo(baiHoc.VideoUrl);
+                    var fileName = await UploadFileValidator.SaveVideoAsync(
+                        fileVideoMoi,
+                        GetProtectedVideoDirectory(),
+                        videoUpload.Extension);
+                    baiHoc.VideoUrl = "/protected-videos/" + fileName;
+                }
 
                 // Nếu có upload tài liệu mới thì thay thế tài liệu cũ
                 if (documentUpload != null)
@@ -172,5 +205,27 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 }
             }
         }
+
+        private void DeleteLocalVideo(string? videoUrl)
+        {
+            if (string.IsNullOrWhiteSpace(videoUrl))
+                return;
+
+            string? filePath = null;
+            if (videoUrl.StartsWith("/protected-videos/", StringComparison.OrdinalIgnoreCase))
+            {
+                filePath = Path.Combine(GetProtectedVideoDirectory(), Path.GetFileName(videoUrl));
+            }
+            else if (videoUrl.StartsWith("/uploads/khoahoc/videos/", StringComparison.OrdinalIgnoreCase))
+            {
+                filePath = Path.Combine(_hostEnvironment.WebRootPath, "uploads", "khoahoc", "videos", Path.GetFileName(videoUrl));
+            }
+
+            if (filePath != null && System.IO.File.Exists(filePath))
+                System.IO.File.Delete(filePath);
+        }
+
+        private string GetProtectedVideoDirectory() =>
+            Path.Combine(_hostEnvironment.ContentRootPath, "App_Data", "khoahoc", "videos");
     }
 }

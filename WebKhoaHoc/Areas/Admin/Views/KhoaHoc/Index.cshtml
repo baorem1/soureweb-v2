@@ -42,6 +42,7 @@
                     <th width="5%">ID</th>
                     <th width="10%">Ảnh Bìa</th>
                     <th width="25%">Tên Khóa Học</th>
+                    <th width="12%">Nội Dung</th>
                     <th width="10%">Học Viên</th>
                     <th width="12%">Danh Mục</th>
                     <th width="13%">Giảng Viên</th>
@@ -75,6 +76,22 @@
                                      alt="Ảnh bìa" class="rounded object-fit-cover shadow-sm" style="width: 60px; height: 40px;" />
                             </td>
                             <td class="fw-medium text-dark">@item.TenKhoaHoc</td>
+                            <td>
+                                @{
+                                    var soChuong = item.ChuongHocs.Count;
+                                    var soBaiHoc = item.ChuongHocs.Sum(c => c.BaiHocs.Count);
+                                }
+                                @if (soChuong == 0 || soBaiHoc == 0)
+                                {
+                                    <span class="badge bg-warning text-dark" title="Khóa học chưa đủ nội dung để bán">
+                                        <i class="fa-solid fa-triangle-exclamation me-1"></i>Thiếu nội dung
+                                    </span>
+                                }
+                                else
+                                {
+                                    <small class="text-muted">@soChuong chương / @soBaiHoc bài</small>
+                                }
+                            </td>
                             <td>
                                 <span class="badge bg-primary bg-opacity-10 text-primary">
                                     <i class="fa-solid fa-user-graduate me-1"></i>@soHocVienTheoKhoaHoc[item.Id]

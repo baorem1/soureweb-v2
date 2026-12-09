@@ -102,3 +102,20 @@ Trang `/Admin/HocVien/TienDo/{khoaHocId}` hiển thị: tổng học viên, tổ
 - Ai có mã chứng nhận có thể vào trang xác thực công khai để biết chứng nhận có thật không; trang chỉ hiển thị tên học viên, tên khóa học, ngày hoàn thành và trạng thái, không hiển thị email hay thông tin liên hệ.
 - Admin xem danh sách chứng nhận đã cấp và có thể **thu hồi** (kèm lý do); chứng nhận bị thu hồi hiển thị "không còn hiệu lực" ở trang xác thực.
 - Học viên chưa hoàn thành khóa, hoặc chưa mua khóa, không xem được chứng nhận của khóa đó.
+
+## 8. Cập nhật yêu cầu quản lý nội dung và video
+
+### US14. Quản lý bài học
+
+- Admin có thể thêm bài học bằng link YouTube hoặc tải video lên.
+- Video upload chỉ hỗ trợ MP4, WebM và OGG, có giới hạn dung lượng.
+- Video khóa học trả phí được lưu ngoài `wwwroot` và chỉ được phát qua endpoint kiểm tra quyền.
+- Học viên đã mua khóa học được xem video; bài học thử đầu tiên được xem theo cấu hình.
+- Admin có thể thay video, xem video và hệ thống xóa video local cũ khi thay thế.
+- Admin có thể đưa bài học lên trước hoặc xuống sau trong cùng một chương.
+
+### US15. Quản lý tính toàn vẹn khóa học
+
+- Slug khóa học không được trùng.
+- Danh sách Admin cảnh báo khóa học chưa có chương hoặc bài học.
+- Không được xóa khóa học đã phát sinh đơn hàng hoặc học viên đăng ký; Admin phải ẩn khóa học thay thế.

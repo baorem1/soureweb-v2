@@ -115,3 +115,21 @@ Chỉ dùng tài khoản mẫu trong môi trường phát triển.
 - Kiểm thử idempotent (T151): Hoàn thành bài lặp lại hoặc gọi `CapChungChiAsync` nhiều lần chỉ trả về bản ghi chứng nhận hiện có, không tạo bản ghi mới; học viên chưa đủ 100% bài học không được cấp chứng nhận.
 - Kiểm thử phân quyền (T152): Action `Index` kiểm tra quyền sở hữu của user; truy cập chứng nhận khi chưa hoàn thành bị chặn và điều hướng về trang học tập; trang `XacThuc` ẩn danh không lộ email/số điện thoại học viên; mã sai thông báo không tìm thấy; chứng nhận bị thu hồi hiển thị trạng thái "Không còn hiệu lực" kèm lý do.
 - Kiểm thử in A4 (T153): CSS `@page { size: A4 landscape; margin: 0; }` cùng `@media print` ẩn toolbar, đảm bảo in và xuất PDF đúng tỷ lệ trang A4 ngang, căn giữa, hiển thị chuẩn dấu tiếng Việt và tên dài.
+
+## 9. Giai đoạn 14: Cải thiện quản lý bài học và khóa học
+
+- **Video bài học:** bổ sung upload video MP4/WebM/OGG tối đa 500 MB trong `BaiHocController`.
+- **Lưu trữ bảo vệ:** video mới lưu ngoài `wwwroot` tại `App_Data/khoahoc/videos`; database lưu đường dẫn logic `/protected-videos/{fileName}`.
+- **Kiểm tra quyền phát:** thêm `HocTapController.Video`, kiểm tra người dùng đã mua khóa học, được học thử bài đầu tiên hoặc là Admin; hỗ trợ HTTP Range.
+- **An toàn upload:** kiểm tra phần mở rộng, MIME type và chữ ký file; dùng `CopyToAsync` để lưu streaming, không đọc toàn bộ video vào RAM.
+- **Quản lý thứ tự:** thêm action `BaiHocController.Move` và nút đưa bài học lên/xuống trong trang Admin.
+- **Tính toàn vẹn khóa học:** kiểm tra slug trùng; cảnh báo khóa học thiếu chương/bài; chặn xóa khóa học đã có đơn hàng hoặc đăng ký.
+
+### Kiểm thử sau cập nhật
+
+- `dotnet build WebKhoaHoc/WebKhoaHoc.csproj`: thành công.
+- Kiểm tra video upload được lưu ngoài `wwwroot` và không truy cập trực tiếp qua static file URL.
+- Kiểm tra người chưa mua khóa học nhận `Forbid` khi gọi endpoint video, trong khi học viên hợp lệ phát được video.
+- Kiểm tra đổi thứ tự bài học cập nhật đúng `ThuTu`.
+- Kiểm tra slug trùng bị từ chối.
+- Kiểm tra khóa học đã có đơn hàng hoặc đăng ký không bị xóa.

@@ -42,6 +42,31 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             return View(dsBaiHoc);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Move(int id, int chuongId, int direction)
+        {
+            if (direction != -1 && direction != 1)
+                return BadRequest();
+
+            var baiHocs = await _context.BaiHocs
+                .Where(b => b.ChuongHocId == chuongId)
+                .OrderBy(b => b.ThuTu)
+                .ThenBy(b => b.Id)
+                .ToListAsync();
+            var currentIndex = baiHocs.FindIndex(b => b.Id == id);
+            var targetIndex = currentIndex + direction;
+
+            if (currentIndex < 0 || targetIndex < 0 || targetIndex >= baiHocs.Count)
+                return RedirectToAction("Index", new { chuongId });
+
+            (baiHocs[currentIndex].ThuTu, baiHocs[targetIndex].ThuTu) =
+                (baiHocs[targetIndex].ThuTu, baiHocs[currentIndex].ThuTu);
+            await _context.SaveChangesAsync();
+
+            return RedirectToAction("Index", new { chuongId });
+        }
+
         // POST: Thêm Bài học mới
         [HttpPost]
         [ValidateAntiForgeryToken]

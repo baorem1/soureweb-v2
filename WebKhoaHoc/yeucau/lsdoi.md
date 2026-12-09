@@ -59,3 +59,15 @@
   - Chức năng cấp bổ sung chứng nhận một chạm cho toàn bộ học viên đã đạt 100% từ trước (T147).
   - Tích hợp mục "QL Chứng Nhận" vào thanh điều hướng Admin.
 - Build project thành công (0 error), kiểm tra bảo mật phân quyền và anti-forgery đầy đủ.
+
+## Cập nhật quản lý bài học và khóa học
+
+- Bổ sung upload video bài học với các định dạng MP4, WebM, OGG và giới hạn 500 MB.
+- Video mới được lưu ngoài `wwwroot` tại `App_Data/khoahoc/videos`; việc phát video đi qua endpoint kiểm tra quyền.
+- Bổ sung kiểm tra chữ ký file và lưu video theo streaming.
+- Học viên đã mua khóa học, bài học thử hợp lệ và Admin được cấp quyền phát video.
+- Thêm chức năng đưa bài học lên/xuống trong cùng chương.
+- Thêm kiểm tra slug khóa học trùng.
+- Trang quản trị hiển thị số chương, số bài và cảnh báo khóa học thiếu nội dung.
+- Ngăn xóa khóa học đã có đơn hàng hoặc học viên đăng ký để bảo toàn lịch sử dữ liệu.
+- Build project thành công sau khi cập nhật.

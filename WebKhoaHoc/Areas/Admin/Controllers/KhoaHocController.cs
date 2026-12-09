@@ -106,6 +106,9 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             ModelState.Remove("MoTaChiTiet");
             model.MoTaChiTiet ??= string.Empty;
 
+            if (await _context.KhoaHocs.AnyAsync(k => k.Slug == model.Slug))
+                ModelState.AddModelError(nameof(model.Slug), "Slug này đã được sử dụng cho một khóa học khác.");
+
             if (ModelState.IsValid)
             {
                 // Xử lý logic Miễn phí
@@ -185,6 +188,9 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             ModelState.Remove("MoTaChiTiet");
             model.MoTaChiTiet ??= string.Empty;
 
+            if (await _context.KhoaHocs.AnyAsync(k => k.Id != model.Id && k.Slug == model.Slug))
+                ModelState.AddModelError(nameof(model.Slug), "Slug này đã được sử dụng cho một khóa học khác.");
+
             if (ModelState.IsValid)
             {
                 var kh = await _context.KhoaHocs.FindAsync(model.Id);
@@ -240,13 +246,21 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // 6. POST: Xử lý Xóa
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            var kh = _context.KhoaHocs.Find(id);
+            var kh = await _context.KhoaHocs.FindAsync(id);
             if (kh != null)
             {
+                var hasOrders = await _context.ChiTietDonHangs.AnyAsync(item => item.KhoaHocId == id) ||
+                    await _context.DangKyKhoaHocs.AnyAsync(item => item.KhoaHocId == id);
+                if (hasOrders)
+                {
+                    TempData["Error"] = "Không thể xóa khóa học đã phát sinh đơn hàng hoặc học viên đăng ký. Hãy ẩn khóa học thay vì xóa.";
+                    return RedirectToAction("Index");
+                }
+
                 _context.KhoaHocs.Remove(kh);
-                _context.SaveChanges();
+                await _context.SaveChangesAsync();
                 TempData["Success"] = "Đã xóa khóa học thành công!";
             }
             return RedirectToAction("Index");

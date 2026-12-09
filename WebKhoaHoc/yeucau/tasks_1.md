@@ -141,3 +141,18 @@ Phụ thuộc: T100 → T101 → T102 → T103; T104, T105 → T106; T104 → T1
 - [x] T155 Cập nhật `lsdoi.md` và `yeucau/implement.md`
 
 Phụ thuộc: T140 → T141 → T142 → T143 → T144 → T145 → T146 → T148; T143 → T147; T143 → T149; T144 → T151; T145, T149 → T152; T146 → T153; T144 → T154 (sau khi có T129); T151, T152, T153 → T155.
+
+## Giai đoạn 14. Cải thiện quản lý bài học và khóa học
+
+- [x] T160 Thêm upload video bài học, hỗ trợ MP4/WebM/OGG và giới hạn 500 MB
+- [x] T161 Lưu video mới ngoài `wwwroot` tại `App_Data/khoahoc/videos`
+- [x] T162 Thêm endpoint phát video có kiểm tra quyền sở hữu, học thử và Admin
+- [x] T163 Thêm kiểm tra chữ ký file video và lưu video theo streaming
+- [x] T164 Cho Admin đổi thứ tự bài học bằng nút đưa lên/xuống
+- [x] T165 Kiểm tra slug khóa học trùng khi thêm và sửa
+- [x] T166 Hiển thị cảnh báo khóa học chưa có chương hoặc bài học
+- [x] T167 Ngăn xóa khóa học đã có đơn hàng hoặc học viên đăng ký
+- [ ] T168 Di chuyển các video cũ từ `wwwroot/uploads/khoahoc/videos` sang vùng bảo vệ
+- [ ] T169 Bổ sung kiểm thử tự động cho endpoint phát video và action đổi thứ tự
+
+Phụ thuộc: T160 → T161 → T162 → T163; T042 → T164, T165, T166, T167; T161 → T168; T162 → T169.

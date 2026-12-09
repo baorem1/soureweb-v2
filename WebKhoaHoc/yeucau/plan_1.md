@@ -133,3 +133,25 @@ Học viên hoàn thành bài cuối → `HocTapController` xác nhận đủ 10
 **Liên kết với chức năng khác:** sự kiện cấp chứng nhận là điểm kích hoạt "học viên hoàn thành khóa học" của US12 (bài đăng fanpage), chỉ khi học viên đã đồng ý chia sẻ.
 
 **Kiểm tra theo constitution:** 3.1 (kiểm tra ở máy chủ), 3.2 (unique index), 3.3 (quyền truy cập), 2.2 (tách lớp).
+
+## 10. Cập nhật quản lý bài học và khóa học
+
+### Video bài học
+
+- Video upload được lưu tại `App_Data/khoahoc/videos`, không nằm trong `wwwroot`.
+- `BaiHoc.VideoUrl` lưu đường dẫn logic `/protected-videos/{fileName}`.
+- `HocTapController.Video` kiểm tra người dùng đã mua khóa học, quyền học thử hoặc vai trò Admin trước khi trả file.
+- Endpoint trả video hỗ trợ HTTP Range để phát và tua video hiệu quả.
+- Upload kiểm tra phần mở rộng, MIME type, chữ ký file và giới hạn 500 MB; lưu file theo streaming.
+- Link YouTube cũ tiếp tục được hỗ trợ.
+
+### Thứ tự bài học
+
+- Admin sử dụng action `BaiHocController.Move` để đổi thứ tự bài học trong cùng chương.
+- Máy chủ cập nhật trường `ThuTu`; giao diện hiển thị nút đưa bài học lên/xuống.
+
+### Tính toàn vẹn khóa học
+
+- `KhoaHocController` kiểm tra slug trùng khi thêm và sửa.
+- Trang danh sách Admin hiển thị số chương/số bài và cảnh báo khóa học thiếu nội dung.
+- Không cho xóa khóa học nếu đã có `ChiTietDonHang` hoặc `DangKyKhoaHoc`; dùng trạng thái ẩn để bảo toàn lịch sử.

@@ -134,6 +134,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             ModelState.Remove("ChiTietDonHangs");
             ModelState.Remove("DangKyKhoaHocs");
             ModelState.Remove("DanhGias");
+            ModelState.Remove(nameof(model.BinhLuans));
             ModelState.Remove("GioHangChiTiets");
             ModelState.Remove("KienThucAIs");
             ModelState.Remove("AnhBia");
@@ -216,6 +217,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             ModelState.Remove("ChiTietDonHangs");
             ModelState.Remove("DangKyKhoaHocs");
             ModelState.Remove("DanhGias");
+            ModelState.Remove(nameof(model.BinhLuans));
             ModelState.Remove("GioHangChiTiets");
             ModelState.Remove("KienThucAIs");
             ModelState.Remove("AnhBia");

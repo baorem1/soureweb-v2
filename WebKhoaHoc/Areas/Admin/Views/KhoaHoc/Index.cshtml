@@ -3,6 +3,8 @@
     ViewData["Title"] = "Quản lý Khóa Học";
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
     var soHocVienTheoKhoaHoc = (Dictionary<int, int>)ViewBag.SoHocVienTheoKhoaHoc;
+    var danhMucs = ViewBag.DanhMucs as IEnumerable<WebKhoaHoc.Models.DanhMuc> ?? Enumerable.Empty<WebKhoaHoc.Models.DanhMuc>();
+    var giangViens = ViewBag.GiangViens as IEnumerable<WebKhoaHoc.Models.GiangVien> ?? Enumerable.Empty<WebKhoaHoc.Models.GiangVien>();
 }
 
 <!-- Header Tiêu đề -->
@@ -10,6 +12,10 @@
     <div>
         <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-book text-primary me-2"></i>Quản Lý Khóa Học</h3>
         <p class="text-muted mb-0 small">Danh sách các khóa học đang bán trên hệ thống.</p>
+        <div class="d-flex gap-2 mt-2">
+            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongKhoaHoc khóa học</span>
+            <span class="badge text-bg-success px-3 py-2">Đang hiển thị: @ViewBag.TongKhoaHocHienThi</span>
+        </div>
     </div>
     <a href="/Admin/KhoaHoc/Create" class="btn btn-primary fw-bold shadow-sm rounded-3">
         <i class="fa-solid fa-plus me-2"></i>Thêm Khóa Học Mới
@@ -34,6 +40,54 @@
 
 <!-- Bảng dữ liệu -->
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <form method="get" class="card border-0 bg-light rounded-3 p-3 mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-lg-3">
+                <label class="form-label small fw-semibold">Tìm khóa học</label>
+                <input type="text" name="q" value="@ViewBag.Search" class="form-control" placeholder="Tên, danh mục, giảng viên...">
+            </div>
+            <div class="col-lg-2">
+                <label class="form-label small fw-semibold">Danh mục</label>
+                <select name="danhMucId" class="form-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var item in danhMucs)
+                    {
+                        <option value="@item.Id" selected="@(ViewBag.DanhMucId == item.Id)">@item.TenDanhMuc</option>
+                    }
+                </select>
+            </div>
+            <div class="col-lg-2">
+                <label class="form-label small fw-semibold">Giảng viên</label>
+                <select name="giangVienId" class="form-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var item in giangViens)
+                    {
+                        <option value="@item.Id" selected="@(ViewBag.GiangVienId == item.Id)">@item.HoTen</option>
+                    }
+                </select>
+            </div>
+            <div class="col-lg-2">
+                <label class="form-label small fw-semibold">Trạng thái</label>
+                <select name="trangThai" class="form-select">
+                    <option value="">Tất cả</option>
+                    <option value="true" selected="@(ViewBag.TrangThai == true)">Đang hiển thị</option>
+                    <option value="false" selected="@(ViewBag.TrangThai == false)">Đã ẩn</option>
+                </select>
+            </div>
+            <div class="col-lg-1">
+                <label class="form-label small fw-semibold">Loại</label>
+                <select name="laMienPhi" class="form-select">
+                    <option value="">Tất cả</option>
+                    <option value="true" selected="@(ViewBag.LaMienPhi == true)">Miễn phí</option>
+                    <option value="false" selected="@(ViewBag.LaMienPhi == false)">Tính phí</option>
+                </select>
+            </div>
+            <div class="col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill"><i class="fa-solid fa-filter me-1"></i>Lọc</button>
+                <a href="/Admin/KhoaHoc" class="btn btn-outline-secondary" title="Đặt lại"><i class="fa-solid fa-rotate-left"></i></a>
+            </div>
+        </div>
+    </form>
     @await Html.PartialAsync("_AdminTableSearch", "adminCoursesTable")
     <div class="table-responsive">
         <table id="adminCoursesTable" class="table table-hover align-middle">

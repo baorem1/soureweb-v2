@@ -17,6 +17,7 @@ class AuthApiException implements Exception {
 class AuthApiService {
   static const _timeout = Duration(seconds: 20);
   static const _loginPath = '/api/mobile/auth/login';
+  static const _googleLoginPath = '/api/mobile/auth/google';
   static const _registerPath = '/api/mobile/auth/register';
   static const _forgotPasswordPath = '/api/mobile/auth/forgot-password';
   static const _resetPasswordPath = '/api/mobile/auth/reset-password';
@@ -53,6 +54,23 @@ class AuthApiService {
     } on FormatException {
       throw const AuthApiException(
         'Máy chủ trả về kết quả đăng nhập không hợp lệ.',
+      );
+    }
+  }
+
+  Future<MobileLoginResponse> loginWithGoogleIdToken(String idToken) async {
+    final payload = await _postJson(
+      _googleLoginPath,
+      {'idToken': idToken},
+      expectedStatusCode: HttpStatus.ok,
+      fallbackErrorMessage:
+          'Đăng nhập Google chưa thành công. Vui lòng thử lại.',
+    );
+    try {
+      return MobileLoginResponse.fromJson(payload);
+    } on FormatException {
+      throw const AuthApiException(
+        'Máy chủ trả về kết quả đăng nhập Google không hợp lệ.',
       );
     }
   }

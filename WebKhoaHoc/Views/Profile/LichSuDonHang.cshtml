@@ -69,6 +69,18 @@
                                 <i class="bi bi-check-circle-fill me-1"></i> Đã thanh toán
                             </span>
                         }
+                        else if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoAdminDuyet)
+                        {
+                            <span class="badge bg-info bg-opacity-10 text-info border border-info px-3 py-2 rounded-pill">
+                                <i class="bi bi-hourglass-split me-1"></i> Chờ admin duyệt
+                            </span>
+                        }
+                        else if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.DaDuyet)
+                        {
+                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary px-3 py-2 rounded-pill">
+                                <i class="bi bi-check-circle me-1"></i> Đã duyệt thử, chưa thu tiền
+                            </span>
+                        }
                         else if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoThanhToan && paymentNeedsReview)
                         {
                             <span class="badge bg-danger bg-opacity-10 text-danger border border-danger px-3 py-2 rounded-pill">
@@ -183,6 +195,17 @@
                             <a href="/Profile/KhoaHocCuaToi" class="btn btn-success btn-sm fw-bold rounded-pill px-4 ms-2">
                                 <i class="bi bi-play-circle me-1"></i> Vào Học Ngay
                             </a>
+                        }
+                        else if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.DaDuyet)
+                        {
+                            <span class="text-primary small fst-italic me-3">Đơn thử đã được duyệt và cấp quyền học; chưa phát sinh thu tiền.</span>
+                            <a href="/Profile/KhoaHocCuaToi" class="btn btn-success btn-sm fw-bold rounded-pill px-4">
+                                <i class="bi bi-play-circle me-1"></i> Vào Học Ngay
+                            </a>
+                        }
+                        else if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoAdminDuyet)
+                        {
+                            <span class="text-info small fst-italic">Đơn thử nghiệm, chưa phát sinh thanh toán. Vui lòng chờ admin duyệt.</span>
                         }
                         else if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoThanhToan && paymentNeedsReview)
                         {

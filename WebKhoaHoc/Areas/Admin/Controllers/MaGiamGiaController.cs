@@ -31,6 +31,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 item.SoLuotDaDung = _context.DonHangs.Count(d =>
                     d.MaGiamGiaId == item.Id && d.TrangThai == TrangThaiDonHang.DaThanhToan);
             }
+            ViewBag.TongVoucher = list.Count;
+            ViewBag.TongVoucherHoatDong = list.Count(item =>
+                item.KichHoat &&
+                item.NgayBatDau <= DateTime.Now &&
+                item.NgayHetHan >= DateTime.Now &&
+                item.SoLuong > 0);
 
             return View(list);
         }

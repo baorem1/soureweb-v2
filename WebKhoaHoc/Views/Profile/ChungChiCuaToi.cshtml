@@ -1,0 +1,113 @@
+@model IEnumerable<WebKhoaHoc.Models.ChungChi>
+@{
+    ViewData["Title"] = "Chứng nhận của tôi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var currentTrangThai = ViewBag.TrangThai as WebKhoaHoc.Models.TrangThaiChungChi?;
+}
+
+<div class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">
+                <i class="fa-solid fa-award text-warning me-2"></i>Chứng nhận của tôi
+            </h2>
+            <p class="text-muted mb-0">Tất cả chứng nhận dành cho các khóa học bạn đã hoàn thành.</p>
+            <div class="d-flex gap-2 mt-2">
+                <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongChungChi chứng nhận</span>
+                <span class="badge text-bg-success px-3 py-2">Còn hiệu lực: @ViewBag.ChungChiHieuLuc</span>
+            </div>
+        </div>
+        <a href="/Profile" class="btn btn-outline-secondary rounded-pill px-4">
+            <i class="fa-solid fa-arrow-left me-1"></i> Quay lại hồ sơ
+        </a>
+    </div>
+
+    <form method="get" class="card border-0 shadow-sm rounded-4 p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-lg-7">
+                <label class="form-label small fw-semibold">Tìm chứng nhận</label>
+                <input type="text" name="q" value="@ViewBag.Search" class="form-control"
+                       placeholder="Tên khóa học hoặc mã chứng nhận...">
+            </div>
+            <div class="col-lg-3">
+                <label class="form-label small fw-semibold">Trạng thái</label>
+                <select name="trangThai" class="form-select">
+                    <option value="">Tất cả</option>
+                    <option value="1" selected="@(currentTrangThai == WebKhoaHoc.Models.TrangThaiChungChi.HieuLuc)">Còn hiệu lực</option>
+                    <option value="2" selected="@(currentTrangThai == WebKhoaHoc.Models.TrangThaiChungChi.ThuHoi)">Đã thu hồi</option>
+                </select>
+            </div>
+            <div class="col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill">
+                    <i class="fa-solid fa-filter me-1"></i>Lọc
+                </button>
+                <a href="/Profile/ChungChiCuaToi" class="btn btn-outline-secondary" title="Đặt lại">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </a>
+            </div>
+        </div>
+    </form>
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+            <i class="fa-solid fa-award fs-1 text-warning opacity-50 mb-3"></i>
+            <h5 class="fw-bold">Chưa có chứng nhận phù hợp</h5>
+            <p class="text-muted mb-3">Hoàn thành 100% bài học của một khóa để nhận chứng nhận.</p>
+            <a href="/Profile/KhoaHocCuaToi" class="btn btn-primary rounded-pill px-4">Xem khóa học của tôi</a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var certificate in Model)
+            {
+                var isActive = certificate.TrangThai == WebKhoaHoc.Models.TrangThaiChungChi.HieuLuc;
+                var courseImage = certificate.KhoaHoc?.AnhBia;
+                <div class="col-md-6 col-xl-4">
+                    <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
+                        <div class="position-relative">
+                            <img src="@(string.IsNullOrWhiteSpace(courseImage) ? "/images/course-placeholder.svg" : courseImage)"
+                                 alt="@certificate.TenKhoaHoc"
+                                 class="w-100" style="height:150px;object-fit:cover;">
+                            <span class="position-absolute top-0 end-0 m-3 badge @(isActive ? "text-bg-success" : "text-bg-danger") px-3 py-2">
+                                @(isActive ? "Còn hiệu lực" : "Đã thu hồi")
+                            </span>
+                        </div>
+                        <div class="card-body p-4 d-flex flex-column">
+                            <h5 class="fw-bold mb-2">@certificate.TenKhoaHoc</h5>
+                            <div class="small text-muted mb-1">Mã chứng nhận</div>
+                            <code class="text-primary fw-bold mb-3">@certificate.MaChungChi</code>
+                            <div class="row g-2 small mb-3">
+                                <div class="col-6">
+                                    <span class="text-muted d-block">Hoàn thành</span>
+                                    <strong>@certificate.NgayHoanThanh.ToString("dd/MM/yyyy")</strong>
+                                </div>
+                                <div class="col-6">
+                                    <span class="text-muted d-block">Ngày cấp</span>
+                                    <strong>@certificate.NgayCap.ToString("dd/MM/yyyy")</strong>
+                                </div>
+                            </div>
+                            @if (!isActive)
+                            {
+                                <div class="alert alert-danger py-2 small mb-3">
+                                    <strong>Lý do:</strong> @(string.IsNullOrWhiteSpace(certificate.LyDoThuHoi) ? "Không có ghi chú" : certificate.LyDoThuHoi)
+                                </div>
+                            }
+                            <div class="d-flex gap-2 mt-auto">
+                                <a href="/ChungChi/Index?certificateId=@certificate.Id"
+                                   target="_blank" class="btn btn-primary flex-fill fw-bold">
+                                    <i class="fa-solid fa-eye me-1"></i>Xem &amp; in
+                                </a>
+                                <a href="/ChungChi/XacThuc?ma=@certificate.MaChungChi"
+                                   target="_blank" class="btn btn-outline-primary" title="Tra cứu xác thực">
+                                    <i class="fa-solid fa-shield-halved"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

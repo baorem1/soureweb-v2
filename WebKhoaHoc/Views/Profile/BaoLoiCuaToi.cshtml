@@ -1,0 +1,86 @@
+@model IEnumerable<WebKhoaHoc.Models.BaoLoi>
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Báo lỗi của tôi";
+}
+
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="fa-solid fa-bug text-danger me-2"></i>Báo lỗi của tôi</h2>
+            <p class="text-muted mb-0">Theo dõi trạng thái và phản hồi từ đội quản trị.</p>
+        </div>
+        <a href="/Profile" class="btn btn-outline-secondary rounded-pill px-4">Quay lại hồ sơ</a>
+    </div>
+
+    @if (Model == null || !Model.Any())
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+            <i class="fa-solid fa-circle-check fs-1 text-success mb-3"></i>
+            <h5 class="fw-bold">Bạn chưa gửi báo lỗi nào</h5>
+            <p class="text-muted mb-0">Nếu gặp sự cố, dùng nút <strong>Báo lỗi website</strong> ở góc màn hình.</p>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var report in Model)
+            {
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm rounded-4">
+                        <div class="card-body p-4">
+                            <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+                                <div>
+                                    <span class="text-primary fw-bold">#@report.Id.ToString("D5")</span>
+                                    <span class="fw-bold ms-2">@report.LoaiLoi</span>
+                                </div>
+                                <div>
+                                    <span class="badge @GetStatusClass(report.TrangThai)">@GetStatus(report.TrangThai)</span>
+                                    <small class="text-muted ms-2">@report.NgayTao.ToString("dd/MM/yyyy HH:mm")</small>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <small class="text-muted d-block mb-1">Nội dung báo lỗi</small>
+                                <div class="border rounded-3 p-3 bg-light">@report.MoTa</div>
+                            </div>
+                            @if (!string.IsNullOrEmpty(report.AnhDinhKem))
+                            {
+                                <a href="@report.AnhDinhKem" target="_blank" class="d-inline-block mb-3">
+                                    <img src="@report.AnhDinhKem" class="rounded border" style="max-width:220px;max-height:160px" alt="Ảnh báo lỗi">
+                                </a>
+                            }
+                            @if (!string.IsNullOrEmpty(report.PhanHoiAdmin))
+                            {
+                                <div class="border-start border-primary border-3 ps-3">
+                                    <small class="text-primary fw-bold d-block mb-1">Phản hồi từ Quản trị viên</small>
+                                    <div>@report.PhanHoiAdmin</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-muted small"><i class="fa-solid fa-clock me-1"></i>Đang chờ Quản trị viên phản hồi.</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@functions {
+    string GetStatus(WebKhoaHoc.Models.TrangThaiBaoLoi status) => status switch
+    {
+        WebKhoaHoc.Models.TrangThaiBaoLoi.Moi => "Mới",
+        WebKhoaHoc.Models.TrangThaiBaoLoi.DangXuLy => "Đang xử lý",
+        WebKhoaHoc.Models.TrangThaiBaoLoi.DaPhanHoi => "Đã phản hồi",
+        _ => "Đã đóng"
+    };
+    string GetStatusClass(WebKhoaHoc.Models.TrangThaiBaoLoi status) => status switch
+    {
+        WebKhoaHoc.Models.TrangThaiBaoLoi.Moi => "text-bg-warning",
+        WebKhoaHoc.Models.TrangThaiBaoLoi.DangXuLy => "text-bg-info",
+        WebKhoaHoc.Models.TrangThaiBaoLoi.DaPhanHoi => "text-bg-success",
+        _ => "text-bg-secondary"
+    };
+}

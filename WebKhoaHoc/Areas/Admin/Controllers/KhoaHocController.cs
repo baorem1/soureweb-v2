@@ -29,14 +29,39 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         }
 
         // 1. Hiển thị danh sách (Lấy kèm Chương, Bài học, Tài liệu để làm Popup)
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(
+            string? q,
+            int? danhMucId,
+            int? giangVienId,
+            bool? trangThai,
+            bool? laMienPhi)
         {
-            var list = await _context.KhoaHocs
+            var query = _context.KhoaHocs
                 .Include(k => k.DanhMuc)
                 .Include(k => k.GiangVien)
                 .Include(k => k.ChuongHocs)
                     .ThenInclude(c => c.BaiHocs)
                         .ThenInclude(b => b.TaiLieus)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var keyword = q.Trim().ToLower();
+                query = query.Where(k =>
+                    k.TenKhoaHoc.ToLower().Contains(keyword) ||
+                    k.DanhMuc.TenDanhMuc.ToLower().Contains(keyword) ||
+                    k.GiangVien.HoTen.ToLower().Contains(keyword));
+            }
+            if (danhMucId.HasValue)
+                query = query.Where(k => k.DanhMucId == danhMucId.Value);
+            if (giangVienId.HasValue)
+                query = query.Where(k => k.GiangVienId == giangVienId.Value);
+            if (trangThai.HasValue)
+                query = query.Where(k => k.TrangThai == trangThai.Value);
+            if (laMienPhi.HasValue)
+                query = query.Where(k => k.LaMienPhi == laMienPhi.Value);
+
+            var list = await query
                 .OrderByDescending(k => k.Id)
                 .ToListAsync();
 
@@ -59,6 +84,15 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             }
 
             ViewBag.SoHocVienTheoKhoaHoc = soHocVienTheoKhoaHoc;
+            ViewBag.Search = q;
+            ViewBag.DanhMucId = danhMucId;
+            ViewBag.GiangVienId = giangVienId;
+            ViewBag.TrangThai = trangThai;
+            ViewBag.LaMienPhi = laMienPhi;
+            ViewBag.DanhMucs = await _context.DanhMucs.OrderBy(x => x.TenDanhMuc).ToListAsync();
+            ViewBag.GiangViens = await _context.GiangViens.OrderBy(x => x.HoTen).ToListAsync();
+            ViewBag.TongKhoaHoc = await _context.KhoaHocs.CountAsync();
+            ViewBag.TongKhoaHocHienThi = await _context.KhoaHocs.CountAsync(course => course.TrangThai);
             return View(list);
         }
 

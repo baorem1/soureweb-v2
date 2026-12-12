@@ -171,6 +171,9 @@ namespace WebKhoaHoc.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("DaXacThuc")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("DongYCongKhaiTotNghiep")
                         .HasColumnType("bit");
 
@@ -217,6 +220,9 @@ namespace WebKhoaHoc.Migrations
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("ThongBaoTickXanhChuaDoc")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("bit");
@@ -275,6 +281,98 @@ namespace WebKhoaHoc.Migrations
                     b.HasIndex("ChuongHocId");
 
                     b.ToTable("BaiHocs");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.BaoLoi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AnhDinhKem")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("LoaiLoi")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("MoTa")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("NgayCapNhat")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PhanHoiAdmin")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("TrangThai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UrlTrang")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("UuTien")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BaoLois");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.BinhLuan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("DaDuyet")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("KhoaHocId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("NgayBinhLuan")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NoiDung")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KhoaHocId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BinhLuans");
                 });
 
             modelBuilder.Entity("WebKhoaHoc.Models.CauHinhKenh", b =>
@@ -1229,6 +1327,34 @@ namespace WebKhoaHoc.Migrations
                     b.Navigation("ChuongHoc");
                 });
 
+            modelBuilder.Entity("WebKhoaHoc.Models.BaoLoi", b =>
+                {
+                    b.HasOne("WebKhoaHoc.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.BinhLuan", b =>
+                {
+                    b.HasOne("WebKhoaHoc.Models.KhoaHoc", "KhoaHoc")
+                        .WithMany("BinhLuans")
+                        .HasForeignKey("KhoaHocId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("WebKhoaHoc.Models.ApplicationUser", "User")
+                        .WithMany("BinhLuans")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("KhoaHoc");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("WebKhoaHoc.Models.ChiTietDonHang", b =>
                 {
                     b.HasOne("WebKhoaHoc.Models.DonHang", "DonHang")
@@ -1476,6 +1602,8 @@ namespace WebKhoaHoc.Migrations
 
             modelBuilder.Entity("WebKhoaHoc.Models.ApplicationUser", b =>
                 {
+                    b.Navigation("BinhLuans");
+
                     b.Navigation("DangKyKhoaHocs");
 
                     b.Navigation("DanhGias");
@@ -1528,6 +1656,8 @@ namespace WebKhoaHoc.Migrations
 
             modelBuilder.Entity("WebKhoaHoc.Models.KhoaHoc", b =>
                 {
+                    b.Navigation("BinhLuans");
+
                     b.Navigation("ChiTietDonHangs");
 
                     b.Navigation("ChuongHocs");

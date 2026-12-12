@@ -13,15 +13,18 @@ public sealed class MobileAuthController : ControllerBase
 {
     private readonly IMobileRegistrationService _registrationService;
     private readonly IMobileLoginService _loginService;
+    private readonly IMobileGoogleLoginService _googleLoginService;
     private readonly IPasswordResetService _passwordResetService;
 
     public MobileAuthController(
         IMobileRegistrationService registrationService,
         IMobileLoginService loginService,
+        IMobileGoogleLoginService googleLoginService,
         IPasswordResetService passwordResetService)
     {
         _registrationService = registrationService;
         _loginService = loginService;
+        _googleLoginService = googleLoginService;
         _passwordResetService = passwordResetService;
     }
 
@@ -59,6 +62,41 @@ public sealed class MobileAuthController : ControllerBase
                 Title = "Đăng nhập không thành công",
                 Detail = "Email hoặc mật khẩu không chính xác."
             })
+        };
+    }
+
+    /// <summary>Xác minh Google ID token và đăng nhập học viên trên ứng dụng mobile.</summary>
+    [HttpPost("google")]
+    [ProducesResponseType(typeof(MobileLoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<MobileLoginResponse>> GoogleLogin(
+        [FromBody] MobileGoogleLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _googleLoginService.LoginAsync(request, cancellationToken);
+        return result.Status switch
+        {
+            MobileGoogleLoginStatus.Succeeded => Ok(result.Response),
+            MobileGoogleLoginStatus.NotConfigured => StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status503ServiceUnavailable,
+                    Title = "Đăng nhập Google mobile chưa được cấu hình",
+                    Detail = "Quản trị viên cần cấu hình OAuth client ID."
+                }),
+            MobileGoogleLoginStatus.InvalidGoogleToken => Unauthorized(new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "Xác minh Google không thành công",
+                Detail = "Không xác minh được tài khoản Google. Vui lòng thử lại."
+            }),
+            _ => Problem(
+                statusCode: StatusCodes.Status500InternalServerError,
+                title: "Không thể hoàn tất đăng nhập Google",
+                detail: "Vui lòng thử lại sau.")
         };
     }
 

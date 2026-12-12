@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../../core/config/app_config.dart';
+import '../../../../core/storage/auth_session_store.dart';
 import '../../../home/presentation/pages/home_page.dart';
 import '../../data/models/mobile_login_request.dart';
 import '../../data/models/mobile_register_request.dart';
@@ -12,9 +15,10 @@ const _muted = Color(0xFF64748B);
 enum _AuthMode { login, register }
 
 class AuthPage extends StatefulWidget {
-  const AuthPage({super.key, this.authApiService});
+  const AuthPage({super.key, this.authApiService, this.googleIdTokenProvider});
 
   final AuthApiService? authApiService;
+  final Future<String?> Function()? googleIdTokenProvider;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -22,6 +26,7 @@ class AuthPage extends StatefulWidget {
 
 class _AuthPageState extends State<AuthPage> {
   late final _authApiService = widget.authApiService ?? AuthApiService();
+  final AuthSessionStore _sessionStore = AuthSessionStore();
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -34,6 +39,7 @@ class _AuthPageState extends State<AuthPage> {
   bool _hideConfirmPassword = true;
   bool _acceptedTerms = false;
   bool _isSubmitting = false;
+  Future<void>? _googleInitialization;
 
   bool get _isRegistering => _mode == _AuthMode.register;
 
@@ -97,6 +103,11 @@ class _AuthPageState extends State<AuthPage> {
           ),
         );
         if (!mounted) return;
+        await _sessionStore.save(
+          accessToken: response.accessToken,
+          fullName: response.fullName,
+        );
+        if (!mounted) return;
         await Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
             builder: (_) => HomePage(
@@ -111,6 +122,67 @@ class _AuthPageState extends State<AuthPage> {
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  Future<void> _submitGoogleLogin() async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    try {
+      final idToken =
+          await (widget.googleIdTokenProvider?.call() ?? _getGoogleIdToken());
+      if (idToken == null) return;
+
+      final response = await _authApiService.loginWithGoogleIdToken(idToken);
+      if (!mounted) return;
+      await _sessionStore.save(
+        accessToken: response.accessToken,
+        fullName: response.fullName,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => HomePage(
+            fullName: response.fullName,
+            accessToken: response.accessToken,
+          ),
+        ),
+      );
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) return;
+      if (mounted) {
+        _showMessage(
+          error.description ??
+              'Không thể mở đăng nhập Google. Vui lòng thử lại.',
+        );
+      }
+    } on AuthApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<String?> _getGoogleIdToken() async {
+    final serverClientId = AppConfig.googleServerClientId.trim();
+    if (serverClientId.isEmpty) {
+      throw const AuthApiException(
+        'Chưa cấu hình Google OAuth. Hãy thêm GOOGLE_SERVER_CLIENT_ID vào cấu hình chạy app.',
+      );
+    }
+
+    _googleInitialization ??= GoogleSignIn.instance.initialize(
+      serverClientId: serverClientId,
+    );
+    await _googleInitialization;
+
+    final account = await GoogleSignIn.instance.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw const AuthApiException(
+        'Google không trả về ID token. Hãy kiểm tra cấu hình OAuth client.',
+      );
+    }
+    return idToken;
   }
 
   Future<void> _showForgotPasswordDialog() async {
@@ -494,17 +566,28 @@ class _AuthPageState extends State<AuthPage> {
             const _OrDivider(),
             const SizedBox(height: 16),
             OutlinedButton.icon(
-              onPressed: () => _showMessage(
-                'Đăng nhập Google cần cấu hình OAuth và kết nối backend.',
+              key: const ValueKey('google-login'),
+              onPressed: _isSubmitting ? null : _submitGoogleLogin,
+              icon: Image.asset(
+                'assets/images/google-logo.jpg',
+                width: 22,
+                height: 22,
               ),
-              icon: const Icon(Icons.g_mobiledata, size: 28),
-              label: const Text('Tiếp tục với Google'),
+              label: const Text(
+                'Đăng nhập với Google',
+                style: TextStyle(
+                  color: _ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white,
                 foregroundColor: _ink,
                 minimumSize: const Size.fromHeight(50),
-                side: const BorderSide(color: Color(0xFFD8E1EF)),
+                side: const BorderSide(color: Color(0xFF172B4D)),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(30),
                 ),
               ),
             ),

@@ -66,8 +66,10 @@ artifacts/
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
 WebKhoaHoc/App_Data/chat-images/
+WebKhoaHoc/App_Data/khoahoc/videos/
 WebKhoaHoc/appsettings.Local.json
 WebKhoaHoc/appsettings.*.local.json
+/soureweb-v2-main_codenew/
 
 # StyleCop
 StyleCopReport.xml

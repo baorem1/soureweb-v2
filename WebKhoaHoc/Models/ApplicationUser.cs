@@ -25,10 +25,17 @@ namespace WebKhoaHoc.Models
         [Display(Name = "Ngày tạo")]
         public DateTime NgayTao { get; set; } = DateTime.Now;
 
+        [Display(Name = "Đã được xác thực xanh")]
+        public bool DaXacThuc { get; set; }
+
+        [Display(Name = "Chưa đọc thông báo cấp tick xanh")]
+        public bool ThongBaoTickXanhChuaDoc { get; set; }
+
         public virtual ICollection<DonHang> DonHangs { get; set; }
         public virtual ICollection<DangKyKhoaHoc> DangKyKhoaHocs { get; set; }
         public virtual ICollection<GioHangChiTiet> GioHangChiTiets { get; set; }
         public virtual ICollection<DanhGia> DanhGias { get; set; }
+        public virtual ICollection<BinhLuan> BinhLuans { get; set; }
         public virtual ICollection<TienDoHoc> TienDoHocs { get; set; }
         public virtual ICollection<HoiThoai> HoiThoais { get; set; }
     }

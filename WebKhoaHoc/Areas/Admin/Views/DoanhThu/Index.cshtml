@@ -34,13 +34,19 @@
         <p class="text-muted mb-0 small">Phân tích dòng tiền và hiệu suất bán hàng.</p>
     </div>
     
-    <form method="get" action="/Admin/DoanhThu" class="d-flex align-items-center gap-2 bg-white p-2 rounded-pill shadow-sm border">
-        <span class="ms-2 fw-semibold text-muted small">Từ</span>
-        <input type="date" name="startDate" class="date-picker-input border-0" value="@ViewBag.StartDate" />
-        <span class="fw-semibold text-muted small">đến</span>
-        <input type="date" name="endDate" class="date-picker-input border-0" value="@ViewBag.EndDate" />
-        <button type="submit" class="btn btn-success rounded-pill fw-bold px-4 ms-1">Lọc Dữ Liệu</button>
-    </form>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="get" action="/Admin/DoanhThu" class="d-flex align-items-center gap-2 bg-white p-2 rounded-pill shadow-sm border">
+            <span class="ms-2 fw-semibold text-muted small">Từ</span>
+            <input type="date" name="startDate" class="date-picker-input border-0" value="@ViewBag.StartDate" />
+            <span class="fw-semibold text-muted small">đến</span>
+            <input type="date" name="endDate" class="date-picker-input border-0" value="@ViewBag.EndDate" />
+            <button type="submit" class="btn btn-success rounded-pill fw-bold px-4 ms-1">Lọc Dữ Liệu</button>
+        </form>
+        <a href="/Admin/DoanhThu/ExportExcel?startDate=@ViewBag.StartDate&endDate=@ViewBag.EndDate"
+           class="btn btn-outline-success rounded-pill fw-bold px-4 shadow-sm">
+            <i class="fa-solid fa-file-excel me-2"></i> Xuất Excel
+        </a>
+    </div>
 </div>
 
 <!-- KHU VỰC KPI TỔNG QUAN -->

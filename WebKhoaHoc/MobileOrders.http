@@ -1,0 +1,21 @@
+@baseUrl = https://localhost:7058
+@accessToken = MOBILE_ACCESS_TOKEN
+
+### List this account's orders
+GET {{baseUrl}}/api/mobile/orders
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### Create a temporary course order (replace 1 with an open course ID)
+POST {{baseUrl}}/api/mobile/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "courseId": 1
+}
+
+### Read an order belonging to this account (replace 1 with the returned ID)
+GET {{baseUrl}}/api/mobile/orders/1
+Authorization: Bearer {{accessToken}}
+Accept: application/json

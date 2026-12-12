@@ -25,6 +25,10 @@ builder.Services.AddOpenApi();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IMobileRegistrationService, MobileRegistrationService>();
 builder.Services.AddScoped<IMobileLoginService, MobileLoginService>();
+builder.Services.AddScoped<IMobileGoogleLoginService, MobileGoogleLoginService>();
+builder.Services.AddScoped<IMobileCourseCatalogService, MobileCourseCatalogService>();
+builder.Services.AddScoped<IMobileOrderService, MobileOrderService>();
+builder.Services.AddScoped<IMobileProfileService, MobileProfileService>();
 builder.Services.AddScoped<IMobileAccessTokenService, MobileAccessTokenService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<PasswordResetOtpHasher>();
@@ -416,6 +420,16 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/uploads/khoahoc/videos", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    await next();
+});
 app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();

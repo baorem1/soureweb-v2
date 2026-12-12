@@ -133,10 +133,47 @@
                             if (currentBaiHoc.VideoUrl.StartsWith("/protected-videos/", StringComparison.OrdinalIgnoreCase) ||
                                 currentBaiHoc.VideoUrl.StartsWith("/uploads/khoahoc/videos/", StringComparison.OrdinalIgnoreCase))
                             {
-                                <video controls preload="metadata" class="w-100 h-100">
-                                    <source src="/HocTap/Video?baiHocId=@currentBaiHoc.Id" />
+                                <video id="protectedLessonVideo" controls controlslist="nodownload noremoteplayback" disablepictureinpicture preload="metadata" oncontextmenu="return false;" class="w-100 h-100" src="/HocTap/Video?baiHocId=@currentBaiHoc.Id">
                                     Trình duyệt của bạn không hỗ trợ phát video.
                                 </video>
+                                <div class="d-flex align-items-center flex-wrap gap-2 mt-2 bg-dark text-white rounded-3 px-3 py-2">
+                                    <label class="d-flex align-items-center gap-2 w-100 mb-1">
+                                        <span id="lessonCurrentTime" class="small" style="min-width: 45px;">0:00</span>
+                                        <input id="lessonProgress" type="range" min="0" max="1000" value="0" class="form-range" style="accent-color: #ffc107;">
+                                        <span id="lessonDuration" class="small" style="min-width: 45px;">0:00</span>
+                                    </label>
+                                    <button type="button" id="lessonPlayPause" class="btn btn-sm btn-outline-light" title="Phát hoặc tạm dừng">
+                                        <i id="lessonPlayPauseIcon" class="bi bi-play-fill"></i>
+                                    </button>
+                                    <button type="button" id="lessonSkipBack" class="btn btn-sm btn-outline-light" title="Lùi 10 giây">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>10 giây
+                                    </button>
+                                    <button type="button" id="lessonStop" class="btn btn-sm btn-outline-light" title="Dừng và đưa về đầu">
+                                        <i class="bi bi-stop-fill me-1"></i>Dừng
+                                    </button>
+                                    <button type="button" id="lessonSkipForward" class="btn btn-sm btn-outline-light" title="Tua 10 giây">
+                                        10 giây<i class="bi bi-arrow-clockwise ms-1"></i>
+                                    </button>
+                                    <label class="d-flex align-items-center gap-2 mb-0 ms-lg-2">
+                                        <i class="bi bi-volume-up-fill"></i>
+                                        <input id="lessonVolume" type="range" min="0" max="100" value="100" style="width: 90px;">
+                                    </label>
+                                    <label class="d-flex align-items-center gap-2 mb-0 ms-lg-auto">
+                                        <i class="bi bi-speedometer2"></i>
+                                        Tốc độ
+                                        <select id="lessonSpeed" class="form-select form-select-sm" style="width: 85px;">
+                                            <option value="0.5">0.5x</option>
+                                            <option value="0.75">0.75x</option>
+                                            <option value="1" selected>1x</option>
+                                            <option value="1.25">1.25x</option>
+                                            <option value="1.5">1.5x</option>
+                                            <option value="2">2x</option>
+                                        </select>
+                                    </label>
+                                    <button type="button" id="lessonFullscreen" class="btn btn-sm btn-outline-light" title="Toàn màn hình">
+                                        <i class="bi bi-arrows-fullscreen"></i>
+                                    </button>
+                                </div>
                             }
                             else
                             {
@@ -292,4 +329,75 @@
             </div>
         </div>
     </div>
+    @section Scripts {
+        <script>
+            (function () {
+                const video = document.getElementById('protectedLessonVideo');
+                if (!video) return;
+                video.addEventListener('contextmenu', function (event) {
+                    event.preventDefault();
+                    return false;
+                });
+                video.addEventListener('dragstart', function (event) {
+                    event.preventDefault();
+                });
+                const progress = document.getElementById('lessonProgress');
+                const currentTimeLabel = document.getElementById('lessonCurrentTime');
+                const durationLabel = document.getElementById('lessonDuration');
+                const playPauseIcon = document.getElementById('lessonPlayPauseIcon');
+                video.load();
+                video.addEventListener('error', function () {
+                    console.error('Không tải được video bài học.', video.error);
+                });
+                function formatTime(seconds) {
+                    if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+                    const minutes = Math.floor(seconds / 60);
+                    const remainingSeconds = Math.floor(seconds % 60);
+                    return minutes + ':' + String(remainingSeconds).padStart(2, '0');
+                }
+                video.addEventListener('loadedmetadata', function () {
+                    durationLabel.textContent = formatTime(video.duration);
+                });
+                video.addEventListener('timeupdate', function () {
+                    if (!video.duration) return;
+                    progress.value = String(Math.round((video.currentTime / video.duration) * 1000));
+                    currentTimeLabel.textContent = formatTime(video.currentTime);
+                });
+                progress?.addEventListener('input', function (event) {
+                    if (!video.duration) return;
+                    video.currentTime = (Number(event.target.value) / 1000) * video.duration;
+                });
+                document.getElementById('lessonPlayPause')?.addEventListener('click', function () {
+                    if (video.paused) video.play();
+                    else video.pause();
+                });
+                video.addEventListener('play', function () {
+                    playPauseIcon.className = 'bi bi-pause-fill';
+                });
+                video.addEventListener('pause', function () {
+                    playPauseIcon.className = 'bi bi-play-fill';
+                });
+                document.getElementById('lessonSkipBack')?.addEventListener('click', function () {
+                    video.currentTime = Math.max(0, video.currentTime - 10);
+                });
+                document.getElementById('lessonSkipForward')?.addEventListener('click', function () {
+                    video.currentTime = Math.min(video.duration || video.currentTime + 10, video.currentTime + 10);
+                });
+                document.getElementById('lessonStop')?.addEventListener('click', function () {
+                    video.pause();
+                    video.currentTime = 0;
+                });
+                document.getElementById('lessonVolume')?.addEventListener('input', function (event) {
+                    video.volume = Number(event.target.value) / 100;
+                });
+                document.getElementById('lessonSpeed')?.addEventListener('change', function (event) {
+                    video.playbackRate = Number(event.target.value);
+                });
+                document.getElementById('lessonFullscreen')?.addEventListener('click', function () {
+                    if (video.requestFullscreen) video.requestFullscreen();
+                    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+                });
+            })();
+        </script>
+    }
 </div>

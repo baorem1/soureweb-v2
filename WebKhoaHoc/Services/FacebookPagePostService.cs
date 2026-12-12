@@ -104,21 +104,10 @@ namespace WebKhoaHoc.Services
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (student?.DongYCongKhaiTotNghiep != true)
-            {
-                return await AddPostIfMissingAsync(
-                    eventKey,
-                    FacebookPagePostType.StudentGraduated,
-                    course.Id,
-                    anonymousMessage,
-                    null,
-                    cancellationToken);
-            }
-
             var message = BuildGraduationMessage(
                 courseDetails.TenKhoaHoc,
                 courseDetails.InstructorName,
-                student.HoTen);
+                student?.HoTen);
             return await AddPostIfMissingAsync(
                 eventKey,
                 FacebookPagePostType.StudentGraduated,

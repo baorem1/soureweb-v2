@@ -5,7 +5,23 @@ Flutter application for the WebKhoaHoc online learning platform.
 ## Run on the Android emulator
 
 1. Start the WebKhoaHoc backend and confirm its database settings are configured. SMTP settings are used by password recovery.
-2. Configure a signing secret for mobile access tokens in backend User Secrets:
+2. In Google Cloud Console, configure OAuth consent and create:
+   - A **Web application** OAuth client. Its client ID is the backend audience.
+   - An **Android** OAuth client using the application ID `com.spacexvn.khoa_hoc_mobile` and the debug SHA-1 reported by `signingReport`:
+
+   ```powershell
+   Set-Location .\khoa_hoc_mobile\android
+   .\gradlew signingReport
+   ```
+
+   Save the Web application client ID in backend User Secrets:
+
+   ```powershell
+   $project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
+   dotnet user-secrets set "MobileAuth:GoogleClientId" "YOUR_WEB_CLIENT_ID" --project $project
+   ```
+
+3. Configure a signing secret for mobile access tokens in backend User Secrets:
 
    ```powershell
    $project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
@@ -19,24 +35,31 @@ Flutter application for the WebKhoaHoc online learning platform.
    ```
 
    Restart the backend after setting this secret. Do not commit the secret.
-3. Start a public HTTPS tunnel to the backend, for example:
+4. Start a public HTTPS tunnel to the backend, for example:
 
    ```powershell
    cloudflared tunnel --url https://localhost:7058 --no-tls-verify
    ```
 
-4. Copy the `https://...trycloudflare.com` URL printed by cloudflared.
-5. In Android Studio, open **Run > Edit Configurations**, choose the Flutter run configuration, and add this to **Additional run args**:
+5. Copy the `https://...trycloudflare.com` URL printed by cloudflared.
+6. In Android Studio, open **Run > Edit Configurations**, choose the Flutter run configuration, and add these to **Additional run args**:
 
    ```text
    --dart-define=API_BASE_URL=https://your-active-tunnel.trycloudflare.com
+   --dart-define=GOOGLE_SERVER_CLIENT_ID=YOUR_WEB_CLIENT_ID
    ```
 
-6. Apply the configuration and run the app again. A new tunnel URL must be supplied whenever cloudflared creates a different URL.
-7. Register with a name, email, phone number and password, accept the terms, then tap **Tạo tài khoản**. You can sign in as soon as registration succeeds; email confirmation is not required.
-8. Enter the registered email and password on the login screen. A successful login opens the mobile home screen. For password recovery, enter your email, then the six-digit code sent to your inbox and a new password.
+7. Apply the configuration and run the app again. A new tunnel URL must be supplied whenever cloudflared creates a different URL.
+8. Register with a name, email, phone number and password, accept the terms, then tap **Tạo tài khoản**. You can sign in as soon as registration succeeds; email confirmation is not required.
+9. Sign in with email/password or tap **Tiếp tục với Google**. Google login verifies the ID token on the backend, creates a Student account if needed, and returns the same 8-hour mobile bearer token.
 
-The mobile app uses `POST /api/mobile/auth/register`, `POST /api/mobile/auth/login`, `POST /api/mobile/auth/forgot-password`, and `POST /api/mobile/auth/reset-password`. The backend creates a Student account without email confirmation and returns an 8-hour signed bearer token after login. Password-reset codes expire after 10 minutes and are limited to five attempts. The app keeps the token in memory for the current session; persistent login will be added with protected mobile features.
+The mobile app uses `POST /api/mobile/auth/register`, `POST /api/mobile/auth/login`, `POST /api/mobile/auth/google`, `POST /api/mobile/auth/forgot-password`, and `POST /api/mobile/auth/reset-password`. Password-reset codes expire after 10 minutes and are limited to five attempts. The app keeps the token in memory for the current session; persistent login will be added with protected mobile features.
+
+Course discovery uses the public `GET /api/mobile/courses` endpoint for search, category, level, price filters, and pagination. `GET /api/mobile/courses/{id}` returns the course description and chapter/lesson outline. The backend includes sample requests in `WebKhoaHoc/MobileCourses.http`.
+
+The signed-in **Cá nhân** tab calls `GET /api/mobile/profile` with the mobile bearer token to show account details, role, completed lessons, owned courses, and learning level. Order history uses the authenticated mobile orders API.
+
+Course checkout uses PayOS for paid courses: the mobile app creates a `ChoThanhToan` order through `POST /api/mobile/orders/payos`, opens the PayOS checkout URL, and polls the order until the PayOS webhook verifies payment and grants course access. Free courses use the existing registration flow. Configuration requires `PayOS:ClientId`, `PayOS:ApiKey`, `PayOS:ChecksumKey`, and a public HTTPS `PayOS:BaseUrl`. The PayOS webhook is handled by the existing web payment flow and must be confirmed in the PayOS console. Sample order requests are in `WebKhoaHoc/MobileOrders.http`; profile requests are in `WebKhoaHoc/MobileProfile.http`.
 
 ## Project layout
 
@@ -44,5 +67,12 @@ The mobile app uses `POST /api/mobile/auth/register`, `POST /api/mobile/auth/log
 - `lib/features/auth/data`: authentication API client and request/response models.
 - `lib/features/auth/presentation`: login and registration UI.
 - `lib/features/home/presentation`: first home screen after successful login.
+- `lib/features/courses/data`: catalog/detail models and course API client.
+- `lib/features/courses/presentation/pages`: course discovery and detail screens.
+- `lib/features/courses/presentation/widgets`: reusable course cards and UI.
+- `lib/features/orders/data`: temporary-order models and authenticated order API client.
+- `lib/features/orders/presentation/pages`: test checkout and order-history screens.
+- `lib/features/profile/data`: current-user profile model and authenticated API client.
+- `lib/features/profile/presentation/pages`: account, learning-progress, and profile-detail screens.
 
 The API host is configured with the `API_BASE_URL` compile-time define; use HTTPS.

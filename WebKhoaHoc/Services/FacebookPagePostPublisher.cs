@@ -85,40 +85,6 @@ namespace WebKhoaHoc.Services
 
             try
             {
-                if (post.StudentUserId != null)
-                {
-                    var stillConsented = await context.ApplicationUsers
-                        .AsNoTracking()
-                        .Where(user => user.Id == post.StudentUserId)
-                        .Select(user => user.DongYCongKhaiTotNghiep)
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                    if (!stillConsented)
-                    {
-                        var anonymousMessage = string.IsNullOrWhiteSpace(post.AnonymousMessage)
-                            ? "🎓 Chúc mừng một học viên đã hoàn thành khóa học!"
-                            : post.AnonymousMessage;
-                        var anonymized = await context.FacebookPagePosts
-                            .Where(item =>
-                                item.Id == postId &&
-                                item.Status == FacebookPagePostStatus.Publishing)
-                            .ExecuteUpdateAsync(setters => setters
-                                .SetProperty(item => item.Message, anonymousMessage)
-                                .SetProperty(item => item.ImageUrl, (string?)null)
-                                .SetProperty(item => item.StudentUserId, (string?)null)
-                                .SetProperty(item => item.AnonymousMessage, (string?)null), cancellationToken);
-
-                        if (anonymized == 0)
-                        {
-                            return true;
-                        }
-
-                        await graduationImageComposer.DeleteAsync(post.ImageUrl);
-                        post.Message = anonymousMessage;
-                        post.ImageUrl = null;
-                    }
-                }
-
                 if (post.StudentUserId != null &&
                     !string.IsNullOrWhiteSpace(post.ImageUrl) &&
                     !IsGraduationImage(post.ImageUrl))

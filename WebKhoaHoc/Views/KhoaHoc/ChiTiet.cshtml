@@ -2,8 +2,12 @@
 @{
     ViewData["Title"] = Model.TenKhoaHoc;
     var danhGias = ViewBag.DanhGias as List<WebKhoaHoc.Models.DanhGia>;
+    var binhLuans = ViewBag.BinhLuans as List<WebKhoaHoc.Models.BinhLuan>;
     bool daMua = ViewBag.DaMua != null && (bool)ViewBag.DaMua;
     bool daDanhGia = ViewBag.DaDanhGia != null && (bool)ViewBag.DaDanhGia;
+    int reviewCount = ViewBag.ReviewCount ?? 0;
+    double averageRating = ViewBag.AverageRating ?? 0d;
+    var ratingDistribution = ViewBag.RatingDistribution as Dictionary<int, int> ?? new Dictionary<int, int>();
 
     // Tìm bài học thử đầu tiên (nếu có)
     var baiHocThu = Model.ChuongHocs?.SelectMany(c => c.BaiHocs).FirstOrDefault(b => b.HocThu);
@@ -212,92 +216,195 @@
 
             <!-- KHU VỰC ĐÁNH GIÁ KHÓA HỌC -->
             <div class="card border-0 shadow-sm rounded-4 p-4">
-                <h4 class="fw-bold mb-4 border-bottom pb-2">Đánh giá khóa học</h4>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 border-bottom pb-3">
+                    <div>
+                        <h4 class="fw-bold mb-1">Đánh giá &amp; nhận xét</h4>
+                        <p class="text-muted small mb-0">Nhận xét từ học viên đã sở hữu khóa học.</p>
+                    </div>
+                    <div class="text-end">
+                        <span class="fw-bold fs-3">@averageRating.ToString("0.0")</span>
+                        <span class="text-warning ms-1">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                <i class="bi @(i <= Math.Round(averageRating) ? "bi-star-fill" : "bi-star")"></i>
+                            }
+                        </span>
+                        <div class="text-muted small">@reviewCount đánh giá</div>
+                    </div>
+                </div>
 
-                <!-- Form gửi đánh giá (Chỉ hiện khi đã mua) -->
-                @if (daMua && !daDanhGia)
+                @if (reviewCount > 0)
                 {
-                    <form action="/KhoaHoc/GuiDanhGia" method="post" class="mb-4 bg-light p-4 rounded-3 border">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="khoaHocId" value="@Model.Id" />
-
-                        <h6 class="fw-bold mb-3 text-success"><i class="bi bi-patch-check-fill me-2"></i>Bạn đã sở hữu khóa học này. Hãy để lại đánh giá nhé!</h6>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Đánh giá của bạn:</label>
-                            <div class="text-warning fs-4" id="star-rating">
-                                <i class="bi bi-star" onclick="setRating(1)" style="cursor:pointer;"></i>
-                                <i class="bi bi-star" onclick="setRating(2)" style="cursor:pointer;"></i>
-                                <i class="bi bi-star" onclick="setRating(3)" style="cursor:pointer;"></i>
-                                <i class="bi bi-star" onclick="setRating(4)" style="cursor:pointer;"></i>
-                                <i class="bi bi-star" onclick="setRating(5)" style="cursor:pointer;"></i>
+                    <div class="card border-0 bg-light rounded-4 p-3 mb-4">
+                        @for (int star = 5; star >= 1; star--)
+                        {
+                            var count = ratingDistribution.TryGetValue(star, out var value) ? value : 0;
+                            var percent = reviewCount == 0 ? 0 : count * 100 / reviewCount;
+                            <div class="row align-items-center g-2 mb-2">
+                                <div class="col-auto small fw-semibold">@star <i class="bi bi-star-fill text-warning"></i></div>
+                                <div class="col">
+                                    <div class="progress" style="height: 7px;">
+                                        <div class="progress-bar bg-warning" style="width:@percent%"></div>
+                                    </div>
+                                </div>
+                                <div class="col-auto small text-muted" style="width:58px;text-align:right;">@count</div>
                             </div>
-                            <input type="hidden" name="soSao" id="soSaoInput" value="5" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Bình luận (Tùy chọn):</label>
-                            <textarea name="noiDung" class="form-control rounded-3" rows="2" placeholder="Chia sẻ cảm nhận của bạn..."></textarea>
-                        </div>
-
-                        <button type="submit" class="btn btn-warning fw-bold text-dark rounded-pill px-4">
-                            <i class="bi bi-send me-2"></i>Gửi Đánh Giá
-                        </button>
-                    </form>
-                }
-                else if (daMua)
-                {
-                    <div class="alert alert-info small py-2">
-                        <i class="bi bi-info-circle me-2"></i>Bạn đã gửi đánh giá cho khóa học này.
-                    </div>
-                }
-                else
-                {
-                    <div class="alert alert-info small py-2">
-                        <i class="bi bi-info-circle me-2"></i> Bạn cần <strong>đăng ký (mua)</strong> khóa học này để có thể đánh giá.
+                        }
                     </div>
                 }
 
-                <!-- Danh sách đánh giá -->
-                <h5 class="fw-bold mt-4 mb-3">Học viên đã nói gì?</h5>
-                @if (danhGias != null && danhGias.Count > 0)
+                <div class="row g-3 mb-4">
+                    <div class="col-lg-6">
+                        <div class="border rounded-4 p-4 h-100">
+                            <h5 class="fw-bold mb-2"><i class="bi bi-star-fill text-warning me-2"></i>Đánh giá sao</h5>
+                            <p class="text-muted small">Chấm điểm chất lượng khóa học từ 1 đến 5 sao.</p>
+                            @if (daMua && !daDanhGia)
+                            {
+                                <form action="/KhoaHoc/GuiDanhGia" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="khoaHocId" value="@Model.Id" />
+                                    <div class="text-warning fs-2 mb-3" id="star-rating">
+                                        @for (int i = 1; i <= 5; i++)
+                                        {
+                                            <i class="bi bi-star" data-rating="@i" onclick="setRating(@i)" style="cursor:pointer;"></i>
+                                        }
+                                    </div>
+                                    <input type="hidden" name="soSao" id="soSaoInput" value="5" required>
+                                    <button type="submit" class="btn btn-warning fw-bold text-dark rounded-pill px-4">
+                                        Gửi đánh giá
+                                    </button>
+                                </form>
+                            }
+                            else if (daMua)
+                            {
+                                <div class="alert alert-success border-0 rounded-3 mb-0">
+                                    <i class="fa-solid fa-circle-check me-2"></i>Bạn đã gửi đánh giá sao.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="alert alert-light border rounded-3 mb-0">
+                                    <i class="fa-solid fa-lock me-2 text-primary"></i>Chỉ học viên đã sở hữu khóa học mới chấm sao.
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="border rounded-4 p-4 h-100">
+                            <h5 class="fw-bold mb-2"><i class="bi bi-chat-left-text text-primary me-2"></i>Trao đổi kiến thức</h5>
+                            <p class="text-muted small">Đặt câu hỏi, trả lời hoặc thảo luận nội dung bài học.</p>
+                            @if (daMua)
+                            {
+                                <form action="/KhoaHoc/GuiBinhLuan" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="khoaHocId" value="@Model.Id" />
+                                    <div class="d-flex justify-content-between">
+                                        <label class="form-label fw-semibold">Câu hỏi hoặc câu trả lời</label>
+                                        <small class="text-muted"><span id="commentCharCount">0</span>/1000</small>
+                                    </div>
+                                    <textarea id="commentContent" name="noiDung" maxlength="1000" minlength="5"
+                                              class="form-control rounded-3 mb-3" rows="3"
+                                              placeholder="Hỏi hoặc chia sẻ kiến thức liên quan đến khóa học..." required></textarea>
+                                    <button type="submit" class="btn btn-primary fw-bold rounded-pill px-4">
+                                        Gửi trao đổi
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="alert alert-light border rounded-3 mb-0">
+                                    <i class="fa-solid fa-lock me-2 text-primary"></i>Chỉ học viên đã sở hữu khóa học mới được bình luận.
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <h5 class="fw-bold mb-3"><i class="bi bi-chat-dots me-2"></i>Hỏi &amp; đáp công khai</h5>
+                @if (binhLuans != null && binhLuans.Count > 0)
                 {
-                    foreach (var dg in danhGias)
+                    var topComments = binhLuans.Where(comment => comment.ParentId == null).ToList();
+                    foreach (var comment in topComments)
                     {
-                        <div class="d-flex mb-3 border-bottom pb-3">
-                            <div class="me-3">
-                                @if (!string.IsNullOrEmpty(dg.User?.AnhDaiDien))
+                        <article class="d-flex gap-3 border-bottom pb-4 mb-4">
+                            <div class="flex-shrink-0">
+                                @if (!string.IsNullOrEmpty(comment.User?.AnhDaiDien))
                                 {
-                                    <img src="@dg.User.AnhDaiDien" class="rounded-circle" style="width: 45px; height: 45px; object-fit: cover;">
+                                    <img src="@comment.User.AnhDaiDien" class="rounded-circle object-fit-cover" style="width:48px;height:48px;">
                                 }
                                 else
                                 {
-                                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
-                                        @(dg.User?.HoTen?.Substring(0, 1).ToUpper() ?? "U")
+                                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-items-center justify-content-center" style="width:48px;height:48px;">
+                                        @(comment.User?.HoTen?.Substring(0, 1).ToUpper() ?? "U")
                                     </div>
                                 }
                             </div>
-                            <div>
-                                <h6 class="fw-bold mb-1">@dg.User?.HoTen</h6>
-                                <div class="text-warning mb-2" style="font-size: 0.9rem;">
-                                    @for (int i = 0; i < dg.SoSao; i++)
-                                    {
-                                        <i class="bi bi-star-fill"></i>
-                                    }
-                                    @for (int i = dg.SoSao; i < 5; i++)
-                                    {
-                                        <i class="bi bi-star"></i>
-                                    }
-                                    <span class="text-muted ms-2">@dg.NgayDanhGia.ToString("dd/MM/yyyy")</span>
+                            <div class="flex-grow-1">
+                                <div class="d-flex flex-wrap justify-content-between gap-2">
+                                    <h6 class="fw-bold mb-1">
+                                        @comment.User?.HoTen
+                                        @if (comment.User?.DaXacThuc == true)
+                                        {
+                                            <i class="fa-solid fa-circle-check text-primary ms-1" title="Tài khoản đã xác thực"></i>
+                                        }
+                                        <span class="badge text-bg-success bg-opacity-10 text-success ms-1">Đã mua khóa học</span>
+                                    </h6>
+                                    <small class="text-muted">@comment.NgayBinhLuan.ToString("dd/MM/yyyy HH:mm")</small>
                                 </div>
-                                <p class="text-muted mb-0">@dg.NoiDung</p>
+                                <p class="text-dark mb-0">@comment.NoiDung</p>
+                                @{
+                                    var replies = binhLuans
+                                        .Where(reply => reply.ParentId == comment.Id)
+                                        .OrderBy(reply => reply.NgayBinhLuan)
+                                        .ToList();
+                                }
+                                @if (replies.Count > 0)
+                                {
+                                    <div class="ms-0 mt-3 ps-3 border-start border-primary border-2">
+                                        @foreach (var reply in replies)
+                                        {
+                                            <div class="d-flex gap-2 mb-3">
+                                                <i class="fa-solid fa-arrow-turn-up text-primary mt-1"></i>
+                                                <div>
+                                                    <div class="fw-bold small">
+                                                        @reply.User?.HoTen
+                                                        @if (reply.User?.DaXacThuc == true)
+                                                        {
+                                                            <i class="fa-solid fa-circle-check text-primary ms-1"></i>
+                                                        }
+                                                    </div>
+                                                    <div class="small text-dark">@reply.NoiDung</div>
+                                                    <small class="text-muted">@reply.NgayBinhLuan.ToString("dd/MM/yyyy HH:mm")</small>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                @if (daMua)
+                                {
+                                    <details class="mt-3">
+                                        <summary class="text-primary fw-semibold small" style="cursor:pointer;">Trả lời</summary>
+                                        <form action="/KhoaHoc/GuiBinhLuan" method="post" class="mt-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="khoaHocId" value="@Model.Id" />
+                                            <input type="hidden" name="parentId" value="@comment.Id" />
+                                            <textarea name="noiDung" maxlength="1000" minlength="5" required
+                                                      class="form-control rounded-3 mb-2" rows="2"
+                                                      placeholder="Viết câu trả lời kiến thức..."></textarea>
+                                            <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3">Gửi trả lời</button>
+                                        </form>
+                                    </details>
+                                }
                             </div>
-                        </div>
+                        </article>
                     }
                 }
                 else
                 {
-                    <p class="text-muted fst-italic">Chưa có đánh giá nào cho khóa học này.</p>
+                    <div class="text-center text-muted py-4 border rounded-4">
+                        <i class="bi bi-chat-square-text fs-3 d-block mb-2"></i>
+                        Chưa có bình luận nào cho khóa học này.
+                    </div>
                 }
             </div>
         </div>
@@ -417,6 +524,15 @@
         // Khởi tạo mặc định 5 sao khi tải trang
         document.addEventListener("DOMContentLoaded", function () {
             setRating(5);
+            const commentContent = document.getElementById('commentContent');
+            const commentCharCount = document.getElementById('commentCharCount');
+            if (commentContent && commentCharCount) {
+                const updateCount = () => {
+                    commentCharCount.textContent = commentContent.value.length;
+                };
+                commentContent.addEventListener('input', updateCount);
+                updateCount();
+            }
         });
     </script>
 }

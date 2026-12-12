@@ -8,6 +8,10 @@
     <div>
         <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-ticket text-primary me-2"></i>Quản Lý Mã Giảm Giá</h3>
         <p class="text-muted mb-0 small">Tạo và quản lý các chương trình khuyến mãi.</p>
+        <div class="d-flex gap-2 mt-2">
+            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongVoucher voucher</span>
+            <span class="badge text-bg-success px-3 py-2">Đang hoạt động: @ViewBag.TongVoucherHoatDong</span>
+        </div>
     </div>
     <button class="btn btn-primary fw-bold shadow-sm rounded-3" data-bs-toggle="modal" data-bs-target="#addModal">
         <i class="fa-solid fa-plus me-2"></i>Thêm Mã Mới

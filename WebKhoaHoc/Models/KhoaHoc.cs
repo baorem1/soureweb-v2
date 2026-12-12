@@ -71,6 +71,7 @@ namespace WebKhoaHoc.Models
         public virtual ICollection<ChiTietDonHang> ChiTietDonHangs { get; set; }
         public virtual ICollection<DangKyKhoaHoc> DangKyKhoaHocs { get; set; }
         public virtual ICollection<DanhGia> DanhGias { get; set; }
+        public virtual ICollection<BinhLuan> BinhLuans { get; set; }
         public virtual ICollection<GioHangChiTiet> GioHangChiTiets { get; set; }
         public virtual ICollection<KienThucAI> KienThucAIs { get; set; }
 

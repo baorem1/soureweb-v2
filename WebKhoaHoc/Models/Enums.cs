@@ -20,7 +20,9 @@ namespace WebKhoaHoc.Models
     {
         ChoThanhToan = 0,
         DaThanhToan = 1,
-        DaHuy = 2
+        DaHuy = 2,
+        ChoAdminDuyet = 3,
+        DaDuyet = 4
     }
 
     public enum CapDoKhoaHoc

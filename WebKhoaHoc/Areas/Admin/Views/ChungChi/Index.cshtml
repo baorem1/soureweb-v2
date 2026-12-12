@@ -17,6 +17,10 @@
                 <i class="fa-solid fa-certificate text-primary me-2"></i>Quản Lý Chứng Nhận Hoàn Thành
             </h3>
             <p class="text-muted mb-0">Theo dõi, cấp bổ sung và kiểm soát hiệu lực các chứng chỉ khóa học đã cấp cho học viên.</p>
+            <div class="d-flex gap-2 mt-2">
+                <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongChungChi chứng chỉ</span>
+                <span class="badge text-bg-success px-3 py-2">Còn hiệu lực: @ViewBag.TongChungChiHieuLuc</span>
+            </div>
         </div>
         <div class="d-flex gap-2">
             <form asp-action="CapBoSung" method="post" onsubmit="return confirm('Hệ thống sẽ quét toàn bộ học viên đã đạt 100% tiến độ khóa học nhưng chưa có chứng nhận để cấp tự động. Tiếp tục?');">
@@ -141,7 +145,7 @@
                                 <td class="text-end pe-4">
                                     <div class="d-flex justify-content-end gap-1">
                                         <!-- Xem mẫu chứng chỉ -->
-                                        <a href="/ChungChi/Index?khoaHocId=@item.KhoaHocId" target="_blank" class="btn btn-sm btn-outline-primary" title="Xem mẫu chứng nhận">
+                                        <a href="/ChungChi/Index?certificateId=@item.Id" target="_blank" class="btn btn-sm btn-outline-primary" title="Xem chứng nhận của học viên">
                                             <i class="fa-solid fa-eye"></i>
                                         </a>
 

@@ -20,6 +20,14 @@ Content-Type: application/json
   "password": "Student@123"
 }
 
+### Mobile Google sign-in (replace with an ID token from Google Sign-In; do not commit real tokens)
+POST {{baseUrl}}/api/mobile/auth/google
+Content-Type: application/json
+
+{
+  "idToken": "GOOGLE_ID_TOKEN"
+}
+
 ### Request a six-digit password reset code
 POST {{baseUrl}}/api/mobile/auth/forgot-password
 Content-Type: application/json

@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Models.ViewModels;
@@ -12,22 +13,296 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     public class HocVienController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public HocVienController(AppDbContext context)
+        public HocVienController(AppDbContext context, UserManager<ApplicationUser> userManager)
         {
             _context = context;
+            _userManager = userManager;
         }
 
         // 1. Hiển thị danh sách học viên đã mua khóa học
-        public IActionResult Index()
+        public async Task<IActionResult> Index(string? q, int? khoaHocId)
         {
-            var danhSachDangKy = _context.DangKyKhoaHocs
+            var query = _context.DangKyKhoaHocs
                 .Include(d => d.User)
                 .Include(d => d.KhoaHoc)
+                    .ThenInclude(course => course.ChuongHocs)
+                        .ThenInclude(chapter => chapter.BaiHocs)
+                .AsQueryable();
+
+            if (khoaHocId.HasValue)
+                query = query.Where(d => d.KhoaHocId == khoaHocId.Value);
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var keyword = q.Trim().ToLower();
+                query = query.Where(d =>
+                    d.User.HoTen.ToLower().Contains(keyword) ||
+                    (d.User.Email != null && d.User.Email.ToLower().Contains(keyword)) ||
+                    d.KhoaHoc.TenKhoaHoc.ToLower().Contains(keyword));
+            }
+
+            var enrollments = await query
+                .AsNoTracking()
                 .OrderByDescending(d => d.NgayDangKy)
+                .ToListAsync();
+
+            var userIds = enrollments
+                .Select(enrollment => enrollment.UserId)
+                .Distinct()
+                .ToList();
+            var completedProgress = await _context.TienDoHocs
+                .AsNoTracking()
+                .Where(progress => userIds.Contains(progress.UserId) && progress.DaHoanThanh)
+                .Select(progress => new
+                {
+                    progress.UserId,
+                    progress.BaiHocId
+                })
+                .ToListAsync();
+
+            var danhSachHocVien = enrollments
+                .GroupBy(enrollment => enrollment.UserId)
+                .Select(group =>
+                {
+                    var user = group.First().User;
+                    var courses = group
+                        .GroupBy(enrollment => enrollment.KhoaHocId)
+                        .Select(courseGroup =>
+                        {
+                            var enrollment = courseGroup
+                                .OrderByDescending(item => item.NgayDangKy)
+                                .First();
+                            var course = enrollment.KhoaHoc;
+                            var lessonIds = course.ChuongHocs
+                                .SelectMany(chapter => chapter.BaiHocs)
+                                .Select(lesson => lesson.Id)
+                                .Distinct()
+                                .ToList();
+                            var completedCount = completedProgress
+                                .Where(progress =>
+                                    progress.UserId == group.Key &&
+                                    lessonIds.Contains(progress.BaiHocId))
+                                .Select(progress => progress.BaiHocId)
+                                .Distinct()
+                                .Count();
+                            var totalCount = lessonIds.Count;
+                            return new AdminStudentCourseViewModel
+                            {
+                                CourseId = course.Id,
+                                CourseName = course.TenKhoaHoc,
+                                EnrolledAt = enrollment.NgayDangKy,
+                                CompletedLessons = completedCount,
+                                TotalLessons = totalCount,
+                                ProgressPercent = totalCount == 0
+                                    ? 0
+                                    : completedCount * 100 / totalCount
+                            };
+                        })
+                        .OrderByDescending(course => course.ProgressPercent)
+                        .ThenBy(course => course.CourseName)
+                        .ToList();
+                    var allLessonCount = courses.Sum(course => course.TotalLessons);
+                    var allCompletedCount = courses.Sum(course => course.CompletedLessons);
+                    var isLocked = user != null &&
+                        user.LockoutEnd.HasValue &&
+                        user.LockoutEnd.Value > DateTimeOffset.UtcNow;
+
+                    return new AdminStudentListViewModel
+                    {
+                        UserId = group.Key,
+                        StudentName = user?.HoTen ?? "Học viên",
+                        Email = user?.Email ?? string.Empty,
+                        PhoneNumber = user?.PhoneNumber,
+                        AvatarUrl = user?.AnhDaiDien,
+                        IsVerified = user?.DaXacThuc == true,
+                        IsLocked = isLocked,
+                        FirstEnrolledAt = group.Min(item => item.NgayDangKy),
+                        LatestEnrolledAt = group.Max(item => item.NgayDangKy),
+                        OwnedCourseCount = courses.Count,
+                        CompletedCourseCount = courses.Count(course => course.ProgressPercent == 100),
+                        CompletedLessonCount = allCompletedCount,
+                        TotalLessonCount = allLessonCount,
+                        OverallProgressPercent = allLessonCount == 0
+                            ? 0
+                            : allCompletedCount * 100 / allLessonCount,
+                        Courses = courses
+                    };
+                })
+                .OrderByDescending(student => student.LatestEnrolledAt)
                 .ToList();
 
-            return View(danhSachDangKy);
+            ViewBag.Search = q;
+            ViewBag.KhoaHocId = khoaHocId;
+            ViewBag.KhoaHocs = await _context.KhoaHocs
+                .AsNoTracking()
+                .OrderBy(course => course.TenKhoaHoc)
+                .ToListAsync();
+            ViewBag.TongHocVien = await _context.DangKyKhoaHocs
+                .Select(enrollment => enrollment.UserId)
+                .Distinct()
+                .CountAsync();
+            ViewBag.TongTaiKhoanBiKhoa = await _context.Users
+                .CountAsync(user =>
+                    user.LockoutEnd.HasValue &&
+                    user.LockoutEnd.Value > DateTimeOffset.UtcNow);
+
+            return View(danhSachHocVien);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ChiTiet(string userId)
+        {
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return BadRequest();
+            }
+
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            var ownedCourses = await _context.DangKyKhoaHocs
+                .AsNoTracking()
+                .Include(item => item.KhoaHoc)
+                    .ThenInclude(course => course.ChuongHocs)
+                        .ThenInclude(chapter => chapter.BaiHocs)
+                .Where(item => item.UserId == userId)
+                .OrderByDescending(item => item.NgayDangKy)
+                .ToListAsync();
+
+            var completedLessons = await _context.TienDoHocs
+                .AsNoTracking()
+                .CountAsync(item => item.UserId == userId && item.DaHoanThanh);
+            var totalOrders = await _context.DonHangs
+                .AsNoTracking()
+                .CountAsync(order => order.UserId == userId);
+            var paidOrders = await _context.DonHangs
+                .AsNoTracking()
+                .CountAsync(order =>
+                    order.UserId == userId &&
+                    order.TrangThai == TrangThaiDonHang.DaThanhToan);
+            var totalSpent = await _context.DonHangs
+                .AsNoTracking()
+                .Where(order =>
+                    order.UserId == userId &&
+                    order.TrangThai == TrangThaiDonHang.DaThanhToan)
+                .SumAsync(order => (decimal?)order.ThanhTien, cancellationToken: default) ?? 0;
+            var certificateCount = await _context.ChungChis
+                .AsNoTracking()
+                .CountAsync(certificate => certificate.UserId == userId);
+            var reviewCount = await _context.DanhGias
+                .AsNoTracking()
+                .CountAsync(review => review.UserId == userId);
+            var isLocked = user.LockoutEnd.HasValue &&
+                user.LockoutEnd.Value > DateTimeOffset.UtcNow;
+            var allCompletedLessonIds = await _context.TienDoHocs
+                .AsNoTracking()
+                .Where(progress => progress.UserId == userId && progress.DaHoanThanh)
+                .Select(progress => progress.BaiHocId)
+                .Distinct()
+                .ToListAsync();
+            var courseDetails = ownedCourses
+                .GroupBy(item => item.KhoaHocId)
+                .Select(group =>
+                {
+                    var item = group.OrderByDescending(enrollment => enrollment.NgayDangKy).First();
+                    var lessonIds = item.KhoaHoc.ChuongHocs
+                        .SelectMany(chapter => chapter.BaiHocs)
+                        .Select(lesson => lesson.Id)
+                        .Distinct()
+                        .ToList();
+                    var completedCount = lessonIds.Count(id => allCompletedLessonIds.Contains(id));
+                    var totalCount = lessonIds.Count;
+                    return new
+                    {
+                        khoaHocId = item.KhoaHocId,
+                        courseName = item.KhoaHoc.TenKhoaHoc,
+                        ngayDangKy = item.NgayDangKy.ToString("dd/MM/yyyy HH:mm"),
+                        completedLessons = completedCount,
+                        totalLessons = totalCount,
+                        progressPercent = totalCount == 0 ? 0 : completedCount * 100 / totalCount
+                    };
+                })
+                .OrderByDescending(item => item.progressPercent)
+                .ThenBy(item => item.courseName)
+                .ToList();
+
+            return Json(new
+            {
+                userId = user.Id,
+                name = user.HoTen,
+                email = user.Email,
+                phone = user.PhoneNumber,
+                avatar = user.AnhDaiDien,
+                birthday = user.NgaySinh?.ToString("dd/MM/yyyy"),
+                createdAt = user.NgayTao.ToString("dd/MM/yyyy HH:mm"),
+                daXacThuc = user.DaXacThuc,
+                isLocked,
+                completedLessons,
+                ownedCourseCount = courseDetails.Count,
+                totalOrders,
+                paidOrders,
+                totalSpent,
+                certificateCount,
+                reviewCount,
+                ownedCourses = courseDetails
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> KhoaTaiKhoan(string userId)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            await _userManager.SetLockoutEnabledAsync(user, true);
+            await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddYears(100));
+            TempData["Success"] = $"Đã khóa tài khoản của {user.HoTen}.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MoKhoaTaiKhoan(string userId)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            TempData["Success"] = $"Đã mở khóa tài khoản của {user.HoTen}.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CapTickXanh(string userId)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            user.DaXacThuc = !user.DaXacThuc;
+            if (user.DaXacThuc)
+            {
+                user.ThongBaoTickXanhChuaDoc = true;
+            }
+            await _userManager.UpdateAsync(user);
+            TempData["Success"] = user.DaXacThuc
+                ? $"Đã cấp tick xanh cho {user.HoTen}."
+                : $"Đã gỡ tick xanh của {user.HoTen}.";
+            return RedirectToAction(nameof(Index));
         }
 
         // 2. Xem tiến độ học của từng học viên

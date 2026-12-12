@@ -1,0 +1,7 @@
+@baseUrl = https://localhost:7058
+@accessToken = MOBILE_ACCESS_TOKEN
+
+### Get the signed-in mobile account profile and learning summary
+GET {{baseUrl}}/api/mobile/profile
+Authorization: Bearer {{accessToken}}
+Accept: application/json

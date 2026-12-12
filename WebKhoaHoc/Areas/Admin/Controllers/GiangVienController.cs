@@ -23,7 +23,9 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
         public IActionResult Index()
         {
-            return View(_context.GiangViens.ToList());
+            var instructors = _context.GiangViens.ToList();
+            ViewBag.TongGiangVien = instructors.Count;
+            return View(instructors);
         }
 
         // 1. Thêm mới

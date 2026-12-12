@@ -1,0 +1,192 @@
+@model IEnumerable<WebKhoaHoc.Models.BaoLoi>
+@using WebKhoaHoc.Models
+@{
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Quản lý báo lỗi";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fa-solid fa-bug text-danger me-2"></i>Quản lý báo lỗi</h3>
+        <p class="text-muted mb-0">Theo dõi lỗi người dùng, phân loại ưu tiên và phản hồi xử lý.</p>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongBaoLoi</span>
+            <span class="badge text-bg-warning px-3 py-2">Mới: @ViewBag.BaoLoiMoi</span>
+            <span class="badge text-bg-info px-3 py-2">Đang xử lý: @ViewBag.BaoLoiDangXuLy</span>
+        </div>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+
+<div class="card border-0 shadow-sm rounded-4 p-4">
+    <form method="get" class="row g-2 align-items-end mb-4">
+        <div class="col-lg-5">
+            <label class="form-label small fw-semibold">Tìm báo lỗi</label>
+            <input type="text" name="q" value="@ViewBag.Search" class="form-control" placeholder="Loại lỗi, mô tả, người báo...">
+        </div>
+        <div class="col-lg-3">
+            <label class="form-label small fw-semibold">Trạng thái</label>
+            <select name="trangThai" class="form-select">
+                <option value="">Tất cả</option>
+                @foreach (TrangThaiBaoLoi status in Enum.GetValues<TrangThaiBaoLoi>())
+                {
+                    <option value="@((int)status)" selected="@(ViewBag.TrangThai == status)">@GetStatus(status)</option>
+                }
+            </select>
+        </div>
+        <div class="col-lg-2">
+            <label class="form-label small fw-semibold">Ưu tiên</label>
+            <select name="uuTien" class="form-select">
+                <option value="">Tất cả</option>
+                @foreach (UuTienBaoLoi priority in Enum.GetValues<UuTienBaoLoi>())
+                {
+                    <option value="@((int)priority)" selected="@(ViewBag.UuTien == priority)">@GetPriority(priority)</option>
+                }
+            </select>
+        </div>
+        <div class="col-lg-2 d-flex gap-2">
+            <button class="btn btn-primary flex-fill"><i class="fa-solid fa-filter me-1"></i>Lọc</button>
+            <a href="/Admin/BaoLoi" class="btn btn-outline-secondary"><i class="fa-solid fa-rotate-left"></i></a>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã</th>
+                    <th>Người báo</th>
+                    <th>Loại lỗi</th>
+                    <th>Mô tả</th>
+                    <th>Ưu tiên</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var report in Model)
+            {
+                <tr>
+                    <td class="fw-bold text-primary">#@report.Id.ToString("D5")</td>
+                    <td>
+                        <div class="fw-bold">@report.User?.HoTen</div>
+                        <small class="text-muted">@report.User?.Email</small>
+                    </td>
+                    <td>@report.LoaiLoi</td>
+                    <td style="max-width:280px">
+                        <div class="text-truncate" title="@report.MoTa">@report.MoTa</div>
+                        @if (!string.IsNullOrEmpty(report.AnhDinhKem))
+                        {
+                            <a href="@report.AnhDinhKem" target="_blank" class="small"><i class="fa-solid fa-image me-1"></i>Ảnh đính kèm</a>
+                        }
+                    </td>
+                    <td><span class="badge @GetPriorityClass(report.UuTien)">@GetPriority(report.UuTien)</span></td>
+                    <td><span class="badge @GetStatusClass(report.TrangThai)">@GetStatus(report.TrangThai)</span></td>
+                    <td class="text-nowrap">@report.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="text-end">
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal"
+                                data-bs-target="#reportModal@report.Id">
+                            <i class="fa-solid fa-eye me-1"></i>Xử lý
+                        </button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@foreach (var report in Model)
+{
+    <div class="modal fade" id="reportModal@report.Id" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <form method="post" action="/Admin/BaoLoi/CapNhat" class="modal-content border-0 rounded-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@report.Id">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Báo lỗi #@report.Id.ToString("D5")</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <dl class="row">
+                        <dt class="col-sm-3">Người báo</dt><dd class="col-sm-9">@report.User?.HoTen (@report.User?.Email)</dd>
+                        <dt class="col-sm-3">Loại lỗi</dt><dd class="col-sm-9">@report.LoaiLoi</dd>
+                        <dt class="col-sm-3">Trang gặp lỗi</dt><dd class="col-sm-9"><span class="text-break">@report.UrlTrang</span></dd>
+                        <dt class="col-sm-3">Mô tả</dt><dd class="col-sm-9">@report.MoTa</dd>
+                    </dl>
+                    @if (!string.IsNullOrEmpty(report.AnhDinhKem))
+                    {
+                        <a href="@report.AnhDinhKem" target="_blank">
+                            <img src="@report.AnhDinhKem" class="img-fluid rounded border mb-3" style="max-height:280px" alt="Ảnh báo lỗi">
+                        </a>
+                    }
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Trạng thái</label>
+                            <select name="trangThai" class="form-select">
+                                @foreach (TrangThaiBaoLoi status in Enum.GetValues<TrangThaiBaoLoi>())
+                                {
+                                    <option value="@((int)status)" selected="@(report.TrangThai == status)">@GetStatus(status)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Mức ưu tiên</label>
+                            <select name="uuTien" class="form-select">
+                                @foreach (UuTienBaoLoi priority in Enum.GetValues<UuTienBaoLoi>())
+                                {
+                                    <option value="@((int)priority)" selected="@(report.UuTien == priority)">@GetPriority(priority)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold">Phản hồi cho người dùng</label>
+                            <textarea name="phanHoi" maxlength="2000" rows="5" class="form-control"
+                                      placeholder="Mô tả cách xử lý, kết quả kiểm tra hoặc hướng dẫn người dùng...">@report.PhanHoiAdmin</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Lưu & phản hồi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@functions {
+    string GetStatus(TrangThaiBaoLoi status) => status switch
+    {
+        TrangThaiBaoLoi.Moi => "Mới",
+        TrangThaiBaoLoi.DangXuLy => "Đang xử lý",
+        TrangThaiBaoLoi.DaPhanHoi => "Đã phản hồi",
+        _ => "Đã đóng"
+    };
+    string GetPriority(UuTienBaoLoi priority) => priority switch
+    {
+        UuTienBaoLoi.Thap => "Thấp",
+        UuTienBaoLoi.Cao => "Cao",
+        UuTienBaoLoi.Khancap => "Khẩn cấp",
+        _ => "Bình thường"
+    };
+    string GetStatusClass(TrangThaiBaoLoi status) => status switch
+    {
+        TrangThaiBaoLoi.Moi => "text-bg-warning",
+        TrangThaiBaoLoi.DangXuLy => "text-bg-info",
+        TrangThaiBaoLoi.DaPhanHoi => "text-bg-success",
+        _ => "text-bg-secondary"
+    };
+    string GetPriorityClass(UuTienBaoLoi priority) => priority switch
+    {
+        UuTienBaoLoi.Thap => "text-bg-secondary",
+        UuTienBaoLoi.Cao => "text-bg-danger",
+        UuTienBaoLoi.Khancap => "text-bg-dark",
+        _ => "text-bg-primary"
+    };
+}

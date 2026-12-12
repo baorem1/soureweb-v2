@@ -22,20 +22,16 @@ namespace WebKhoaHoc.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IWebHostEnvironment _hostEnvironment;
-        private readonly IGraduationImageComposer _graduationImageComposer;
-
         public ProfileController(
             AppDbContext context,
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
-            IWebHostEnvironment hostEnvironment,
-            IGraduationImageComposer graduationImageComposer)
+            IWebHostEnvironment hostEnvironment)
         {
             _context = context;
             _userManager = userManager;
             _signInManager = signInManager;
             _hostEnvironment = hostEnvironment;
-            _graduationImageComposer = graduationImageComposer;
         }
 
         // 1. Trang Hồ sơ cá nhân (GET)
@@ -71,6 +67,9 @@ namespace WebKhoaHoc.Controllers
                 .ToListAsync();
 
             ViewBag.MyCourses = myCourses;
+            ViewBag.TongChungChi = await _context.ChungChis
+                .AsNoTracking()
+                .CountAsync(certificate => certificate.UserId == user.Id);
             return View(user);
         }
 
@@ -82,8 +81,7 @@ namespace WebKhoaHoc.Controllers
             string hoTen,
             string soDienThoai,
             DateTime? ngaySinh,
-            IFormFile? fileAvatar,
-            bool dongYCongKhaiTotNghiep)
+            IFormFile? fileAvatar)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
@@ -102,7 +100,7 @@ namespace WebKhoaHoc.Controllers
             user.HoTen = hoTen;
             user.PhoneNumber = soDienThoai;
             user.NgaySinh = ngaySinh;
-            user.DongYCongKhaiTotNghiep = dongYCongKhaiTotNghiep;
+            user.DongYCongKhaiTotNghiep = true;
 
             // Xử lý Upload Avatar
             if (avatarUpload != null)
@@ -116,37 +114,6 @@ namespace WebKhoaHoc.Controllers
 
             if (result.Succeeded)
             {
-                if (!dongYCongKhaiTotNghiep)
-                {
-                    var graduationImageUrls = await _context.FacebookPagePosts
-                        .Where(post =>
-                            post.StudentUserId == user.Id &&
-                            post.Type == FacebookPagePostType.StudentGraduated &&
-                            (post.Status == FacebookPagePostStatus.PendingPublish ||
-                             post.Status == FacebookPagePostStatus.Failed) &&
-                            post.AnonymousMessage != null)
-                        .Select(post => post.ImageUrl)
-                        .ToListAsync();
-
-                    await _context.FacebookPagePosts
-                        .Where(post =>
-                            post.StudentUserId == user.Id &&
-                            post.Type == FacebookPagePostType.StudentGraduated &&
-                            (post.Status == FacebookPagePostStatus.PendingPublish ||
-                             post.Status == FacebookPagePostStatus.Failed) &&
-                            post.AnonymousMessage != null)
-                        .ExecuteUpdateAsync(setters => setters
-                            .SetProperty(post => post.Message, post => post.AnonymousMessage!)
-                            .SetProperty(post => post.ImageUrl, (string?)null)
-                            .SetProperty(post => post.StudentUserId, (string?)null)
-                            .SetProperty(post => post.AnonymousMessage, (string?)null));
-
-                    foreach (var imageUrl in graduationImageUrls)
-                    {
-                        await _graduationImageComposer.DeleteAsync(imageUrl);
-                    }
-                }
-
                 // CẬP NHẬT LẠI COOKIE (CLAIMS) ĐỂ HEADER ĐỔI THEO NGAY LẬP TỨC
                 var existingClaims = await _userManager.GetClaimsAsync(user);
                 var oldHoTen = existingClaims.FirstOrDefault(c => c.Type == "HoTen");
@@ -178,6 +145,60 @@ namespace WebKhoaHoc.Controllers
             }
 
             return RedirectToAction("Index");
+        }
+
+        public async Task<IActionResult> BaoLoiCuaToi()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            var reports = await _context.BaoLois
+                .AsNoTracking()
+                .Where(report => report.UserId == user.Id)
+                .OrderByDescending(report => report.NgayCapNhat)
+                .ToListAsync();
+            return View(reports);
+        }
+
+        // 3. Xem toàn bộ chứng nhận của tài khoản
+        public async Task<IActionResult> ChungChiCuaToi(string? q, TrangThaiChungChi? trangThai)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            var query = _context.ChungChis
+                .AsNoTracking()
+                .Include(certificate => certificate.KhoaHoc)
+                .Where(certificate => certificate.UserId == user.Id);
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var keyword = q.Trim().ToLower();
+                query = query.Where(certificate =>
+                    certificate.TenKhoaHoc.ToLower().Contains(keyword) ||
+                    certificate.MaChungChi.ToLower().Contains(keyword));
+            }
+            if (trangThai.HasValue)
+            {
+                query = query.Where(certificate => certificate.TrangThai == trangThai.Value);
+            }
+
+            var certificates = await query
+                .OrderByDescending(certificate => certificate.NgayCap)
+                .ToListAsync();
+
+            ViewBag.Search = q;
+            ViewBag.TrangThai = trangThai;
+            ViewBag.TongChungChi = await _context.ChungChis
+                .AsNoTracking()
+                .CountAsync(certificate => certificate.UserId == user.Id);
+            ViewBag.ChungChiHieuLuc = await _context.ChungChis
+                .AsNoTracking()
+                .CountAsync(certificate =>
+                    certificate.UserId == user.Id &&
+                    certificate.TrangThai == TrangThaiChungChi.HieuLuc);
+
+            return View(certificates);
         }
 
         // 3. Xem danh sách khóa học của tôi

@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Services;
+using WebKhoaHoc.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
 {
@@ -10,10 +12,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     public class ChungChiController : Controller
     {
         private readonly IChungChiService _chungChiService;
+        private readonly AppDbContext _context;
 
-        public ChungChiController(IChungChiService chungChiService)
+        public ChungChiController(IChungChiService chungChiService, AppDbContext context)
         {
             _chungChiService = chungChiService;
+            _context = context;
         }
 
         // GET: /Admin/ChungChi
@@ -30,6 +34,9 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             ViewBag.PageSize = pageSize;
             ViewBag.TotalCount = totalCount;
             ViewBag.TotalPages = (int)Math.Ceiling((double)totalCount / pageSize);
+            ViewBag.TongChungChi = await _context.ChungChis.CountAsync();
+            ViewBag.TongChungChiHieuLuc = await _context.ChungChis
+                .CountAsync(certificate => certificate.TrangThai == TrangThaiChungChi.HieuLuc);
 
             return View(items);
         }

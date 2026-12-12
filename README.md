@@ -159,7 +159,7 @@ cloudflared tunnel --url https://localhost:7058 --no-tls-verify
 $project = '.\WebKhoaHoc\WebKhoaHoc.csproj'
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $bytes = New-Object byte[] 32
-$rng.GetBytes($bytes)
+$rng.GetBytes($chungc
 $rng.Dispose()
 
 $verifyToken = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')

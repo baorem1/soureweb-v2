@@ -3,12 +3,17 @@
     ViewData["Title"] = "Quản lý đánh giá";
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
     bool? daDuyet = ViewBag.DaDuyet;
+    var khoaHocs = ViewBag.KhoaHocs as IEnumerable<WebKhoaHoc.Models.KhoaHoc> ?? Enumerable.Empty<WebKhoaHoc.Models.KhoaHoc>();
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h3 class="fw-bold mb-1">Quản lý đánh giá</h3>
         <p class="text-muted mb-0">Ẩn đánh giá không phù hợp hoặc xóa nội dung spam.</p>
+        <div class="d-flex gap-2 mt-2">
+            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongDanhGia đánh giá</span>
+            <span class="badge text-bg-success px-3 py-2">Đang hiển thị: @ViewBag.TongDanhGiaHienThi</span>
+        </div>
     </div>
     <div class="btn-group">
         <a asp-action="Index" class="btn @(daDuyet == null ? "btn-primary" : "btn-outline-primary")">Tất cả</a>
@@ -26,6 +31,44 @@
 }
 
 <div class="card border-0 shadow-sm">
+    <div class="card-body pb-0">
+        <form method="get" class="card border-0 bg-light rounded-3 p-3 mb-3">
+            @if (daDuyet.HasValue)
+            {
+                <input type="hidden" name="daDuyet" value="@daDuyet.Value.ToString().ToLowerInvariant()" />
+            }
+            <div class="row g-2 align-items-end">
+                <div class="col-lg-4">
+                    <label class="form-label small fw-semibold">Tìm đánh giá</label>
+                    <input type="text" name="q" value="@ViewBag.Search" class="form-control" placeholder="Nội dung, học viên, khóa học...">
+                </div>
+                <div class="col-lg-3">
+                    <label class="form-label small fw-semibold">Khóa học</label>
+                    <select name="khoaHocId" class="form-select">
+                        <option value="">Tất cả khóa học</option>
+                        @foreach (var course in khoaHocs)
+                        {
+                            <option value="@course.Id" selected="@(ViewBag.KhoaHocId == course.Id)">@course.TenKhoaHoc</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg-2">
+                    <label class="form-label small fw-semibold">Số sao</label>
+                    <select name="soSao" class="form-select">
+                        <option value="">Tất cả</option>
+                        @for (var stars = 5; stars >= 1; stars--)
+                        {
+                            <option value="@stars" selected="@(ViewBag.SoSao == stars)">@stars sao</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-lg-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill"><i class="fa-solid fa-filter me-1"></i>Lọc</button>
+                    <a href="/Admin/DanhGia" class="btn btn-outline-secondary" title="Đặt lại"><i class="fa-solid fa-rotate-left"></i></a>
+                </div>
+            </div>
+        </form>
+    </div>
     <div class="card-body pb-0">
         @await Html.PartialAsync("_AdminTableSearch", "adminReviewsTable")
     </div>

@@ -9,6 +9,12 @@
     <div>
         <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-file-invoice-dollar text-primary me-2"></i>Quản Lý Hóa Đơn</h3>
         <p class="text-muted mb-0 small">Lịch sử giao dịch của học viên.</p>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongHoaDon hóa đơn</span>
+            <span class="badge text-bg-success px-3 py-2">Đã thanh toán: @ViewBag.TongDaThanhToan</span>
+            <span class="badge text-bg-warning px-3 py-2">Chờ thanh toán: @ViewBag.TongChoThanhToan</span>
+            <span class="badge text-bg-danger px-3 py-2">Đã hủy: @ViewBag.TongDaHuy</span>
+        </div>
     </div>
 </div>
 
@@ -28,6 +34,38 @@
 }
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <form method="get" class="card border-0 bg-light rounded-3 p-3 mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-lg-4">
+                <label class="form-label small fw-semibold">Tìm đơn hàng</label>
+                <input type="text" name="q" value="@ViewBag.Search" class="form-control" placeholder="Mã đơn, tên, email, mã giao dịch...">
+            </div>
+            <div class="col-lg-3">
+                <label class="form-label small fw-semibold">Trạng thái</label>
+                <select name="trangThai" class="form-select">
+                    <option value="">Tất cả</option>
+                    <option value="0" selected="@(ViewBag.TrangThai == TrangThaiDonHang.ChoThanhToan)">Chờ thanh toán</option>
+                    <option value="1" selected="@(ViewBag.TrangThai == TrangThaiDonHang.DaThanhToan)">Đã thanh toán</option>
+                    <option value="2" selected="@(ViewBag.TrangThai == TrangThaiDonHang.DaHuy)">Đã hủy</option>
+                    <option value="3" selected="@(ViewBag.TrangThai == TrangThaiDonHang.ChoAdminDuyet)">Đơn thử chờ duyệt</option>
+                    <option value="4" selected="@(ViewBag.TrangThai == TrangThaiDonHang.DaDuyet)">Đã duyệt thử</option>
+                </select>
+            </div>
+            <div class="col-lg-3">
+                <label class="form-label small fw-semibold">Thanh toán</label>
+                <select name="thanhToan" class="form-select">
+                    <option value="">Tất cả</option>
+                    <option value="VietQR" selected="@(ViewBag.ThanhToan == "VietQR")">VietQR / PayOS</option>
+                    <option value="Chuyển khoản" selected="@(ViewBag.ThanhToan == "Chuyển khoản")">Chuyển khoản</option>
+                    <option value="Miễn phí" selected="@(ViewBag.ThanhToan == "Miễn phí")">Miễn phí</option>
+                </select>
+            </div>
+            <div class="col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill"><i class="fa-solid fa-filter me-1"></i>Lọc</button>
+                <a href="/Admin/HoaDon" class="btn btn-outline-secondary" title="Đặt lại"><i class="fa-solid fa-rotate-left"></i></a>
+            </div>
+        </div>
+    </form>
     @await Html.PartialAsync("_AdminTableSearch", "adminOrdersTable")
     <div class="table-responsive">
         <table id="adminOrdersTable" class="table table-hover align-middle">
@@ -71,6 +109,14 @@
                                 {
                                     <span class="badge bg-success bg-opacity-10 text-success border border-success">Đã thanh toán</span>
                                 }
+                                else if (item.TrangThai == TrangThaiDonHang.ChoAdminDuyet)
+                                {
+                                    <span class="badge bg-info bg-opacity-10 text-info border border-info">Đơn thử chờ duyệt</span>
+                                }
+                                else if (item.TrangThai == TrangThaiDonHang.DaDuyet)
+                                {
+                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary">Đã duyệt thử, chưa thu tiền</span>
+                                }
                                 else if (item.TrangThai == TrangThaiDonHang.ChoThanhToan &&
                                     item.GhiChu?.StartsWith("MoMo đã nhận tiền", StringComparison.Ordinal) == true ||
                                     item.TrangThai == TrangThaiDonHang.ChoThanhToan &&
@@ -89,14 +135,31 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-flex justify-content-end gap-1">
-                                    <!-- Nút Duyệt Đơn (Chỉ hiện khi đơn đang chờ thanh toán) -->
-                                    @if (item.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                                    @if (item.TrangThai == TrangThaiDonHang.ChoThanhToan ||
+                                        item.TrangThai == TrangThaiDonHang.ChoAdminDuyet)
                                     {
-                                        <form action="/Admin/HoaDon/DuyetDonHang" method="post" class="d-inline" onsubmit="return confirm('Bạn đã kiểm tra tài khoản và xác nhận nhận được tiền cho đơn hàng này?');">
+                                        var confirmationMessage = item.TrangThai == TrangThaiDonHang.ChoAdminDuyet
+                                            ? "Đây là đơn thử nghiệm, chưa thu tiền. Duyệt đơn và cấp quyền học?"
+                                            : "Bạn đã kiểm tra tài khoản và xác nhận nhận được tiền cho đơn hàng này?";
+                                        <form action="/Admin/HoaDon/DuyetDonHang" method="post" class="d-inline" onsubmit="return confirm('@confirmationMessage');">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@item.Id" />
                                             <button type="submit" class="btn btn-sm btn-success fw-bold" title="Duyệt đơn và cấp quyền học">
                                                 <i class="fa-solid fa-check me-1"></i> Duyệt
+                                            </button>
+                                        </form>
+                                    }
+
+                                    @if (item.TrangThai == TrangThaiDonHang.ChoThanhToan ||
+                                        item.TrangThai == TrangThaiDonHang.ChoAdminDuyet ||
+                                        item.TrangThai == TrangThaiDonHang.DaDuyet)
+                                    {
+                                        <form action="/Admin/HoaDon/HuyDonHang" method="post" class="d-inline"
+                                              onsubmit="return confirm('Bạn có chắc muốn hủy đơn hàng #@item.Id.ToString("D5")?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger fw-bold" title="Hủy đơn hàng">
+                                                <i class="fa-solid fa-xmark me-1"></i> Hủy
                                             </button>
                                         </form>
                                     }

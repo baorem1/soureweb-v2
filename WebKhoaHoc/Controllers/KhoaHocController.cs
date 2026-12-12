@@ -54,6 +54,24 @@ namespace WebKhoaHoc.Controllers
                 .OrderByDescending(d => d.NgayDanhGia)
                 .ToListAsync();
             ViewBag.DanhGias = danhGias;
+            ViewBag.ReviewCount = danhGias.Count;
+            ViewBag.AverageRating = danhGias.Count == 0
+                ? 0
+                : danhGias.Average(review => review.SoSao);
+            ViewBag.RatingDistribution = Enumerable.Range(1, 5)
+                .Reverse()
+                .ToDictionary(
+                    star => star,
+                    star => danhGias.Count(review => review.SoSao == star));
+            var binhLuans = await _context.BinhLuans
+                .Include(comment => comment.User)
+                .Where(comment =>
+                    comment.KhoaHocId == id &&
+                    comment.DaDuyet)
+                .OrderByDescending(comment => comment.NgayBinhLuan)
+                .ToListAsync();
+            ViewBag.BinhLuans = binhLuans;
+            ViewBag.CommentCount = binhLuans.Count;
 
             // Kiểm tra xem User đã mua khóa học chưa để mở khóa form đánh giá
             bool daMua = false;
@@ -76,7 +94,7 @@ namespace WebKhoaHoc.Controllers
         [HttpPost]
         [Authorize] // Bắt buộc đăng nhập
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> GuiDanhGia(int khoaHocId, int soSao, string noiDung)
+        public async Task<IActionResult> GuiDanhGia(int khoaHocId, int soSao)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return RedirectToAction("Index", "Home");
@@ -84,12 +102,6 @@ namespace WebKhoaHoc.Controllers
             if (soSao < 1 || soSao > 5)
             {
                 TempData["Error"] = "Số sao đánh giá phải từ 1 đến 5.";
-                return RedirectToAction("ChiTiet", new { id = khoaHocId });
-            }
-
-            if (noiDung?.Length > 1000)
-            {
-                TempData["Error"] = "Nội dung đánh giá không được vượt quá 1000 ký tự.";
                 return RedirectToAction("ChiTiet", new { id = khoaHocId });
             }
 
@@ -114,7 +126,7 @@ namespace WebKhoaHoc.Controllers
                 KhoaHocId = khoaHocId,
                 UserId = user.Id,
                 SoSao = soSao,
-                NoiDung = noiDung?.Trim() ?? string.Empty,
+                NoiDung = string.Empty,
                 NgayDanhGia = DateTime.Now,
                 DaDuyet = true
             };
@@ -123,6 +135,65 @@ namespace WebKhoaHoc.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Cảm ơn bạn đã gửi đánh giá! Đánh giá của bạn đã được đăng.";
+            return RedirectToAction("ChiTiet", new { id = khoaHocId });
+        }
+
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> GuiBinhLuan(int khoaHocId, string noiDung, int? parentId)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index", "Home");
+
+            var content = noiDung?.Trim() ?? string.Empty;
+            if (content.Length < 5)
+            {
+                TempData["Error"] = "Bình luận cần ít nhất 5 ký tự.";
+                return RedirectToAction("ChiTiet", new { id = khoaHocId });
+            }
+            if (content.Length > 1000)
+            {
+                TempData["Error"] = "Bình luận không được vượt quá 1000 ký tự.";
+                return RedirectToAction("ChiTiet", new { id = khoaHocId });
+            }
+
+            var daMua = await _context.DangKyKhoaHocs.AnyAsync(
+                enrollment => enrollment.UserId == user.Id &&
+                    enrollment.KhoaHocId == khoaHocId);
+            if (!daMua)
+            {
+                TempData["Error"] = "Bạn phải sở hữu khóa học mới được bình luận!";
+                return RedirectToAction("ChiTiet", new { id = khoaHocId });
+            }
+
+            if (parentId.HasValue)
+            {
+                var parent = await _context.BinhLuans
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(comment =>
+                        comment.Id == parentId.Value &&
+                        comment.KhoaHocId == khoaHocId &&
+                        comment.DaDuyet);
+                if (parent == null)
+                {
+                    TempData["Error"] = "Không tìm thấy câu hỏi cần trả lời.";
+                    return RedirectToAction("ChiTiet", new { id = khoaHocId });
+                }
+            }
+
+            _context.BinhLuans.Add(new BinhLuan
+            {
+                KhoaHocId = khoaHocId,
+                UserId = user.Id,
+                NoiDung = content,
+                ParentId = parentId,
+                NgayBinhLuan = DateTime.Now,
+                DaDuyet = true
+            });
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Đã đăng bình luận. Cảm ơn bạn đã chia sẻ!";
             return RedirectToAction("ChiTiet", new { id = khoaHocId });
         }
     }

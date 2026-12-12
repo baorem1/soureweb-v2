@@ -7,7 +7,7 @@ namespace WebKhoaHoc.Helpers
     public static class UploadFileValidator
     {
         public const long MaxImageSize = 5 * 1024 * 1024;
-        public const long MaxDocumentSize = 20 * 1024 * 1024;
+        public const long MaxDocumentSize = 10 * 1024 * 1024;
         public const long MaxVideoSize = 500 * 1024 * 1024;
 
         public static async Task<ValidatedUpload> ValidateImageAsync(IFormFile file, long maxSize = MaxImageSize)
@@ -53,7 +53,7 @@ namespace WebKhoaHoc.Helpers
             if (file.Length == 0)
                 return ValidatedUpload.Invalid("Vui lòng chọn tệp tài liệu không rỗng.");
             if (file.Length > MaxDocumentSize)
-                return ValidatedUpload.Invalid("Tài liệu vượt quá giới hạn 20 MB.");
+                return ValidatedUpload.Invalid("Mỗi tài liệu chỉ được tối đa 10 MB.");
 
             var bytes = new byte[checked((int)file.Length)];
             try

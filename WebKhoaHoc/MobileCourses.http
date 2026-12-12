@@ -1,0 +1,17 @@
+@baseUrl = https://localhost:7058
+
+### Browse available courses
+GET {{baseUrl}}/api/mobile/courses?page=1&pageSize=20
+Accept: application/json
+
+### Search and filter courses
+GET {{baseUrl}}/api/mobile/courses?search=lap%20trinh&level=0&priceFilter=free&page=1&pageSize=20
+Accept: application/json
+
+### Get a course and its outline (replace 1 with an existing course ID)
+GET {{baseUrl}}/api/mobile/courses/1
+Accept: application/json
+
+### Unknown course should return 404
+GET {{baseUrl}}/api/mobile/courses/999999999
+Accept: application/json

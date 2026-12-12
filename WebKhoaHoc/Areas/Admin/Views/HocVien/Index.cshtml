@@ -1,25 +1,61 @@
-﻿@model IEnumerable<WebKhoaHoc.Models.DangKyKhoaHoc>
+﻿@model IEnumerable<WebKhoaHoc.Models.ViewModels.AdminStudentListViewModel>
 @{
     ViewData["Title"] = "Quản lý Học Viên";
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+    var khoaHocs = ViewBag.KhoaHocs as IEnumerable<WebKhoaHoc.Models.KhoaHoc> ?? Enumerable.Empty<WebKhoaHoc.Models.KhoaHoc>();
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
     <div>
         <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-user-graduate text-primary me-2"></i>Danh Sách Học Viên Đăng Ký</h3>
         <p class="text-muted mb-0 small">Học viên nào đã sở hữu khóa học nào.</p>
+        <div class="d-flex gap-2 mt-2">
+            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongHocVien học viên</span>
+            <span class="badge text-bg-danger px-3 py-2">Đang bị khóa: @ViewBag.TongTaiKhoanBiKhoa</span>
+        </div>
     </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
 </div>
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    <form method="get" class="card border-0 bg-light rounded-3 p-3 mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-lg-5">
+                <label class="form-label small fw-semibold">Tìm học viên</label>
+                <input type="text" name="q" value="@ViewBag.Search" class="form-control" placeholder="Tên, email, tên khóa học...">
+            </div>
+            <div class="col-lg-5">
+                <label class="form-label small fw-semibold">Khóa học</label>
+                <select name="khoaHocId" class="form-select">
+                    <option value="">Tất cả khóa học</option>
+                    @foreach (var course in khoaHocs)
+                    {
+                        <option value="@course.Id" selected="@(ViewBag.KhoaHocId == course.Id)">@course.TenKhoaHoc</option>
+                    }
+                </select>
+            </div>
+            <div class="col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill"><i class="fa-solid fa-filter me-1"></i>Lọc</button>
+                <a href="/Admin/HocVien" class="btn btn-outline-secondary" title="Đặt lại"><i class="fa-solid fa-rotate-left"></i></a>
+            </div>
+        </div>
+    </form>
     @await Html.PartialAsync("_AdminTableSearch", "adminStudentsTable")
     <table id="adminStudentsTable" class="table table-hover align-middle">
         <thead class="table-light">
             <tr>
                 <th>Học Viên</th>
-                <th>Khóa Học</th>
-                <th>Ngày Đăng Ký</th>
-                <th class="text-end">Tiến Độ</th>
+                <th>Khóa Học Đang Học</th>
+                <th>Hoạt Động Gần Nhất</th>
+                <th class="text-center">Tiến Độ Tổng</th>
+                <th class="text-end">Thao Tác</th>
             </tr>
         </thead>
         <tbody>
@@ -29,23 +65,226 @@
                 {
                     <tr data-search-row>
                         <td>
-                            <div class="fw-bold">@item.User?.HoTen</div>
-                            <small class="text-muted">@item.User?.Email</small>
+                                    <div class="fw-bold">
+                                        @item.StudentName
+                                        @if (item.IsVerified)
+                                        {
+                                            <i class="fa-solid fa-circle-check text-primary ms-1" title="Đã xác thực"></i>
+                                        }
+                                        @if (item.IsLocked)
+                                        {
+                                            <span class="badge text-bg-danger ms-1">Đã khóa</span>
+                                        }
+                                    </div>
+                                    <small class="text-muted">@item.Email</small>
                         </td>
-                        <td class="fw-medium text-dark">@item.KhoaHoc?.TenKhoaHoc</td>
-                        <td>@item.NgayDangKy.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>
+                                    <span class="fw-bold text-primary">@item.OwnedCourseCount</span> khóa học
+                                    <div class="small text-muted">@item.CompletedCourseCount khóa đã hoàn thành</div>
+                        </td>
+                        <td>@item.LatestEnrolledAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td style="min-width: 150px;">
+                                    <div class="d-flex justify-content-between small mb-1">
+                                        <span>@item.CompletedLessonCount/@item.TotalLessonCount bài</span>
+                                        <strong>@item.OverallProgressPercent%</strong>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar @(item.OverallProgressPercent == 100 ? "bg-success" : "bg-primary")"
+                                             style="width:@item.OverallProgressPercent%"></div>
+                                    </div>
+                        </td>
                         <td class="text-end">
-                            <a href="/Admin/HocVien/TienDo/@item.KhoaHocId" class="btn btn-sm btn-primary">
-                                <i class="fa-solid fa-chart-line me-1"></i> Xem tiến độ
-                            </a>
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                            onclick="openStudentProfile('@item.UserId')"
+                                    title="Xem hồ sơ học viên">
+                                <i class="fa-solid fa-user"></i>
+                            </button>
                         </td>
                     </tr>
                 }
             }
             else
             {
-                <tr><td colspan="4" class="text-center text-muted py-4">Chưa có học viên nào đăng ký.</td></tr>
+                <tr><td colspan="5" class="text-center text-muted py-4">Chưa có học viên nào đăng ký.</td></tr>
             }
         </tbody>
     </table>
 </div>
+
+<div class="modal fade" id="studentProfileModal" tabindex="-1" aria-labelledby="studentProfileModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header border-0 text-white" style="background: linear-gradient(110deg,#071638,#0d2d62);">
+                <h5 class="modal-title fw-bold" id="studentProfileModalTitle">
+                    <i class="fa-solid fa-user-graduate me-2"></i>Hồ sơ học viên
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="studentProfileLoading" class="text-center text-muted py-5">
+                    <i class="fa-solid fa-spinner fa-spin fs-3"></i>
+                    <div class="mt-2">Đang tải hồ sơ...</div>
+                </div>
+                <div id="studentProfileContent" class="d-none">
+                    <div class="row g-4">
+                        <div class="col-md-4 text-center">
+                            <div id="studentProfileAvatar" class="mx-auto mb-3"></div>
+                            <h5 class="fw-bold mb-1">
+                                <span id="studentProfileName"></span>
+                                <i id="studentProfileVerified" class="fa-solid fa-circle-check text-primary d-none" title="Tài khoản đã xác thực"></i>
+                            </h5>
+                            <span id="studentProfileStatus" class="badge rounded-pill"></span>
+                        </div>
+                        <div class="col-md-8">
+                            <div class="row g-3">
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Email</small>
+                                    <strong id="studentProfileEmail"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Số điện thoại</small>
+                                    <strong id="studentProfilePhone"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Ngày sinh</small>
+                                    <strong id="studentProfileBirthday"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Ngày tạo tài khoản</small>
+                                    <strong id="studentProfileCreated"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Khóa học sở hữu</small>
+                                    <strong id="studentProfileCourseCount"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Bài học đã hoàn thành</small>
+                                    <strong id="studentProfileLessons"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Tổng số đơn hàng</small>
+                                    <strong id="studentProfileOrders"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Chi tiêu đã thanh toán</small>
+                                    <strong id="studentProfileSpent"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Chứng nhận</small>
+                                    <strong id="studentProfileCertificates"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <small class="text-muted d-block">Đánh giá đã gửi</small>
+                                    <strong id="studentProfileReviews"></strong>
+                                </div>
+                            </div>
+                            <hr>
+                            <small class="text-muted fw-bold d-block mb-2">Khóa học đã đăng ký</small>
+                            <div id="studentProfileCourses" class="d-flex flex-column gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 bg-light d-flex flex-wrap gap-2">
+                <form id="studentVerifiedForm" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="userId" id="studentVerifiedUserId">
+                    <button type="submit" id="studentVerifiedButton" class="btn btn-outline-primary fw-bold">
+                        <i class="fa-solid fa-circle-check me-1"></i><span>Cấp tick xanh</span>
+                    </button>
+                </form>
+                <form id="studentLockForm" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="userId" id="studentLockUserId">
+                    <button type="submit" id="studentLockButton" class="btn btn-outline-danger fw-bold">
+                        <i class="fa-solid fa-ban me-1"></i><span>Khóa tài khoản</span>
+                    </button>
+                </form>
+                <button type="button" class="btn btn-secondary ms-auto" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function openStudentProfile(userId) {
+        const modalElement = document.getElementById('studentProfileModal');
+        const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+        document.getElementById('studentProfileLoading').classList.remove('d-none');
+        document.getElementById('studentProfileContent').classList.add('d-none');
+        modal.show();
+
+        try {
+            const response = await fetch('/Admin/HocVien/ChiTiet?userId=' + encodeURIComponent(userId));
+            if (!response.ok) throw new Error('Không thể tải hồ sơ');
+            const data = await response.json();
+
+            const avatar = document.getElementById('studentProfileAvatar');
+            avatar.innerHTML = data.avatar
+                ? `<img src="${data.avatar}" class="rounded-circle object-fit-cover shadow" style="width:120px;height:120px;border:4px solid #fff;" alt="Ảnh đại diện">`
+                : `<div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center shadow mx-auto" style="width:120px;height:120px;font-size:40px;">${(data.name || 'U').charAt(0).toUpperCase()}</div>`;
+
+            document.getElementById('studentProfileName').textContent = data.name || 'Học viên';
+            document.getElementById('studentProfileVerified').classList.toggle('d-none', !data.daXacThuc);
+            document.getElementById('studentProfileEmail').textContent = data.email || 'Chưa có';
+            document.getElementById('studentProfilePhone').textContent = data.phone || 'Chưa có';
+            document.getElementById('studentProfileBirthday').textContent = data.birthday || 'Chưa cập nhật';
+            document.getElementById('studentProfileCreated').textContent = data.createdAt || 'Chưa có';
+            document.getElementById('studentProfileCourseCount').textContent = data.ownedCourseCount + ' khóa';
+            document.getElementById('studentProfileLessons').textContent = data.completedLessons + ' bài';
+            document.getElementById('studentProfileOrders').textContent =
+                data.paidOrders + '/' + data.totalOrders + ' đơn đã thanh toán';
+            document.getElementById('studentProfileSpent').textContent =
+                Number(data.totalSpent).toLocaleString('vi-VN') + ' đ';
+            document.getElementById('studentProfileCertificates').textContent =
+                data.certificateCount + ' chứng nhận';
+            document.getElementById('studentProfileReviews').textContent =
+                data.reviewCount + ' đánh giá';
+
+            const status = document.getElementById('studentProfileStatus');
+            status.className = data.isLocked
+                ? 'badge rounded-pill text-bg-danger'
+                : 'badge rounded-pill text-bg-success';
+            status.textContent = data.isLocked ? 'Đang bị khóa' : 'Đang hoạt động';
+
+            const courses = document.getElementById('studentProfileCourses');
+            courses.innerHTML = data.ownedCourses.length
+                ? data.ownedCourses.map(course =>
+                    `<div class="border rounded-3 px-3 py-2 bg-white">
+                        <div class="d-flex justify-content-between gap-2">
+                            <div class="fw-semibold">${course.courseName}</div>
+                            <strong class="${course.progressPercent === 100 ? 'text-success' : 'text-primary'}">${course.progressPercent}%</strong>
+                        </div>
+                        <small class="text-muted">${course.completedLessons}/${course.totalLessons} bài · Đăng ký: ${course.ngayDangKy}</small>
+                        <div class="progress mt-2" style="height:6px;">
+                            <div class="progress-bar ${course.progressPercent === 100 ? 'bg-success' : 'bg-primary'}"
+                                 style="width:${course.progressPercent}%"></div>
+                        </div>
+                    </div>`).join('')
+                : '<span class="text-muted">Chưa sở hữu khóa học nào.</span>';
+
+            document.getElementById('studentVerifiedUserId').value = data.userId;
+            document.getElementById('studentVerifiedForm').action = data.daXacThuc
+                ? '/Admin/HocVien/CapTickXanh'
+                : '/Admin/HocVien/CapTickXanh';
+            document.getElementById('studentVerifiedButton').querySelector('span').textContent =
+                data.daXacThuc ? 'Gỡ tick xanh' : 'Cấp tick xanh';
+
+            document.getElementById('studentLockUserId').value = data.userId;
+            document.getElementById('studentLockForm').action = data.isLocked
+                ? '/Admin/HocVien/MoKhoaTaiKhoan'
+                : '/Admin/HocVien/KhoaTaiKhoan';
+            document.getElementById('studentLockButton').className = data.isLocked
+                ? 'btn btn-outline-success fw-bold'
+                : 'btn btn-outline-danger fw-bold';
+            document.getElementById('studentLockButton').querySelector('span').textContent =
+                data.isLocked ? 'Mở khóa tài khoản' : 'Khóa tài khoản';
+
+            document.getElementById('studentProfileLoading').classList.add('d-none');
+            document.getElementById('studentProfileContent').classList.remove('d-none');
+        } catch (error) {
+            document.getElementById('studentProfileLoading').innerHTML =
+                '<span class="text-danger">Không thể tải hồ sơ học viên.</span>';
+        }
+    }
+</script>

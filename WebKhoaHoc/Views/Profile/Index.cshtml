@@ -30,7 +30,13 @@
                     }
                 </div>
 
-                <h4 class="fw-bold text-dark mb-1">@Model.HoTen</h4>
+                <h4 class="fw-bold text-dark mb-1">
+                    @Model.HoTen
+                    @if (Model.DaXacThuc)
+                    {
+                        <i class="fa-solid fa-circle-check text-primary ms-1" title="Tài khoản đã xác thực"></i>
+                    }
+                </h4>
 
                 <!-- Hiển thị Cấp Độ -->
                 <div class="mb-4">
@@ -65,14 +71,6 @@
                         <label class="form-label fw-semibold text-muted small">Đổi ảnh đại diện</label>
                         <input type="file" name="fileAvatar" class="form-control" accept="image/jpeg,image/png,image/webp">
                     </div>
-                    <div class="form-check mb-2">
-                        <input asp-for="DongYCongKhaiTotNghiep" class="form-check-input" />
-                        <label asp-for="DongYCongKhaiTotNghiep" class="form-check-label fw-semibold"></label>
-                    </div>
-                    <p class="form-text mb-2">
-                        Nếu bật, tên và ảnh đại diện sẽ được đăng công khai lên fanpage khi bạn hoàn thành khóa học.
-                        Bạn có thể tắt quyền này bất cứ lúc nào; bài đã đăng sẽ không tự động bị gỡ.
-                    </p>
                     <button type="submit" class="btn btn-primary w-100 fw-bold rounded-pill mt-2">Lưu Thay Đổi</button>
                 </form>
             </div>
@@ -92,9 +90,13 @@
                         <h3 class="fw-black text-success mb-0">@(ViewBag.MyCourses?.Count ?? 0)</h3>
                         <small class="text-muted fw-semibold">Khóa Học Sở Hữu</small>
                     </div>
-                    <div class="flex-fill">
+                    <div class="flex-fill border-end">
                         <h3 class="fw-black text-warning mb-0">@ViewBag.CapDo</h3>
                         <small class="text-muted fw-semibold">Cấp Độ Hiện Tại</small>
+                    </div>
+                    <div class="flex-fill">
+                        <h3 class="fw-black text-danger mb-0">@ViewBag.TongChungChi</h3>
+                        <small class="text-muted fw-semibold">Chứng Nhận</small>
                     </div>
                 </div>
 

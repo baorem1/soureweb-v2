@@ -16,7 +16,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             _context = context;
         }
 
-        public async Task<IActionResult> Index(bool? daDuyet)
+        public async Task<IActionResult> Index(bool? daDuyet, string? q, int? khoaHocId, int? soSao)
         {
             var query = _context.DanhGias
                 .AsNoTracking()
@@ -28,8 +28,30 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             {
                 query = query.Where(review => review.DaDuyet == daDuyet.Value);
             }
+            if (khoaHocId.HasValue)
+                query = query.Where(review => review.KhoaHocId == khoaHocId.Value);
+            if (soSao is >= 1 and <= 5)
+                query = query.Where(review => review.SoSao == soSao.Value);
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var keyword = q.Trim().ToLower();
+                query = query.Where(review =>
+                    (review.NoiDung != null && review.NoiDung.ToLower().Contains(keyword)) ||
+                    review.KhoaHoc.TenKhoaHoc.ToLower().Contains(keyword) ||
+                    review.User.HoTen.ToLower().Contains(keyword) ||
+                    review.User.Email.ToLower().Contains(keyword));
+            }
 
             ViewBag.DaDuyet = daDuyet;
+            ViewBag.Search = q;
+            ViewBag.KhoaHocId = khoaHocId;
+            ViewBag.SoSao = soSao;
+            ViewBag.KhoaHocs = await _context.KhoaHocs
+                .AsNoTracking()
+                .OrderBy(course => course.TenKhoaHoc)
+                .ToListAsync();
+            ViewBag.TongDanhGia = await _context.DanhGias.CountAsync();
+            ViewBag.TongDanhGiaHienThi = await _context.DanhGias.CountAsync(review => review.DaDuyet);
             var reviews = await query
                 .OrderByDescending(review => review.NgayDanhGia)
                 .Take(200)

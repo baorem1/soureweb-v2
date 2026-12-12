@@ -1,3 +1,4 @@
+@inject WebKhoaHoc.Data.AppDbContext VerifiedAccountContext
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -618,6 +619,56 @@
     var hideSiteHeader = ViewData["HideMenu"] != null;
 }
 <body class="d-flex flex-column min-vh-100">
+@{
+    var showVerifiedAccountPopup = false;
+    if (User?.Identity?.IsAuthenticated == true)
+    {
+        var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrEmpty(currentUserId))
+        {
+            var verifiedAccountUser = VerifiedAccountContext.ApplicationUsers
+                .FirstOrDefault(user => user.Id == currentUserId);
+            if (verifiedAccountUser?.ThongBaoTickXanhChuaDoc == true &&
+                verifiedAccountUser.DaXacThuc)
+            {
+                showVerifiedAccountPopup = true;
+                verifiedAccountUser.ThongBaoTickXanhChuaDoc = false;
+                VerifiedAccountContext.SaveChanges();
+            }
+        }
+    }
+}
+@if (showVerifiedAccountPopup)
+{
+    <div class="modal fade" id="verifiedAccountModal" tabindex="-1"
+         aria-labelledby="verifiedAccountModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 rounded-4 shadow-lg text-center">
+                <div class="modal-body p-4 p-md-5">
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center mb-3"
+                         style="width:92px;height:92px;">
+                        <i class="fa-solid fa-circle-check fs-1"></i>
+                    </div>
+                    <h4 class="fw-bold mb-2" id="verifiedAccountModalTitle">Bạn đã được cấp tick xanh!</h4>
+                    <p class="text-muted mb-4">
+                        Tài khoản của bạn đã được Quản trị viên xác thực. Tick xanh sẽ hiển thị bên cạnh tên trên toàn website.
+                    </p>
+                    <button type="button" class="btn btn-primary rounded-pill fw-bold px-5"
+                            data-bs-dismiss="modal">
+                        Tuyệt vời
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            bootstrap.Modal.getOrCreateInstance(
+                document.getElementById('verifiedAccountModal')
+            ).show();
+        });
+    </script>
+}
 
     @if (!hideSiteHeader)
     {
@@ -777,9 +828,11 @@
                                     <!-- Tìm đến đoạn này trong _Layout.cshtml -->
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile"><i class="fa-regular fa-id-badge fa-fw me-2 text-secondary"></i> Hồ sơ cá nhân</a></li>
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/KhoaHocCuaToi"><i class="fa-solid fa-route fa-fw me-2 text-success"></i> Lộ trình &amp; tiến độ học tập</a></li>
+                                    <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/ChungChiCuaToi"><i class="fa-solid fa-award fa-fw me-2 text-warning"></i> Chứng nhận của tôi</a></li>
 
                                     <!-- THÊM DÒNG NÀY VÀO -->
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/LichSuDonHang"><i class="fa-solid fa-receipt fa-fw me-2 text-warning"></i> Lịch sử đơn hàng</a></li>
+                                    <li><a class="dropdown-item py-2 text-dark rounded-2" href="/Profile/BaoLoiCuaToi"><i class="fa-solid fa-bug fa-fw me-2 text-danger"></i> Báo lỗi của tôi</a></li>
                                     <li><a class="dropdown-item py-2 text-dark rounded-2" href="/ChungChi/XacThuc"><i class="fa-solid fa-certificate fa-fw me-2 text-info"></i> Tra cứu chứng nhận</a></li>
 
                                     <li><hr class="dropdown-divider opacity-25"></li>
@@ -879,6 +932,11 @@
                 <button onclick="toggleChat(); toggleSupportMenu(false);" class="support-option border-0" type="button">
                     <i class="fa-solid fa-robot text-warning"></i> Chat với trợ lý AI
                 </button>
+                <button type="button" class="support-option border-0"
+                        data-bs-toggle="modal" data-bs-target="#bugReportModal"
+                        onclick="toggleSupportMenu(false);">
+                    <i class="fa-solid fa-bug text-danger"></i> Báo lỗi website
+                </button>
             }
         </div>
         <button onclick="toggleSupportMenu()" class="contact-btn shop-chat-btn shadow border-0 position-relative" title="Liên hệ hỗ trợ" type="button" aria-label="Mở lựa chọn hỗ trợ">
@@ -886,6 +944,60 @@
             <span id="chatNotifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none border border-light" style="font-size: 0.6rem; padding: 4px 6px;">!</span>
         </button>
     </div>
+
+    @if (User.Identity.IsAuthenticated)
+    {
+        <div class="modal fade" id="bugReportModal" tabindex="-1" aria-labelledby="bugReportModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form action="/BaoLoi/Gui" method="post" enctype="multipart/form-data"
+                      class="modal-content border-0 rounded-4 shadow-lg">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="urlTrang" id="bugReportUrl">
+                    <div class="modal-header border-bottom-0 pb-0">
+                        <h5 class="modal-title fw-bold" id="bugReportModalTitle">Báo lỗi</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body pt-2">
+                        <p class="text-muted mb-3">Vui lòng mô tả chi tiết lỗi bạn đang gặp để chúng tôi khắc phục.</p>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Loại vấn đề?</label>
+                            <select name="loaiLoi" class="form-select">
+                                <option value="Gặp vấn đề khi sử dụng">Gặp vấn đề khi sử dụng</option>
+                                <option value="Lỗi thanh toán">Lỗi thanh toán</option>
+                                <option value="Lỗi video hoặc tài liệu">Lỗi video hoặc tài liệu</option>
+                                <option value="Lỗi giao diện">Lỗi giao diện</option>
+                                <option value="Tài khoản hoặc đăng nhập">Tài khoản hoặc đăng nhập</option>
+                                <option value="Góp ý cải thiện">Góp ý cải thiện</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Tải ảnh lỗi lên</label>
+                            <input type="file" name="anhDinhKem" id="bugReportImage"
+                                   class="form-control" accept="image/jpeg,image/png,image/webp">
+                            <small class="text-muted">JPEG, PNG hoặc WebP, tối đa 5 MB.</small>
+                        </div>
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between">
+                                <label class="form-label fw-semibold">Mô tả lỗi</label>
+                                <small class="text-muted"><span id="bugReportCharCount">0</span>/2000</small>
+                            </div>
+                            <textarea name="moTa" id="bugReportDescription" class="form-control" rows="5"
+                                      minlength="10" maxlength="2000" required
+                                      placeholder="Ví dụ: Trang khóa học ID 8 không hiển thị nội dung; các bước đã thực hiện; kết quả mong muốn..."></textarea>
+                        </div>
+                        <div class="alert alert-light border small mb-0">
+                            <i class="fa-solid fa-circle-info text-primary me-1"></i>
+                            Đường dẫn màn hình hiện tại sẽ được gửi kèm để hỗ trợ kiểm tra.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-primary fw-bold px-4">Gửi báo lỗi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
 
     @if (User.Identity.IsAuthenticated)
     {
@@ -1202,6 +1314,22 @@
     <!-- Script xử lý Chat và Bootstrap -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const bugReportModal = document.getElementById('bugReportModal');
+                if (bugReportModal) {
+                    bugReportModal.addEventListener('shown.bs.modal', function () {
+                        document.getElementById('bugReportUrl').value = window.location.href;
+                    });
+                    const description = document.getElementById('bugReportDescription');
+                    const counter = document.getElementById('bugReportCharCount');
+                    if (description && counter) {
+                        description.addEventListener('input', function () {
+                            counter.textContent = description.value.length;
+                        });
+                    }
+                }
+            });
+
             let chatOpen = false;
             let chatBody = document.getElementById('chatBody');
             let supportConversationId = null;

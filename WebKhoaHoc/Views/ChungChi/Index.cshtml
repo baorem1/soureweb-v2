@@ -4,6 +4,7 @@
     Layout = null;
     ViewData["Title"] = "Chứng nhận hoàn thành khóa học";
     bool daThuHoi = Model.TrangThai == WebKhoaHoc.Models.TrangThaiChungChi.ThuHoi;
+    var backUrl = ViewBag.BackUrl as string ?? "/Profile/KhoaHocCuaToi";
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -96,7 +97,7 @@
     }
   </div>
   <div class="toolbar-actions">
-    <a href="/Profile/KhoaHocCuaToi" class="btn-secondary">Quay lại</a>
+    <a href="@backUrl" class="btn-secondary">Quay lại</a>
     <a href="/ChungChi/XacThuc?ma=@Model.MaChungChi" target="_blank" class="btn-outline">Tra cứu xác thực</a>
     <button type="button" onclick="window.print()">In / Lưu PDF</button>
   </div>

@@ -1,15 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:khoa_hoc_mobile/app.dart';
 import 'package:khoa_hoc_mobile/features/auth/data/models/mobile_login_request.dart';
 import 'package:khoa_hoc_mobile/features/auth/data/models/mobile_login_response.dart';
 import 'package:khoa_hoc_mobile/features/auth/data/services/auth_api_service.dart';
 import 'package:khoa_hoc_mobile/features/auth/presentation/pages/auth_page.dart';
+import 'package:khoa_hoc_mobile/features/courses/data/models/course_catalog.dart';
+import 'package:khoa_hoc_mobile/features/courses/data/models/course_category.dart';
+import 'package:khoa_hoc_mobile/features/courses/data/models/course_detail.dart';
+import 'package:khoa_hoc_mobile/features/courses/data/models/mobile_course.dart';
+import 'package:khoa_hoc_mobile/features/courses/data/services/course_api_service.dart';
+import 'package:khoa_hoc_mobile/features/courses/presentation/pages/course_explore_page.dart';
+import 'package:khoa_hoc_mobile/features/home/presentation/pages/home_page.dart';
+import 'package:khoa_hoc_mobile/features/orders/data/models/mobile_order.dart';
+import 'package:khoa_hoc_mobile/features/orders/data/services/order_api_service.dart';
+import 'package:khoa_hoc_mobile/features/orders/presentation/pages/course_checkout_page.dart';
+import 'package:khoa_hoc_mobile/features/orders/presentation/pages/order_history_page.dart';
+import 'package:khoa_hoc_mobile/features/profile/data/models/mobile_profile.dart';
+import 'package:khoa_hoc_mobile/features/profile/data/services/profile_api_service.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('shows login form by default', (WidgetTester tester) async {
     await tester.pumpWidget(const KhoaHocMobileApp());
+    await tester.pumpAndSettle();
 
     expect(find.text('SpaceX-VN Academy'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
@@ -19,6 +38,7 @@ void main() {
 
   testWidgets('switches to registration form', (WidgetTester tester) async {
     await tester.pumpWidget(const KhoaHocMobileApp());
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('register-tab')));
     await tester.pumpAndSettle();
@@ -31,6 +51,7 @@ void main() {
 
   testWidgets('validates required login fields', (WidgetTester tester) async {
     await tester.pumpWidget(const KhoaHocMobileApp());
+    await tester.pumpAndSettle();
 
     final loginButton = find.text('Đăng nhập').last;
     await tester.ensureVisible(loginButton);
@@ -62,6 +83,55 @@ void main() {
     expect(apiService.receivedEmail, 'student@test.com');
     expect(apiService.receivedPassword, 'password123');
     expect(find.text('Xin chào, Test Learner 👋'), findsOneWidget);
+  });
+
+  testWidgets('opens the home page after successful Google login', (
+    WidgetTester tester,
+  ) async {
+    final apiService = _FakeAuthApiService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AuthPage(
+          authApiService: apiService,
+          googleIdTokenProvider: () async => 'google-id-token',
+        ),
+      ),
+    );
+
+    final googleLoginButton = find.byKey(const ValueKey('google-login'));
+    await tester.ensureVisible(googleLoginButton);
+    await tester.tap(googleLoginButton);
+    await tester.pumpAndSettle();
+
+    expect(apiService.receivedGoogleIdToken, 'google-id-token');
+    expect(find.text('Xin chào, Test Learner 👋'), findsOneWidget);
+  });
+
+  testWidgets('opens the profile from bottom navigation', (
+    WidgetTester tester,
+  ) async {
+    final profileApiService = _FakeProfileApiService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePage(
+          fullName: 'Test Learner',
+          accessToken: 'test-token',
+          profileApiService: profileApiService,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('home-tab-profile')));
+    await tester.pumpAndSettle();
+
+    expect(profileApiService.requestedToken, 'test-token');
+    expect(find.text('student@test.com'), findsOneWidget);
+    expect(find.text('Học Viên'), findsOneWidget);
+    expect(find.text('Thành tích học tập'), findsOneWidget);
+
+    await tester.tap(find.text('Hồ sơ cá nhân'));
+    await tester.pumpAndSettle();
+    expect(find.text('0901234567'), findsOneWidget);
   });
 
   testWidgets('sends an OTP and submits a password reset', (
@@ -96,11 +166,118 @@ void main() {
     expect(apiService.resetPasswordValue, 'newpass123');
     expect(find.text('Mật khẩu đã được cập nhật.'), findsOneWidget);
   });
+
+  testWidgets('explores a course and opens its detail', (
+    WidgetTester tester,
+  ) async {
+    final apiService = _FakeCourseApiService();
+    await tester.pumpWidget(
+      MaterialApp(home: CourseExplorePage(apiService: apiService)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lập trình căn bản'), findsOneWidget);
+    final courseTitle = find.text('Lập trình căn bản');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    await tester.tap(courseTitle);
+    await tester.pumpAndSettle();
+
+    expect(apiService.requestedCourseId, 42);
+    expect(find.textContaining('Bắt đầu với Dart'), findsOneWidget);
+  });
+
+  testWidgets('combines course category, level, price, and search filters', (
+    WidgetTester tester,
+  ) async {
+    final apiService = _FakeCourseApiService();
+    await tester.pumpWidget(
+      MaterialApp(home: CourseExplorePage(apiService: apiService)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Lập trình'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Bộ lọc'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trung cấp'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Miễn phí'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pumpAndSettle();
+
+    expect(apiService.lastCategoryId, 7);
+    expect(apiService.lastLevel, 1);
+    expect(apiService.lastPriceFilter, 'free');
+
+    await tester.enterText(find.byType(TextField).first, 'Dart nâng cao');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(apiService.lastSearch, 'Dart nâng cao');
+    expect(apiService.lastCategoryId, 7);
+    expect(apiService.lastLevel, 1);
+    expect(apiService.lastPriceFilter, 'free');
+  });
+
+  testWidgets('shows real PayOS payment information', (
+    WidgetTester tester,
+  ) async {
+    final orderApiService = _FakeOrderApiService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CourseCheckoutPage(
+          course: const MobileCourse(
+            id: 42,
+            title: 'Lập trình căn bản',
+            shortDescription: 'Làm quen với lập trình qua Dart.',
+            coverImage: null,
+            categoryName: 'Lập trình',
+            instructorName: 'Nguyễn An',
+            price: 199000,
+            originalPrice: 299000,
+            isFree: false,
+            level: 1,
+            durationMinutes: 120,
+            rating: 4.8,
+            reviewCount: 12,
+            isFeatured: false,
+          ),
+          accessToken: 'test-token',
+          orderApiService: orderApiService,
+        ),
+      ),
+    );
+
+    expect(find.text('VietQR (PayOS)'), findsOneWidget);
+    expect(find.textContaining('Không cấp quyền học'), findsOneWidget);
+    expect(find.text('Thanh toán bằng PayOS'), findsOneWidget);
+  });
+
+  testWidgets('shows manually reviewed orders in order history', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrderHistoryPage(
+          accessToken: 'test-token',
+          apiService: _FakeOrderApiService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Đơn #00123'), findsOneWidget);
+    expect(find.text('Chờ thanh toán'), findsOneWidget);
+    expect(find.text('VietQR (PayOS)'), findsOneWidget);
+  });
 }
 
 class _FakeAuthApiService extends AuthApiService {
   String? receivedEmail;
   String? receivedPassword;
+  String? receivedGoogleIdToken;
   String? requestedResetEmail;
   String? resetEmail;
   String? resetCode;
@@ -112,6 +289,17 @@ class _FakeAuthApiService extends AuthApiService {
     receivedPassword = credentials.password;
     return MobileLoginResponse(
       accessToken: 'test-token',
+      tokenType: 'Bearer',
+      expiresAt: DateTime.utc(2026, 12, 4, 22),
+      fullName: 'Test Learner',
+    );
+  }
+
+  @override
+  Future<MobileLoginResponse> loginWithGoogleIdToken(String idToken) async {
+    receivedGoogleIdToken = idToken;
+    return MobileLoginResponse(
+      accessToken: 'google-test-token',
       tokenType: 'Bearer',
       expiresAt: DateTime.utc(2026, 12, 4, 22),
       fullName: 'Test Learner',
@@ -135,6 +323,133 @@ class _FakeAuthApiService extends AuthApiService {
     resetPasswordValue = newPassword;
     return 'Mật khẩu đã được cập nhật.';
   }
+
+  @override
+  void close() {}
+}
+
+class _FakeCourseApiService extends CourseApiService {
+  final course = const MobileCourse(
+    id: 42,
+    title: 'Lập trình căn bản',
+    shortDescription: 'Làm quen với lập trình qua Dart.',
+    coverImage: null,
+    categoryName: 'Lập trình',
+    instructorName: 'Nguyễn An',
+    price: 0,
+    originalPrice: 0,
+    isFree: true,
+    level: 1,
+    durationMinutes: 120,
+    rating: 4.8,
+    reviewCount: 12,
+    isFeatured: false,
+  );
+
+  int? requestedCourseId;
+  String? lastSearch;
+  int? lastCategoryId;
+  int? lastLevel;
+  String? lastPriceFilter;
+
+  @override
+  Future<CourseCatalog> getCatalog({
+    String? search,
+    int? categoryId,
+    int? level,
+    String? priceFilter,
+    int page = 1,
+  }) async {
+    lastSearch = search;
+    lastCategoryId = categoryId;
+    lastLevel = level;
+    lastPriceFilter = priceFilter;
+    return CourseCatalog(
+      courses: [course],
+      categories: const [
+        CourseCategory(id: 7, name: 'Lập trình', courseCount: 1),
+      ],
+      page: page,
+      pageSize: 20,
+      totalCount: 1,
+    );
+  }
+
+  @override
+  Future<CourseDetail> getCourse(int id) async {
+    requestedCourseId = id;
+    return CourseDetail(
+      course: course,
+      description: 'Khóa học dành cho người mới bắt đầu.',
+      chapters: const [
+        CourseChapter(
+          title: 'Bắt đầu với Dart',
+          lessonTitles: ['Cài đặt môi trường', 'Biến và kiểu dữ liệu'],
+        ),
+      ],
+    );
+  }
+
+  @override
+  void close() {}
+}
+
+class _FakeProfileApiService extends ProfileApiService {
+  String? requestedToken;
+
+  @override
+  Future<MobileProfile> getMyProfile(String accessToken) async {
+    requestedToken = accessToken;
+    return const MobileProfile(
+      fullName: 'Test Learner',
+      email: 'student@test.com',
+      phoneNumber: '0901234567',
+      avatarUrl: null,
+      birthDate: '2000-01-02',
+      roleName: 'Học Viên',
+      completedLessons: 7,
+      ownedCourses: 2,
+      level: 2,
+      levelName: 'Tân Binh',
+      levelProgress: 40,
+    );
+  }
+
+  @override
+  void close() {}
+}
+
+class _FakeOrderApiService extends OrderApiService {
+  int? createdCourseId;
+
+  final order = MobileOrder(
+    id: 123,
+    orderedAt: DateTime(2026, 12, 9, 15),
+    totalAmount: 199000,
+    statusCode: 'pendingPayment',
+    statusLabel: 'Chờ thanh toán',
+    paymentMethod: 'VietQR (PayOS)',
+    note: 'Thanh toán PayOS',
+    items: const [
+      MobileOrderItem(
+        courseId: 42,
+        courseTitle: 'Lập trình căn bản',
+        unitPrice: 199000,
+      ),
+    ],
+  );
+
+  @override
+  Future<MobileOrder> createPendingOrder({
+    required String accessToken,
+    required int courseId,
+  }) async {
+    createdCourseId = courseId;
+    return order;
+  }
+
+  @override
+  Future<List<MobileOrder>> getMyOrders(String accessToken) async => [order];
 
   @override
   void close() {}

@@ -23,14 +23,39 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         }
 
         // 1. Hiển thị danh sách hóa đơn
-        public IActionResult Index()
+        public IActionResult Index(string? q, TrangThaiDonHang? trangThai, string? thanhToan)
         {
-            var donHangs = _context.DonHangs
+            var query = _context.DonHangs
                 .Include(d => d.User)
                 .Include(d => d.ChiTiets)
                     .ThenInclude(ct => ct.KhoaHoc)
-                .OrderByDescending(d => d.NgayDat)
-                .ToList();
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var keyword = q.Trim().ToLower();
+                query = query.Where(d =>
+                    d.Id.ToString().Contains(keyword) ||
+                    (d.HoTenNguoiNhan != null && d.HoTenNguoiNhan.ToLower().Contains(keyword)) ||
+                    (d.EmailNguoiNhan != null && d.EmailNguoiNhan.ToLower().Contains(keyword)) ||
+                    d.MaGiaoDich.ToLower().Contains(keyword));
+            }
+            if (trangThai.HasValue)
+                query = query.Where(d => d.TrangThai == trangThai.Value);
+            if (!string.IsNullOrWhiteSpace(thanhToan))
+                query = query.Where(d => d.PhuongThucThanhToan.ToLower().Contains(thanhToan.Trim().ToLower()));
+
+            var donHangs = query.OrderByDescending(d => d.NgayDat).ToList();
+            ViewBag.Search = q;
+            ViewBag.TrangThai = trangThai;
+            ViewBag.ThanhToan = thanhToan;
+            ViewBag.TongHoaDon = _context.DonHangs.Count();
+            ViewBag.TongDaThanhToan = _context.DonHangs
+                .Count(order => order.TrangThai == TrangThaiDonHang.DaThanhToan);
+            ViewBag.TongChoThanhToan = _context.DonHangs
+                .Count(order => order.TrangThai == TrangThaiDonHang.ChoThanhToan);
+            ViewBag.TongDaHuy = _context.DonHangs
+                .Count(order => order.TrangThai == TrangThaiDonHang.DaHuy);
 
             return View(donHangs);
         }
@@ -56,6 +81,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public async Task<IActionResult> DuyetDonHang(int id)
         {
             string? redemptionConflict = null;
+            var isTemporaryOrder = false;
             await using (var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
             {
                 var donHang = await _context.DonHangs
@@ -63,16 +89,26 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     .Include(d => d.ChiTiets)
                     .FirstOrDefaultAsync(d => d.Id == id);
 
-                if (donHang == null || donHang.TrangThai != TrangThaiDonHang.ChoThanhToan)
+                if (donHang == null ||
+                    donHang.TrangThai is not (
+                        TrangThaiDonHang.ChoThanhToan or
+                        TrangThaiDonHang.ChoAdminDuyet))
                 {
                     TempData["Error"] = "Đơn hàng không hợp lệ hoặc đã được duyệt trước đó!";
                     return RedirectToAction("Index");
                 }
 
+                isTemporaryOrder =
+                    donHang.TrangThai == TrangThaiDonHang.ChoAdminDuyet;
                 var ngayThanhToan = DateTime.Now;
-                var claimed = await _context.DonHangs
-                    .Where(order => order.Id == id && order.TrangThai == TrangThaiDonHang.ChoThanhToan)
-                    .ExecuteUpdateAsync(setters => setters
+                var orderToApprove = _context.DonHangs
+                    .Where(order =>
+                        order.Id == id &&
+                        order.TrangThai == donHang.TrangThai);
+                var claimed = isTemporaryOrder
+                    ? await orderToApprove.ExecuteUpdateAsync(setters => setters
+                        .SetProperty(order => order.TrangThai, TrangThaiDonHang.DaDuyet))
+                    : await orderToApprove.ExecuteUpdateAsync(setters => setters
                         .SetProperty(order => order.TrangThai, TrangThaiDonHang.DaThanhToan)
                         .SetProperty(order => order.NgayThanhToan, ngayThanhToan));
                 if (claimed == 0)
@@ -117,16 +153,63 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
-                    TempData["Success"] = "Đã duyệt đơn hàng, trừ lượt mã giảm giá và cấp quyền học thành công!";
+                    TempData["Success"] = isTemporaryOrder
+                        ? "Đã duyệt đơn thử nghiệm và cấp quyền học; đơn không được ghi nhận doanh thu."
+                        : "Đã duyệt đơn hàng, trừ lượt mã giảm giá và cấp quyền học thành công!";
                     return RedirectToAction("Index");
                 }
             }
 
-            var note = $"Chuyển khoản đã nhận tiền nhưng {redemptionConflict}; cần admin xử lý thủ công.";
+            var note = isTemporaryOrder
+                ? $"Đơn thử nghiệm cần xử lý thủ công vì {redemptionConflict}."
+                : $"Chuyển khoản đã nhận tiền nhưng {redemptionConflict}; cần admin xử lý thủ công.";
+            var pendingStatus = isTemporaryOrder
+                ? TrangThaiDonHang.ChoAdminDuyet
+                : TrangThaiDonHang.ChoThanhToan;
             await _context.DonHangs
-                .Where(order => order.Id == id && order.TrangThai == TrangThaiDonHang.ChoThanhToan)
+                .Where(order => order.Id == id && order.TrangThai == pendingStatus)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.GhiChu, note));
             TempData["Error"] = $"Đơn hàng chưa thể duyệt vì {redemptionConflict}. Đã đánh dấu để xử lý thủ công.";
+            return RedirectToAction("Index");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> HuyDonHang(int id)
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+            var donHang = await _context.DonHangs
+                .FirstOrDefaultAsync(order => order.Id == id);
+
+            if (donHang == null)
+            {
+                TempData["Error"] = "Không tìm thấy đơn hàng.";
+                return RedirectToAction("Index");
+            }
+
+            if (donHang.TrangThai is not (
+                TrangThaiDonHang.ChoThanhToan or
+                TrangThaiDonHang.ChoAdminDuyet or
+                TrangThaiDonHang.DaDuyet))
+            {
+                TempData["Error"] = "Chỉ có thể hủy đơn chưa thanh toán hoặc chưa hoàn tất.";
+                return RedirectToAction("Index");
+            }
+
+            if (donHang.TrangThai == TrangThaiDonHang.DaDuyet)
+            {
+                var enrollments = await _context.DangKyKhoaHocs
+                    .Where(registration => registration.DonHangId == donHang.Id)
+                    .ToListAsync();
+                _context.DangKyKhoaHocs.RemoveRange(enrollments);
+            }
+
+            donHang.TrangThai = TrangThaiDonHang.DaHuy;
+            donHang.GhiChu = "Admin đã hủy đơn hàng.";
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            TempData["Success"] = $"Đã hủy đơn hàng #{id:D5}.";
             return RedirectToAction("Index");
         }
     }

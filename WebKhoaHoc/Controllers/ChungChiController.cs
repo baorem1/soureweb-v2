@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Services;
@@ -25,10 +26,38 @@ namespace WebKhoaHoc.Controllers
 
         // GET: /ChungChi/Index?khoaHocId=5 hoặc /ChungChi/Index/5 (chỉ học viên sở hữu hoặc Admin)
         [Authorize]
-        public async Task<IActionResult> Index(int? khoaHocId, int? id)
+        public async Task<IActionResult> Index(int? khoaHocId, int? id, int? certificateId)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Challenge();
+
+            if (certificateId.HasValue)
+            {
+                var certificate = await _context.ChungChis
+                    .FirstOrDefaultAsync(item => item.Id == certificateId.Value);
+                if (certificate == null)
+                {
+                    return NotFound();
+                }
+
+                if (!User.IsInRole("Admin") && certificate.UserId != user.Id)
+                {
+                    return Forbid();
+                }
+
+                ViewBag.BackUrl = User.IsInRole("Admin")
+                    ? "/Admin/ChungChi"
+                    : "/Profile/ChungChiCuaToi";
+                return View(new ChungChiViewModel
+                {
+                    TenHocVien = certificate.TenHocVien,
+                    TenKhoaHoc = certificate.TenKhoaHoc,
+                    NgayHoanThanh = certificate.NgayHoanThanh,
+                    MaChungChi = certificate.MaChungChi,
+                    TrangThai = certificate.TrangThai,
+                    LyDoThuHoi = certificate.LyDoThuHoi
+                });
+            }
 
             int targetKhoaHocId = khoaHocId ?? id ?? 0;
             if (targetKhoaHocId <= 0)

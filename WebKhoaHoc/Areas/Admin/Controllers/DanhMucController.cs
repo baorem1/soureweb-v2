@@ -20,6 +20,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public IActionResult Index()
         {
             var danhMucs = _context.DanhMucs.ToList();
+            ViewBag.TongDanhMuc = danhMucs.Count;
+            ViewBag.TongDanhMucHienThi = danhMucs.Count(item => item.HienThi);
             return View(danhMucs);
         }
 

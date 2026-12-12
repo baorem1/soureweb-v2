@@ -10,12 +10,14 @@ namespace WebKhoaHoc.Data
 
         // Khai báo toàn bộ các bảng (DbSet)
         public DbSet<ApplicationUser> ApplicationUsers { get; set; }
+        public DbSet<BaoLoi> BaoLois { get; set; }
         public DbSet<BaiHoc> BaiHocs { get; set; }
         public DbSet<CauHinhKenh> CauHinhKenhs { get; set; }
         public DbSet<ChungChi> ChungChis { get; set; }
         public DbSet<ChuongHoc> ChuongHocs { get; set; }
         public DbSet<DangKyKhoaHoc> DangKyKhoaHocs { get; set; }
         public DbSet<DanhGia> DanhGias { get; set; }
+        public DbSet<BinhLuan> BinhLuans { get; set; }
         public DbSet<DanhMuc> DanhMucs { get; set; }
         public DbSet<DonHang> DonHangs { get; set; }
         public DbSet<ChiTietDonHang> ChiTietDonHangs { get; set; }

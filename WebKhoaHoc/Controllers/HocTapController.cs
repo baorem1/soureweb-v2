@@ -125,9 +125,6 @@ namespace WebKhoaHoc.Controllers
 
             var baiHoc = await _context.BaiHocs
                 .Include(b => b.ChuongHoc)
-                .ThenInclude(c => c.BaiHocs)
-                .Include(b => b.ChuongHoc)
-                .ThenInclude(c => c.KhoaHoc)
                 .FirstOrDefaultAsync(b => b.Id == baiHocId);
             if (baiHoc == null || string.IsNullOrWhiteSpace(baiHoc.VideoUrl))
                 return NotFound();
@@ -135,11 +132,13 @@ namespace WebKhoaHoc.Controllers
             var khoaHocId = baiHoc.ChuongHoc.KhoaHocId;
             var daMua = User.IsInRole("Admin") || await _context.DangKyKhoaHocs
                 .AnyAsync(d => d.UserId == user.Id && d.KhoaHocId == khoaHocId);
-            var baiDauTien = baiHoc.ChuongHoc.KhoaHoc?.ChuongHocs
-                .OrderBy(c => c.ThuTu)
-                .SelectMany(c => c.BaiHocs.OrderBy(b => b.ThuTu))
-                .FirstOrDefault();
-            var duocHocThu = baiHoc.HocThu && baiDauTien?.Id == baiHoc.Id;
+            var baiDauTienId = await _context.BaiHocs
+                .Where(b => b.ChuongHoc.KhoaHocId == khoaHocId)
+                .OrderBy(b => b.ChuongHoc.ThuTu)
+                .ThenBy(b => b.ThuTu)
+                .Select(b => (int?)b.Id)
+                .FirstOrDefaultAsync();
+            var duocHocThu = baiHoc.HocThu && baiDauTienId == baiHoc.Id;
 
             if (!daMua && !duocHocThu)
                 return Forbid();
@@ -153,7 +152,7 @@ namespace WebKhoaHoc.Controllers
             }
             else if (baiHoc.VideoUrl.StartsWith("/uploads/khoahoc/videos/", StringComparison.OrdinalIgnoreCase))
             {
-                filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "khoahoc", "videos", Path.GetFileName(baiHoc.VideoUrl));
+                filePath = Path.Combine(_hostEnvironment.WebRootPath, "uploads", "khoahoc", "videos", Path.GetFileName(baiHoc.VideoUrl));
             }
 
             if (filePath == null || !System.IO.File.Exists(filePath))
@@ -165,6 +164,10 @@ namespace WebKhoaHoc.Controllers
                 ".ogv" => "video/ogg",
                 _ => "video/mp4"
             };
+            Response.Headers.CacheControl = "private, no-store";
+            Response.Headers.Pragma = "no-cache";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers["Content-Disposition"] = "inline";
             return PhysicalFile(filePath, contentType, enableRangeProcessing: true);
         }
 

@@ -63,9 +63,20 @@
                             {
                                 foreach (var tl in item.TaiLieus)
                                 {
-                                    <a href="@tl.DuongDan" target="_blank" class="badge bg-info text-dark text-decoration-none me-1 mb-1 d-inline-block">
-                                        <i class="fa-solid fa-paperclip"></i> @tl.TenFile
-                                    </a>
+                                                    <span class="d-inline-flex align-items-center gap-1 me-1 mb-1">
+                                                        <a href="@tl.DuongDan" target="_blank" class="badge bg-info text-dark text-decoration-none">
+                                                            <i class="fa-solid fa-paperclip"></i> @tl.TenFile
+                                                        </a>
+                                                        <form action="/Admin/BaiHoc/DeleteTaiLieu" method="post" class="d-inline"
+                                                              onsubmit="return confirm('Xóa tài liệu này?');">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="id" value="@tl.Id" />
+                                                            <input type="hidden" name="chuongId" value="@item.ChuongHocId" />
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger border-0 p-0 px-1" title="Xóa tài liệu">
+                                                                <i class="fa-solid fa-xmark"></i>
+                                                            </button>
+                                                        </form>
+                                                    </span>
                                 }
                             }
                             else
@@ -162,7 +173,8 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Tài liệu đính kèm</label>
-                    <input type="file" name="fileTaiLieu" class="form-control" accept=".pdf,.docx,.xlsx,.pptx">
+                    <input type="file" name="fileTaiLieus" class="form-control" accept=".pdf,.docx,.xlsx,.pptx" multiple>
+                    <small class="text-muted">Có thể chọn nhiều tài liệu; mỗi tài liệu tối đa 10 MB.</small>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Thời lượng (Phút) (*)</label>
@@ -211,8 +223,9 @@
                     <textarea name="noiDung" id="edit_noidung" class="form-control" rows="2"></textarea>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Thay đổi tài liệu (Để trống nếu giữ nguyên)</label>
-                    <input type="file" name="fileTaiLieuMoi" class="form-control" accept=".pdf,.docx,.xlsx,.pptx">
+                    <label class="form-label fw-bold">Thêm tài liệu (Để trống nếu không thêm)</label>
+                    <input type="file" name="fileTaiLieuMoi" class="form-control" accept=".pdf,.docx,.xlsx,.pptx" multiple>
+                    <small class="text-muted">Có thể chọn nhiều tài liệu; mỗi tài liệu tối đa 10 MB. Tài liệu cũ được giữ lại.</small>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">Thời lượng (Phút) (*)</label>

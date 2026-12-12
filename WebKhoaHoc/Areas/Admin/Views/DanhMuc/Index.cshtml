@@ -11,6 +11,10 @@
             <i class="fa-solid fa-layer-group text-primary me-2"></i>Quản Lý Danh Mục
         </h3>
         <p class="text-muted mb-0 small">Thêm, sửa, xóa các chủ đề chuyên môn.</p>
+        <div class="d-flex gap-2 mt-2">
+            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongDanhMuc danh mục</span>
+            <span class="badge text-bg-success px-3 py-2">Đang hiển thị: @ViewBag.TongDanhMucHienThi</span>
+        </div>
     </div>
     <button class="btn btn-primary fw-bold shadow-sm rounded-3" data-bs-toggle="modal" data-bs-target="#addModal">
         <i class="fa-solid fa-plus me-2"></i>Thêm Chủ Đề Mới

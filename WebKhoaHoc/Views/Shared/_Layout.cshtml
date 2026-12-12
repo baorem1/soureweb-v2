@@ -273,10 +273,10 @@
 
             /* Mega Menu Danh Mục Khóa Học */
             .dropdown-mega .dropdown-menu {
-                width: 700px;
+                width: 560px;
                 max-width: 90vw;
-                border-radius: 12px;
-                box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+                border-radius: 14px;
+                box-shadow: 0 14px 32px rgba(4, 18, 53, 0.14);
                 border: 1px solid #e2e8f0;
                 padding: 0;
                 margin-top: 10px;
@@ -285,15 +285,21 @@
 
             .dropdown-mega .dropdown-item {
                 font-weight: 500;
-                padding: 0.5rem 1rem;
+                padding: 0.65rem 0.75rem;
                 border-radius: 6px;
                 color: #475569;
                 transition: all 0.2s;
-                white-space: normal; /* Cho phép xuống dòng nếu chữ dài */
+                white-space: normal;
             }
 
                 .dropdown-mega .dropdown-item:hover {
                     background-color: #f1f5f9;
+                    color: #2563eb;
+                }
+
+                .dropdown-mega .col-md-4 a:hover {
+                    background: #ffffff;
+                    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
                     color: #2563eb;
                 }
 
@@ -697,75 +703,49 @@
                                 <i class="fa-solid fa-layer-group text-info me-1"></i> Danh Mục
                             </a>
                             <div class="dropdown-menu overflow-hidden">
-                                <div class="row g-0">
-                                    <!-- Cột Chủ đề chính (Lấy 5 danh mục đầu tiên) -->
-                                    <div class="col-md-5 border-end p-4 bg-light bg-opacity-50">
-                                        <div class="category-title">Chủ đề chuyên môn</div>
-                                        <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
-                                            @inject WebKhoaHoc.Data.AppDbContext _context
-                                            @{
-                                                var allDanhMucs = _context.DanhMucs.Where(d => d.HienThi == true).ToList();
-                                                var col1 = allDanhMucs.Take(5).ToList();
-                                                var col2 = allDanhMucs.Skip(5).Take(6).ToList(); // Cột lĩnh vực nổi bật lấy tiếp
-                                            }
-
-                                            @foreach (var dm in col1)
-                                            {
-                                                <li>
-                                                    <a class="dropdown-item rounded-2 px-3 py-2 fw-medium" href="/DanhMuc/ChiTiet/@dm.Id">
-                                                        <i class="fa-solid fa-chevron-right text-muted me-2" style="font-size: 0.7rem;"></i> @dm.TenDanhMuc
-                                                    </a>
-                                                </li>
-                                            }
-
-                                            @if (allDanhMucs.Count > 5)
-                                            {
-                                                <li class="mt-2">
-                                                    <a href="/Home/Index" class="text-decoration-none fw-bold text-primary small ps-3">
-                                                        Xem tất cả danh mục <i class="fa-solid fa-arrow-right ms-1"></i>
-                                                    </a>
-                                                </li>
-                                            }
-                                        </ul>
+                                @inject WebKhoaHoc.Data.AppDbContext _context
+                                @{
+                                    var menuCategories = _context.DanhMucs
+                                        .Where(category => category.HienThi)
+                                        .OrderBy(category => category.TenDanhMuc)
+                                        .Select(category => new
+                                        {
+                                            category.Id,
+                                            category.TenDanhMuc,
+                                            CourseCount = _context.KhoaHocs.Count(course =>
+                                                course.DanhMucId == category.Id && course.TrangThai)
+                                        })
+                                        .ToList();
+                                }
+                                <div class="p-3 p-lg-4">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+                                        <div class="category-title mb-0">Danh mục khóa học</div>
+                                        <span class="badge bg-primary-subtle text-primary rounded-pill">@menuCategories.Count danh mục</span>
                                     </div>
-
-                                    <!-- Cột Lĩnh vực con (Lấy các danh mục tiếp theo) -->
-                                    <div class="col-md-7 p-4">
-                                        <div class="category-title text-dark">Lĩnh vực nổi bật</div>
-                                        <div class="row g-3">
-                                            @if (col2.Any())
+                                    @if (menuCategories.Any())
+                                    {
+                                        <div class="row g-2">
+                                            @foreach (var category in menuCategories)
                                             {
-                                                <div class="col-sm-6">
-                                                    <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
-                                                        @foreach (var dm in col2.Take(3))
-                                                        {
-                                                            <li>
-                                                                <a class="dropdown-item text-muted rounded-2 px-3 py-2 text-wrap" href="/DanhMuc/ChiTiet/@dm.Id" style="font-size: 0.85rem;">
-                                                                    @dm.TenDanhMuc
-                                                                </a>
-                                                            </li>
-                                                        }
-                                                    </ul>
+                                                <div class="col-6">
+                                                    <a class="dropdown-item d-flex align-items-center justify-content-between gap-2 px-3 py-2"
+                                                       href="/DanhMuc/ChiTiet/@category.Id"
+                                                       title="@category.TenDanhMuc">
+                                                        <span class="text-truncate">@category.TenDanhMuc</span>
+                                                        <span class="badge bg-light text-secondary border flex-shrink-0 ms-2">@category.CourseCount</span>
+                                                    </a>
                                                 </div>
-                                                <div class="col-sm-6">
-                                                    <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
-                                                        @foreach (var dm in col2.Skip(3))
-                                                        {
-                                                            <li>
-                                                                <a class="dropdown-item text-muted rounded-2 px-3 py-2 text-wrap" href="/DanhMuc/ChiTiet/@dm.Id" style="font-size: 0.85rem;">
-                                                                    @dm.TenDanhMuc
-                                                                </a>
-                                                            </li>
-                                                        }
-                                                    </ul>
-                                                </div>
-                                            }
-                                            else
-                                            {
-                                                <!-- Nếu ít danh mục quá thì hiện câu thông báo -->
-                                                <div class="col-12 text-muted small fst-italic px-3">Đang cập nhật thêm lĩnh vực...</div>
                                             }
                                         </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="text-muted small py-3">Chưa có danh mục hiển thị.</div>
+                                    }
+                                    <div class="border-top mt-3 pt-3 text-end">
+                                        <a href="/DanhMuc/ChiTiet" class="text-decoration-none fw-bold small">
+                                            Xem tất cả khóa học <i class="fa-solid fa-arrow-right ms-1"></i>
+                                        </a>
                                     </div>
                                 </div>
                             </div>
@@ -1047,50 +1027,50 @@
     }
 
     <!-- ================= FOOTER ================= -->
-    <footer class="site-footer text-light pt-5 pb-3 border-top border-4 mt-auto">
+    <footer class="site-footer text-light pt-4 pb-2 border-top border-3 mt-auto">
         <div class="container">
             <div class="row">
-                <div class="col-md-4 mb-4">
-                    <h5 class="fw-bold text-primary mb-3 d-flex align-items-center">
+                <div class="col-md-4 mb-3">
+                    <h5 class="fw-bold text-primary mb-2 d-flex align-items-center">
                         <i class="fa-solid fa-graduation-cap bg-white text-primary rounded-circle p-2 me-2 shadow-sm fs-5"></i>
                         SPACEX-VN
                     </h5>
-                    <p class="text-white-50 small pe-md-4" style="line-height: 1.8;">
+                    <p class="text-white-50 small pe-md-4 mb-2" style="line-height: 1.6;">
                         Hệ thống học tập trực tuyến hàng đầu, giúp bạn nâng cao kỹ năng và thăng tiến trong sự nghiệp một cách nhanh chóng với sự hỗ trợ của công nghệ AI.
                     </p>
-                    <div class="d-flex gap-3 mt-4">
+                    <div class="d-flex gap-3 mt-2">
                         <a href="https://www.facebook.com/profile.php?id=61595965483664" target="_blank" rel="noopener noreferrer" class="text-light fs-5 footer-link" aria-label="Facebook spaceX-VN"><i class="fa-brands fa-facebook"></i></a>
                         <a href="#" class="text-light fs-5 footer-link"><i class="fa-brands fa-youtube"></i></a>
                         <a href="#" class="text-light fs-5 footer-link"><i class="fa-solid fa-envelope"></i></a>
                     </div>
                 </div>
-                <div class="col-md-2 mb-4">
-                    <h6 class="fw-bold text-white mb-4 text-uppercase">Danh Mục</h6>
-                    <ul class="list-unstyled small" style="line-height: 2;">
+                <div class="col-md-2 mb-3">
+                    <h6 class="fw-bold text-white mb-2 text-uppercase">Danh Mục</h6>
+                    <ul class="list-unstyled small mb-0" style="line-height: 1.8;">
                         <li><a href="#" class="footer-link">Lập trình Web</a></li>
                         <li><a href="#" class="footer-link">Thiết kế đồ họa</a></li>
                         <li><a href="#" class="footer-link">Ngoại ngữ</a></li>
                     </ul>
                 </div>
-                <div class="col-md-3 mb-4">
-                    <h6 class="fw-bold text-white mb-4 text-uppercase">Hỗ Trợ Học Viên</h6>
-                    <ul class="list-unstyled small" style="line-height: 2;">
+                <div class="col-md-3 mb-3">
+                    <h6 class="fw-bold text-white mb-2 text-uppercase">Hỗ Trợ Học Viên</h6>
+                    <ul class="list-unstyled small mb-0" style="line-height: 1.8;">
                         <li><a href="/ChungChi/XacThuc" class="footer-link">Tra cứu chứng nhận</a></li>
                         <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="dang-ky-hoc" class="footer-link">Hướng dẫn đăng ký học</a></li>
                         <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="hoan-tien" class="footer-link">Chính sách hoàn tiền</a></li>
                         <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="dieu-khoan" class="footer-link">Điều khoản dịch vụ</a></li>
                     </ul>
                 </div>
-                <div class="col-md-3 mb-4">
-                    <h6 class="fw-bold text-white mb-4 text-uppercase">Liên Hệ</h6>
-                    <ul class="list-unstyled small text-white-50" style="line-height: 2;">
+                <div class="col-md-3 mb-3">
+                    <h6 class="fw-bold text-white mb-2 text-uppercase">Liên Hệ</h6>
+                    <ul class="list-unstyled small text-white-50 mb-0" style="line-height: 1.8;">
                         <li><i class="fa-solid fa-location-dot me-2 text-primary"></i> ĐH Công nghệ TP.HCM (HUTECH)</li>
                         <li><i class="fa-solid fa-phone me-2 text-primary"></i> Zalo Support: 0362.923.085</li>
                         <li><i class="fa-solid fa-envelope me-2 text-primary"></i> kuri19102005@gmail.com</li>
                     </ul>
                 </div>
             </div>
-            <hr class="border-secondary opacity-50 my-4">
+            <hr class="border-secondary opacity-50 my-2">
             <div class="row align-items-center">
                 <div class="col-md-6 text-center text-md-start small text-white-50 pb-2">
                     &copy; @DateTime.Now.Year spaceX-VN. Tích hợp AI Agent. All rights reserved.<br>Đồ án cơ sở thực hiện bởi: <strong class="text-white">Lý Tiểu Bảo</strong>.

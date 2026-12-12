@@ -3,8 +3,19 @@
     ViewData["Title"] = "Giỏ Hàng";
 }
 
-<div class="container py-5">
-    <h2 class="fw-bold mb-4"><i class="fa-solid fa-cart-shopping text-primary me-2"></i>Giỏ Hàng Của Bạn</h2>
+<div class="container py-4 py-lg-5">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="fa-solid fa-cart-shopping text-primary me-2"></i>Giỏ hàng của bạn</h2>
+            @if (Model != null && Model.Any())
+            {
+                <p class="text-muted mb-0">@Model.Count() khóa học đang chờ thanh toán</p>
+            }
+        </div>
+        <a href="/DanhMuc/ChiTiet" class="btn btn-outline-primary rounded-pill px-3">
+            <i class="fa-solid fa-arrow-left me-1"></i>Tiếp tục mua
+        </a>
+    </div>
 
     @if (TempData["Success"] != null)
     {
@@ -17,41 +28,53 @@
 
     @if (Model != null && Model.Any())
     {
-        <div class="row">
+        <div class="row g-4 align-items-start">
             <div class="col-lg-8">
-                <div class="card border-0 shadow-sm rounded-4 p-4">
+                <div class="card border rounded-4 shadow-sm overflow-hidden">
+                    <div class="card-header bg-white border-bottom px-4 py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h6 class="fw-bold mb-0">Khóa học trong giỏ</h6>
+                            <span class="badge bg-primary-subtle text-primary rounded-pill">@Model.Count() khóa</span>
+                        </div>
+                    </div>
+                    <div class="px-4">
                     @foreach (var item in Model)
                     {
-                        <div class="d-flex align-items-center border-bottom pb-3 mb-3">
+                        <div class="d-flex align-items-center gap-3 border-bottom py-4">
                             <img src="@(string.IsNullOrEmpty(item.KhoaHoc.AnhBia) ? "/images/course-placeholder.svg" : item.KhoaHoc.AnhBia)"
-                                 class="rounded me-3" style="width: 120px; height: 70px; object-fit: cover;">
-                            <div class="flex-grow-1">
-                                <h6 class="fw-bold mb-1">@item.KhoaHoc.TenKhoaHoc</h6>
-                                <div class="text-danger fw-bold">@String.Format("{0:N0}đ", item.KhoaHoc.GiaBan)</div>
+                                 class="rounded-3 flex-shrink-0" style="width: 150px; height: 92px; object-fit: cover;">
+                            <div class="flex-grow-1 min-width-0">
+                                <h5 class="fw-bold mb-2 text-truncate">@item.KhoaHoc.TenKhoaHoc</h5>
+                                <span class="badge bg-light text-secondary border mb-2">Học trọn đời</span>
+                                <div class="text-danger fw-bold fs-5">@String.Format("{0:N0}đ", item.KhoaHoc.GiaBan)</div>
                             </div>
                             <form action="/GioHang/Xoa" method="post">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@item.Id" />
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa">
-                                    <i class="fa-solid fa-trash"></i>
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" style="width:38px;height:38px;" title="Xóa khỏi giỏ">
+                                    <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </form>
                         </div>
                     }
+                    </div>
                 </div>
             </div>
 
             <!-- Cột Thanh Toán -->
             <div class="col-lg-4">
-                <div class="card border-0 shadow-sm rounded-4 p-4 bg-light sticky-top" style="top: 100px;">
-                    <h5 class="fw-bold mb-3">Tóm tắt đơn hàng</h5>
-                    <div class="d-flex justify-content-between mb-3">
+                <div class="card border rounded-4 shadow-sm p-4 sticky-top" style="top: 100px;">
+                    <h5 class="fw-bold mb-4">Tóm tắt đơn hàng</h5>
+                    <div class="d-flex justify-content-between align-items-end mb-4 pb-3 border-bottom">
                         <span class="text-muted">Tổng tiền:</span>
-                        <h4 class="text-danger fw-bold mb-0">@String.Format("{0:N0}đ", Model.Sum(x => x.KhoaHoc.GiaBan))</h4>
+                        <h3 class="text-danger fw-bold mb-0">@String.Format("{0:N0}đ", Model.Sum(x => x.KhoaHoc.GiaBan))</h3>
                     </div>
-                    <a href="/GioHang/ThanhToan" class="btn btn-danger w-100 py-3 fw-bold rounded-3">
+                    <a href="/GioHang/ThanhToan" class="btn btn-danger w-100 py-3 fw-bold rounded-3 shadow-sm">
                         Tiến hành thanh toán <i class="fa-solid fa-arrow-right ms-2"></i>
                     </a>
+                    <div class="text-center text-muted small mt-3">
+                        <i class="fa-solid fa-shield-halved text-success me-1"></i>Thanh toán an toàn
+                    </div>
                 </div>
             </div>
         </div>

@@ -253,6 +253,12 @@ namespace WebKhoaHoc.Controllers
 
         private async Task<HoiThoai> CreateConversation(string? userId, string key)
         {
+            var webChannel = await _context.CauHinhKenhs
+                .AsNoTracking()
+                .FirstOrDefaultAsync(channel =>
+                    channel.Kenh == KenhChat.Web &&
+                    channel.KichHoat);
+            var aiEnabled = webChannel?.BatAI ?? true;
             var conversation = new HoiThoai
             {
                 Kenh = KenhChat.Web,
@@ -260,7 +266,7 @@ namespace WebKhoaHoc.Controllers
                 TenKhach = User.Identity?.IsAuthenticated == true ? User.FindFirst("HoTen")?.Value ?? User.Identity.Name : "Khách web",
                 SoDienThoai = "", // Fix lỗi NULL
                 UserId = userId,
-                AIDangBat = true,
+                AIDangBat = aiEnabled,
                 TrangThai = TrangThaiHoiThoai.DangMo,
                 ThoiGianTao = DateTime.Now,
                 ThoiGianCapNhat = DateTime.Now

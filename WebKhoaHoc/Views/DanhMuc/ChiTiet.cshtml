@@ -104,7 +104,7 @@
         <div class="col-lg-3 mb-4">
 
             <!-- FORM LỌC VÀ TÌM KIẾM -->
-            <form method="get" action="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="filter-card p-4 mb-4">
+            <form method="get" action="@ViewBag.BaseRoute" class="filter-card p-4 mb-4">
                 <div class="filter-title">Tìm kiếm & Lọc</div>
 
                 <!-- Giữ lại trạng thái sắp xếp khi bấm lọc -->
@@ -142,13 +142,16 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm">Áp Dụng Bộ Lọc</button>
-                <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="btn btn-link w-100 text-muted btn-sm mt-2 text-decoration-none">Xóa tất cả bộ lọc</a>
+                <a href="@ViewBag.BaseRoute" class="btn btn-link w-100 text-muted btn-sm mt-2 text-decoration-none">Xóa tất cả bộ lọc</a>
             </form>
 
             <!-- DANH MỤC KHÓA HỌC -->
             <div class="filter-card p-4 mb-4">
                 <div class="filter-title">Danh mục khóa học</div>
                 <div class="d-flex flex-column">
+                    <a href="/DanhMuc/ChiTiet" class="filter-link @(ViewBag.CurrentDanhMucId == null ? "active" : "")">
+                        <i class="fa-solid fa-grid-2 me-1 small"></i> Tất cả danh mục
+                    </a>
                     @if (ViewBag.DanhMucs != null)
                     {
                         foreach (var dm in ViewBag.DanhMucs as List<WebKhoaHoc.Models.DanhMuc>)
@@ -187,13 +190,13 @@
             <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3 flex-wrap gap-2">
                 <div class="d-flex gap-2">
                     <!-- Nối thêm các tham số lọc hiện tại vào link sắp xếp để không bị mất bộ lọc -->
-                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=popular&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
+                    <a href="@ViewBag.BaseRoute?sortOrder=popular&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
                        class="sort-btn @(ViewBag.CurrentSort == null || ViewBag.CurrentSort == "popular" ? "active" : "")">Phổ biến nhất</a>
 
-                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=rating&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
+                    <a href="@ViewBag.BaseRoute?sortOrder=rating&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
                        class="sort-btn @(ViewBag.CurrentSort == "rating" ? "active" : "")">Rating cao nhất</a>
 
-                    <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId?sortOrder=newest&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
+                    <a href="@ViewBag.BaseRoute?sortOrder=newest&searchString=@ViewBag.SearchString&capDo=@ViewBag.CapDo&rating=@ViewBag.Rating"
                        class="sort-btn @(ViewBag.CurrentSort == "newest" ? "active" : "")">Mới nhất</a>
                 </div>
                 <div class="fw-bold text-dark">
@@ -278,7 +281,7 @@
                             <i class="bi bi-search fs-1 mb-3 d-block text-muted"></i>
                             <h5 class="fw-bold">Không tìm thấy khóa học nào!</h5>
                             <p class="mb-0">Thử thay đổi từ khóa hoặc bộ lọc của bạn xem sao nhé.</p>
-                            <a href="/DanhMuc/ChiTiet/@ViewBag.CurrentDanhMucId" class="btn btn-outline-primary mt-3 rounded-pill px-4">Xóa Bộ Lọc</a>
+                            <a href="@ViewBag.BaseRoute" class="btn btn-outline-primary mt-3 rounded-pill px-4">Xóa Bộ Lọc</a>
                         </div>
                     </div>
                 }

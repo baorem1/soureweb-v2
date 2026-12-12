@@ -15,22 +15,26 @@ namespace WebKhoaHoc.Controllers
         }
 
         // GET: /DanhMuc/ChiTiet/5
-        public IActionResult ChiTiet(int id, string? sortOrder, decimal? minPrice, decimal? maxPrice, string? searchString, int? capDo, int? rating)
+        public IActionResult ChiTiet(int? id, string? sortOrder, decimal? minPrice, decimal? maxPrice, string? searchString, int? capDo, int? rating)
         {
-            // Lấy thông tin danh mục hiện tại
-            var danhMuc = _context.DanhMucs.FirstOrDefault(d => d.Id == id);
-            if (danhMuc == null) return NotFound();
-
             // Lấy tất cả danh mục để làm bộ lọc bên trái
             ViewBag.DanhMucs = _context.DanhMucs.Where(d => d.HienThi == true).ToList();
-            ViewBag.CurrentDanhMucId = id;
+            int? currentCategoryId = id.HasValue && id.Value > 0 ? id.Value : null;
+            ViewBag.CurrentDanhMucId = currentCategoryId;
             ViewBag.CurrentSort = sortOrder;
+            ViewBag.BaseRoute = currentCategoryId == null
+                ? "/DanhMuc/ChiTiet"
+                : $"/DanhMuc/ChiTiet/{currentCategoryId}";
 
-            // Truy vấn khóa học thuộc danh mục này
+            // Truy vấn tất cả hoặc theo danh mục
             var query = _context.KhoaHocs
                 .Include(k => k.GiangVien)
                 .Include(k => k.DanhGias.Where(d => d.DaDuyet && d.SoSao >= 1 && d.SoSao <= 5))
-                .Where(k => k.TrangThai == true && k.DanhMucId == id);
+                .Where(k => k.TrangThai == true);
+            if (currentCategoryId.HasValue)
+            {
+                query = query.Where(k => k.DanhMucId == currentCategoryId.Value);
+            }
 
             // 1. Tìm kiếm theo từ khóa (Tên khóa học hoặc Tên giảng viên)
             if (!string.IsNullOrEmpty(searchString))
@@ -82,14 +86,19 @@ namespace WebKhoaHoc.Controllers
                 case "newest":
                     query = query.OrderByDescending(k => k.NgayTao);
                     break;
-                default: // "popular"
-                    query = query.OrderByDescending(k => k.Id);
+                default:
+                    query = query.OrderByDescending(k => k.DangKyKhoaHocs.Count);
                     break;
             }
 
             var khoaHocs = query.ToList();
 
-            ViewBag.TenDanhMuc = danhMuc.TenDanhMuc;
+            ViewBag.TenDanhMuc = !currentCategoryId.HasValue
+                ? "Tất cả khóa học"
+                : _context.DanhMucs
+                    .Where(d => d.Id == currentCategoryId.Value)
+                    .Select(d => d.TenDanhMuc)
+                    .FirstOrDefault() ?? "Danh mục khóa học";
             ViewBag.SoLuongKhoaHoc = khoaHocs.Count;
 
             // Truyền lại các tham số lọc ra View để giữ trạng thái

@@ -91,7 +91,14 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(UploadFileValidator.MaxImageSize + 128 * 1024)]
-        public async Task<IActionResult> Edit(int id, string HoTen, string? Email, string? MoTa, IFormFile? fileAnh)
+        public async Task<IActionResult> Edit(
+            int id,
+            string HoTen,
+            string? Email,
+            string? MoTa,
+            string? SoDienThoai,
+            string? LinkMangXaHoi,
+            IFormFile? fileAnh)
         {
             var imageUpload = fileAnh == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnh);
             if (imageUpload != null && !imageUpload.IsValid)
@@ -106,6 +113,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 gv.HoTen = HoTen;
                 gv.Email = Email ?? string.Empty;
                 gv.MoTa = MoTa ?? string.Empty;
+                gv.SoDienThoai = string.IsNullOrWhiteSpace(SoDienThoai) ? null : SoDienThoai.Trim();
+                gv.LinkMangXaHoi = string.IsNullOrWhiteSpace(LinkMangXaHoi) ? null : LinkMangXaHoi.Trim();
 
                 if (imageUpload != null)
                 {

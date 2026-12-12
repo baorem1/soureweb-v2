@@ -24,6 +24,16 @@ namespace WebKhoaHoc.Models
         [StringLength(100)]
         public string Email { get; set; }
 
+        [Phone]
+        [StringLength(20)]
+        [Display(Name = "Số điện thoại")]
+        public string? SoDienThoai { get; set; }
+
+        [Url]
+        [StringLength(500)]
+        [Display(Name = "Liên kết mạng xã hội")]
+        public string? LinkMangXaHoi { get; set; }
+
         public virtual ICollection<KhoaHoc> KhoaHocs { get; set; }
     }
 }

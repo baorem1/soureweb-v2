@@ -43,6 +43,7 @@
                     <th>Ảnh</th>
                     <th>Họ Tên</th>
                     <th>Email</th>
+                    <th>Số Điện Thoại</th>
                     <th>Giới Thiệu</th>
                     <th class="text-end">Thao Tác</th>
                 </tr>
@@ -68,11 +69,22 @@
                             </td>
                             <td class="fw-medium text-dark">@item.HoTen</td>
                             <td class="text-muted">@item.Email</td>
+                            <td class="text-nowrap">
+                                @if (!string.IsNullOrWhiteSpace(item.SoDienThoai))
+                                {
+                                    <a href="tel:@item.SoDienThoai" class="text-decoration-none">@item.SoDienThoai</a>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Chưa cập nhật</span>
+                                }
+                            </td>
                             <td class="text-muted text-truncate" style="max-width: 200px;">@item.MoTa</td>
                             <td class="text-end">
                                 <button type="button" class="btn btn-sm btn-primary me-1"
                                         data-edit-instructor data-id="@item.Id" data-name="@item.HoTen"
-                                        data-email="@item.Email" data-description="@item.MoTa">
+                                        data-email="@item.Email" data-description="@item.MoTa"
+                                        data-phone="@item.SoDienThoai" data-social="@item.LinkMangXaHoi">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
                                 <button type="button" class="btn btn-sm btn-danger"
@@ -115,6 +127,14 @@
                         <input type="email" class="form-control" name="Email">
                     </div>
                     <div class="mb-3">
+                        <label class="form-label fw-semibold">Số điện thoại</label>
+                        <input type="tel" class="form-control" name="SoDienThoai" placeholder="Ví dụ: 0362 923 085">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Facebook hoặc mạng xã hội</label>
+                        <input type="url" class="form-control" name="LinkMangXaHoi" placeholder="https://facebook.com/ten-trang">
+                    </div>
+                    <div class="mb-3">
                         <label class="form-label fw-semibold">Giới thiệu</label>
                         <textarea class="form-control" name="MoTa" rows="3"></textarea>
                     </div>
@@ -151,6 +171,14 @@
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Email</label>
                         <input type="email" class="form-control" name="Email" id="edit_email">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Số điện thoại</label>
+                        <input type="tel" class="form-control" name="SoDienThoai" id="edit_phone" placeholder="Ví dụ: 0362 923 085">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Facebook hoặc mạng xã hội</label>
+                        <input type="url" class="form-control" name="LinkMangXaHoi" id="edit_social" placeholder="https://facebook.com/ten-trang">
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Giới thiệu</label>
@@ -198,18 +226,22 @@
                 button.dataset.id,
                 button.dataset.name,
                 button.dataset.email,
-                button.dataset.description));
+                button.dataset.description,
+                button.dataset.phone,
+                button.dataset.social));
         });
 
         document.querySelectorAll('[data-delete-instructor]').forEach(button => {
             button.addEventListener('click', () => openDeleteModal(button.dataset.id, button.dataset.name));
         });
 
-        function openEditModal(id, hoten, email, mota) {
+        function openEditModal(id, hoten, email, mota, phone, social) {
             document.getElementById('edit_id').value = id;
             document.getElementById('edit_hoten').value = hoten;
             document.getElementById('edit_email').value = email;
             document.getElementById('edit_mota').value = mota;
+            document.getElementById('edit_phone').value = phone || '';
+            document.getElementById('edit_social').value = social || '';
             var editModal = new bootstrap.Modal(document.getElementById('editModal'));
             editModal.show();
         }

@@ -79,7 +79,14 @@ namespace WebKhoaHoc.Controllers
                     return NotFound();
 
                 var configuredPageId = _configuration["FacebookMessenger:PageId"];
-                var autoReplyEnabled = _configuration.GetValue("FacebookMessenger:EnableAutoReply", true);
+                var facebookChannel = await _context.CauHinhKenhs
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(channel =>
+                        channel.Kenh == KenhChat.Facebook &&
+                        channel.KichHoat,
+                        cancellationToken);
+                var autoReplyEnabled = facebookChannel?.BatAI ??
+                    _configuration.GetValue("FacebookMessenger:EnableAutoReply", true);
                 if (string.IsNullOrWhiteSpace(configuredPageId))
                     return StatusCode(StatusCodes.Status503ServiceUnavailable);
                 if (!webhook.RootElement.TryGetProperty("entry", out var entries) ||

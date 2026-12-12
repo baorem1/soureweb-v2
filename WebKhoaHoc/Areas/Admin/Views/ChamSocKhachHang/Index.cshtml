@@ -1,115 +1,178 @@
 @using WebKhoaHoc.Models
 @model WebKhoaHoc.Models.ViewModels.AdminSupportViewModel
 @{
-    ViewData["Title"] = "CSKH & Hội thoại";
+    ViewData["Title"] = "Chăm sóc khách hàng";
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
     var selected = Model.SelectedConversation;
+    var waitingCount = ViewBag.HoiThoaiCanXuLy as int? ?? 0;
+    var openCount = ViewBag.HoiThoaiDangMo as int? ?? 0;
 }
 
 <style>
-    .support-shell { min-height: calc(100vh - 4rem); }
-    .support-list, .support-chat { border: 0; border-radius: 18px; }
-    .conversation-item { border: 0; border-left: 4px solid transparent; transition: .2s; }
-    .conversation-item:hover, .conversation-item.active { background: #eef4ff; border-left-color: #ffc43b; }
-    .conversation-preview { max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .support-messages { height: 480px; overflow-y: auto; background: #f5f8fd; }
-    .message-bubble { max-width: 76%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; }
-    .message-customer { background: #fff; border: 1px solid #dce5f5; border-bottom-left-radius: 4px; }
+    .support-page { min-height: calc(100vh - 4rem); }
+    .support-toolbar { border: 1px solid #e7edf6; }
+    .support-shell { height: calc(100vh - 240px); min-height: 560px; overflow: hidden; }
+    .support-list { height: 100%; overflow-y: auto; border-right: 1px solid #edf1f7; }
+    .support-chat { min-width: 0; }
+    .conversation-item { border: 0; border-left: 4px solid transparent; transition: .15s; }
+    .conversation-item:hover { background: #f5f8fd; }
+    .conversation-item.active { background: #edf4ff; border-left-color: #0d6efd; }
+    .conversation-preview { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .support-messages { height: calc(100% - 82px - 76px); min-height: 380px; overflow-y: auto; background: #f7f9fc; }
+    .message-bubble { max-width: 72%; padding: 10px 14px; border-radius: 14px; line-height: 1.45; }
+    .message-customer { background: #fff; border: 1px solid #dde6f3; border-bottom-left-radius: 4px; }
     .message-staff { background: #0c2b61; color: #fff; border-bottom-right-radius: 4px; }
-    .message-image { display: block; max-width: min(320px, 100%); max-height: 280px; object-fit: contain; border-radius: 10px; margin-bottom: 8px; }
-    .status-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-    .status-waiting { background: #ffc43b; }
-    .status-open { background: #35b779; }
-    .status-closed { background: #94a3b8; }
-    .empty-support { min-height: 550px; }
+    .message-ai { background: #e9eff8; color: #16345f; border-bottom-right-radius: 4px; }
+    .message-image { display: block; max-width: min(320px, 100%); max-height: 280px; object-fit: contain; border-radius: 8px; margin-bottom: 8px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .channel-icon { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
+    @@media (max-width: 1199.98px) {
+        .support-shell { height: auto; }
+        .support-list { max-height: 380px; border-right: 0; border-bottom: 1px solid #edf1f7; }
+        .support-messages { height: 460px; }
+    }
 </style>
 
-<div class="support-shell">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<div class="support-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
-            <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-headset text-primary me-2"></i>Trung tâm CSKH</h3>
-            <p class="text-muted mb-0">Tiếp nhận các hội thoại AI chuyển sang nhân viên và hỗ trợ khách hàng.</p>
+            <h3 class="fw-bold mb-1"><i class="fa-solid fa-headset text-primary me-2"></i>Chăm sóc khách hàng</h3>
+            <p class="text-muted mb-0">Hội thoại, phản hồi khách hàng và điều khiển chatbot.</p>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <a href="/Admin/LuatAI" class="btn btn-outline-primary rounded-pill"><i class="fa-solid fa-scale-balanced me-1"></i> Luật trả lời AI</a>
-            <span class="badge rounded-pill bg-warning text-dark px-3 py-2"><i class="fa-solid fa-shield-halved me-1"></i> Kênh nội bộ Admin</span>
-        </div>
+        <a href="/Admin/LuatAI" class="btn btn-outline-primary rounded-pill fw-semibold">
+            <i class="fa-solid fa-scale-balanced me-1"></i>Luật trả lời AI
+        </a>
     </div>
 
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-success border-0 shadow-sm">@TempData["Success"]</div>
+        <div class="alert alert-success alert-dismissible fade show"><i class="fa-solid fa-circle-check me-1"></i>@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger border-0 shadow-sm">@TempData["Error"]</div>
+        <div class="alert alert-danger alert-dismissible fade show">@TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
     }
 
-    <div class="row g-4">
-        <div class="col-xl-4">
-            <div class="card support-list shadow-sm h-100">
-                <div class="card-header bg-white border-0 p-4 pb-2">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="fw-bold mb-0">Hội thoại khách hàng</h5>
-                        <span class="badge bg-primary rounded-pill">@Model.Conversations.Count</span>
-                    </div>
-                    <small class="text-muted">Ưu tiên các phiên đang cần nhân viên</small>
-                </div>
-                <div class="list-group list-group-flush p-2">
-                    @if (Model.Conversations.Count == 0)
-                    {
-                        <div class="text-center text-muted py-5 px-3">
-                            <i class="fa-regular fa-comments fs-1 mb-3"></i>
-                            <p class="mb-0">Chưa có hội thoại nào.</p>
-                        </div>
-                    }
-                    else
-                    {
-                        foreach (var conversation in Model.Conversations)
-                        {
-                            var statusClass = conversation.Status == TrangThaiHoiThoai.CanNhanVien ? "status-waiting" : conversation.Status == TrangThaiHoiThoai.DaDong ? "status-closed" : "status-open";
-                            <a href="/Admin/ChamSocKhachHang?id=@conversation.Id" class="list-group-item list-group-item-action conversation-item rounded-3 mb-1 @(selected?.Id == conversation.Id ? "active" : "")">
-                                <div class="d-flex justify-content-between align-items-start gap-2">
-                                    <div class="fw-bold text-dark text-truncate"><span class="status-dot @statusClass me-2"></span>@conversation.CustomerName</div>
-                                    <small class="text-muted text-nowrap">@conversation.UpdatedAt.ToString("dd/MM HH:mm")</small>
-                                </div>
-                                <div class="small text-muted conversation-preview mt-1">@conversation.LastMessage</div>
-                                <div class="mt-2 d-flex gap-2">
-                                    <span class="badge rounded-pill @(conversation.Status == TrangThaiHoiThoai.CanNhanVien ? "bg-warning text-dark" : conversation.Status == TrangThaiHoiThoai.DaDong ? "bg-secondary" : "bg-success")">
-                                        @(conversation.Status == TrangThaiHoiThoai.CanNhanVien ? "Cần xử lý" : conversation.Status == TrangThaiHoiThoai.DaDong ? "Đã đóng" : "Đang mở")
-                                    </span>
-                                    @if (conversation.AIEnabled)
-                                    {
-                                        <span class="badge bg-info-subtle text-info-emphasis rounded-pill">AI đang bật</span>
-                                    }
-                                </div>
-                            </a>
-                        }
-                    }
-                </div>
+    <div class="support-toolbar card border-0 shadow-sm rounded-4 p-3 mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge text-bg-primary px-3 py-2">Tổng @ViewBag.TongHoiThoai</span>
+                <span class="badge text-bg-warning px-3 py-2">Cần xử lý @waitingCount</span>
+                <span class="badge text-bg-success px-3 py-2">Đang mở @openCount</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <form method="post" action="/Admin/ChamSocKhachHang/ToggleChannelAI" class="d-flex align-items-center gap-2 border rounded-pill px-2 py-1 bg-light">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="kenh" value="0">
+                    <input type="hidden" name="enabled" value="@((ViewBag.WebAIEnabled == true) ? "false" : "true")">
+                    <span class="small fw-bold ps-1"><i class="fa-solid fa-globe text-primary me-1"></i>Website</span>
+                    <button type="submit" class="btn btn-sm rounded-pill fw-bold px-3 @(ViewBag.WebAIEnabled == true ? "btn-success" : "btn-outline-secondary")">
+                        @(ViewBag.WebAIEnabled == true ? "AI BẬT" : "AI TẮT")
+                    </button>
+                </form>
+                <form method="post" action="/Admin/ChamSocKhachHang/ToggleChannelAI" class="d-flex align-items-center gap-2 border rounded-pill px-2 py-1 bg-light">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="kenh" value="1">
+                    <input type="hidden" name="enabled" value="@((ViewBag.FacebookAIEnabled == true) ? "false" : "true")">
+                    <span class="small fw-bold ps-1"><i class="fa-brands fa-facebook-messenger text-primary me-1"></i>Facebook</span>
+                    <button type="submit" class="btn btn-sm rounded-pill fw-bold px-3 @(ViewBag.FacebookAIEnabled == true ? "btn-success" : "btn-outline-secondary")">
+                        @(ViewBag.FacebookAIEnabled == true ? "AI BẬT" : "AI TẮT")
+                    </button>
+                </form>
             </div>
         </div>
+    </div>
 
-        <div class="col-xl-8">
-            @if (selected == null)
-            {
-                <div class="card support-chat shadow-sm empty-support d-flex align-items-center justify-content-center text-center p-5">
-                    <div class="text-muted">
-                        <i class="fa-solid fa-comments fs-1 text-primary mb-3"></i>
-                        <h5 class="fw-bold">Chọn một hội thoại để bắt đầu</h5>
-                        <p class="mb-0">Khi AI phát hiện vòng lặp, hội thoại sẽ được đánh dấu “Cần xử lý”.</p>
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-lg-5">
+            <div class="input-group">
+                <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                <input type="text" name="q" value="@ViewBag.Search" class="form-control" placeholder="Tìm tên, mã khách hoặc nội dung...">
+            </div>
+        </div>
+        <div class="col-lg-3">
+            <select name="trangThai" class="form-select">
+                <option value="">Tất cả trạng thái</option>
+                <option value="0" selected="@(ViewBag.TrangThai == TrangThaiHoiThoai.DangMo)">Đang mở</option>
+                <option value="1" selected="@(ViewBag.TrangThai == TrangThaiHoiThoai.CanNhanVien)">Cần xử lý</option>
+                <option value="2" selected="@(ViewBag.TrangThai == TrangThaiHoiThoai.DaDong)">Đã đóng</option>
+            </select>
+        </div>
+        <div class="col-lg-2">
+            <select name="kenh" class="form-select">
+                <option value="">Tất cả kênh</option>
+                <option value="0" selected="@(ViewBag.Kenh == KenhChat.Web)">Website</option>
+                <option value="1" selected="@(ViewBag.Kenh == KenhChat.Facebook)">Facebook</option>
+            </select>
+        </div>
+        <div class="col-lg-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill"><i class="fa-solid fa-filter me-1"></i>Lọc</button>
+            <a href="/Admin/ChamSocKhachHang" class="btn btn-outline-secondary" title="Đặt lại"><i class="fa-solid fa-rotate-left"></i></a>
+        </div>
+    </form>
+
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden support-shell">
+        <div class="row g-0 h-100">
+            <div class="col-xl-4 support-list bg-white">
+                @if (Model.Conversations.Count == 0)
+                {
+                    <div class="text-center text-muted py-5 px-3">
+                        <i class="fa-regular fa-comments fs-2 mb-3"></i>
+                        <div>Không có hội thoại phù hợp.</div>
                     </div>
-                </div>
-            }
-            else
-            {
-                <div class="card support-chat shadow-sm overflow-hidden">
-                    <div class="card-header bg-white p-4 border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                }
+                else
+                {
+                    foreach (var conversation in Model.Conversations)
+                    {
+                        var statusClass = conversation.Status == TrangThaiHoiThoai.CanNhanVien
+                            ? "bg-warning"
+                            : conversation.Status == TrangThaiHoiThoai.DaDong
+                                ? "bg-secondary"
+                                : "bg-success";
+                        <a href="/Admin/ChamSocKhachHang?id=@conversation.Id" class="list-group-item conversation-item px-3 py-3 @(selected?.Id == conversation.Id ? "active" : "")">
+                            <div class="d-flex align-items-start gap-2">
+                                <span class="channel-icon @(conversation.Channel == KenhChat.Web ? "bg-primary-subtle text-primary" : "bg-info-subtle text-info")">
+                                    <i class="@(conversation.Channel == KenhChat.Web ? "fa-solid fa-globe" : "fa-brands fa-facebook-messenger")"></i>
+                                </span>
+                                <div class="flex-grow-1 min-width-0">
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <strong class="text-dark text-truncate">@conversation.CustomerName</strong>
+                                        <small class="text-muted text-nowrap">@conversation.UpdatedAt.ToString("dd/MM HH:mm")</small>
+                                    </div>
+                                    <div class="small text-muted conversation-preview mt-1">@conversation.LastMessage</div>
+                                    <div class="d-flex gap-1 mt-2">
+                                        <span class="status-dot @statusClass mt-1"></span>
+                                        <small class="text-muted">@(conversation.Status == TrangThaiHoiThoai.CanNhanVien ? "Cần xử lý" : conversation.Status == TrangThaiHoiThoai.DaDong ? "Đã đóng" : "Đang mở")</small>
+                                        @if (conversation.AIEnabled)
+                                        {
+                                            <span class="small text-primary ms-2">AI bật</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+                    }
+                }
+            </div>
+
+            <div class="col-xl-8 support-chat d-flex flex-column">
+                @if (selected == null)
+                {
+                    <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted p-5 text-center">
+                        <i class="fa-solid fa-comments fs-1 text-primary mb-3"></i>
+                        <h5 class="fw-bold text-dark">Chọn một hội thoại</h5>
+                        <p class="mb-0">Chọn khách hàng ở danh sách để xem chi tiết và phản hồi.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="card-header bg-white border-0 px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="height:82px;">
                         <div>
                             <h5 class="fw-bold mb-1">@selected.CustomerName</h5>
                             <div class="small text-muted">
-                                Kênh: @selected.Channel
-                                @if (!string.IsNullOrWhiteSpace(selected.PhoneNumber)) { <span> · @selected.PhoneNumber</span> }
+                                <i class="@(selected.Channel == KenhChat.Web ? "fa-solid fa-globe" : "fa-brands fa-facebook-messenger") me-1"></i>
+                                @(selected.Channel == KenhChat.Web ? "Website" : "Facebook")
                                 · Cập nhật @selected.UpdatedAt.ToString("dd/MM/yyyy HH:mm")
                             </div>
                         </div>
@@ -118,46 +181,47 @@
                             {
                                 <form method="post" action="/Admin/ChamSocKhachHang/TakeOver">
                                     @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@selected.Id" />
-                                    <button class="btn btn-warning rounded-pill fw-bold"><i class="fa-solid fa-hand me-1"></i> Tiếp nhận</button>
+                                    <input type="hidden" name="id" value="@selected.Id">
+                                    <button type="submit" class="btn btn-warning rounded-pill fw-bold"><i class="fa-solid fa-hand me-1"></i>Tiếp nhận</button>
                                 </form>
                             }
                             @if (selected.Status != TrangThaiHoiThoai.DaDong)
                             {
                                 <form method="post" action="/Admin/ChamSocKhachHang/Close">
                                     @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@selected.Id" />
-                                    <button class="btn btn-outline-secondary rounded-pill fw-bold"><i class="fa-solid fa-check me-1"></i> Đóng</button>
+                                    <input type="hidden" name="id" value="@selected.Id">
+                                    <button type="submit" class="btn btn-outline-secondary rounded-pill"><i class="fa-solid fa-check me-1"></i>Đóng</button>
                                 </form>
                             }
                         </div>
                     </div>
 
-                    <div class="support-messages p-4" id="supportMessages">
+                    <div class="support-messages flex-grow-1 p-4" id="supportMessages">
                         @if (selected.Messages.Count == 0)
                         {
-                            <div class="text-center text-muted py-5">Chưa có tin nhắn trong hội thoại.</div>
+                            <div class="text-center text-muted py-5">Chưa có tin nhắn.</div>
                         }
                         else
                         {
                             foreach (var message in selected.Messages)
                             {
-                                var isStaff = message.SenderRole == VaiTroTinNhan.NhanVien || message.SenderRole == VaiTroTinNhan.AI;
-                                <div class="d-flex mb-3 @(isStaff ? "justify-content-end" : "justify-content-start")">
-                                    <div class="message-bubble @(isStaff ? "message-staff" : "message-customer")">
-                                        <div class="small fw-bold mb-1 opacity-75">@(message.SenderRole == VaiTroTinNhan.NhanVien ? "CSKH spaceX-VN" : message.SenderRole == VaiTroTinNhan.AI ? "Trợ lý AI" : selected.CustomerName)</div>
+                                var isStaff = message.SenderRole == VaiTroTinNhan.NhanVien;
+                                var isAI = message.SenderRole == VaiTroTinNhan.AI;
+                                <div class="d-flex mb-3 @(isStaff || isAI ? "justify-content-end" : "justify-content-start")">
+                                    <div class="message-bubble @(isStaff ? "message-staff" : isAI ? "message-ai" : "message-customer")">
+                                        <div class="small fw-bold mb-1 opacity-75">
+                                            @(isStaff ? "CSKH spaceX-VN" : isAI ? "Trợ lý AI" : selected.CustomerName)
+                                        </div>
                                         @if (!string.IsNullOrWhiteSpace(message.ImageUrl))
                                         {
-                                            <a href="@message.ImageUrl" target="_blank" rel="noopener noreferrer">
-                                                <img class="message-image" src="@message.ImageUrl" alt="Ảnh khách hàng gửi" loading="lazy" />
-                                            </a>
+                                            <a href="@message.ImageUrl" target="_blank"><img class="message-image" src="@message.ImageUrl" alt="Ảnh khách gửi"></a>
                                         }
                                         @if (!string.IsNullOrWhiteSpace(message.Content))
                                         {
-                                        <div>@message.Content</div>
+                                            <div>@message.Content</div>
                                         }
                                         <div class="small opacity-75 mt-1">@message.SentAt.ToString("HH:mm dd/MM")</div>
-                                        @if (message.SenderRole == VaiTroTinNhan.NhanVien && !message.SentSuccessfully)
+                                        @if (isStaff && !message.SentSuccessfully)
                                         {
                                             <div class="small text-warning mt-1">Chưa gửi được tới khách</div>
                                         }
@@ -169,17 +233,17 @@
 
                     @if (selected.Status != TrangThaiHoiThoai.DaDong)
                     {
-                        <div class="card-footer bg-white border-0 p-4">
+                        <div class="border-top bg-white p-3" style="height:76px;">
                             <form method="post" action="/Admin/ChamSocKhachHang/SendMessage" class="d-flex gap-2">
                                 @Html.AntiForgeryToken()
-                                <input type="hidden" name="id" value="@selected.Id" />
-                                <input type="text" name="message" class="form-control rounded-pill" placeholder="Nhập phản hồi cho khách hàng..." autocomplete="off" required />
-                                <button class="btn btn-primary rounded-circle flex-shrink-0" style="width: 44px; height: 44px;" title="Gửi phản hồi"><i class="fa-solid fa-paper-plane"></i></button>
+                                <input type="hidden" name="id" value="@selected.Id">
+                                <input type="text" name="message" class="form-control rounded-pill" placeholder="Nhập phản hồi cho khách hàng..." autocomplete="off" required>
+                                <button type="submit" class="btn btn-primary rounded-circle flex-shrink-0" style="width:44px;height:44px;" title="Gửi"><i class="fa-solid fa-paper-plane"></i></button>
                             </form>
                         </div>
                     }
-                </div>
-            }
+                }
+            </div>
         </div>
     </div>
 </div>

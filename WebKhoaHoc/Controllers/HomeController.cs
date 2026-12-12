@@ -17,7 +17,7 @@ namespace WebKhoaHoc.Controllers
         }
 
         // Trang chủ (Cập nhật thêm searchString, capDo, rating)
-        public IActionResult Index(int? categoryId, string? searchString, int? capDo, int? rating, string? priceFilter)
+        public IActionResult Index(int? categoryId, string? searchString, int? capDo, int? rating, string? priceFilter, string? sort)
         {
             priceFilter = NormalizePriceFilter(priceFilter);
 
@@ -69,7 +69,13 @@ namespace WebKhoaHoc.Controllers
                         .Average(d => d.SoSao) >= rating.Value);
             }
 
-            var khoaHocs = query.OrderByDescending(k => k.Id).ToList();
+            query = sort switch
+            {
+                "popular" => query.OrderByDescending(k => k.DangKyKhoaHocs.Count),
+                "newest" => query.OrderByDescending(k => k.NgayTao),
+                _ => query.OrderByDescending(k => k.Id)
+            };
+            var khoaHocs = query.ToList();
 
             // 3. Top 4 Khóa học bán chạy (nhiều đăng ký)
             var topKhoaHocs = _context.KhoaHocs
@@ -104,6 +110,7 @@ namespace WebKhoaHoc.Controllers
             ViewBag.Rating = rating;
             ViewBag.CategoryId = categoryId;
             ViewBag.PriceFilter = priceFilter;
+            ViewBag.SortOrder = sort;
             ViewBag.PriceFilterLabel = GetPriceFilterLabel(priceFilter);
             ViewBag.PriceFilterEmptyMessage = priceFilter switch
             {
@@ -117,7 +124,7 @@ namespace WebKhoaHoc.Controllers
 
         // API trả về JSON cho AJAX (Cập nhật để nhận thêm tham số lọc)
         [HttpGet]
-        public IActionResult GetCoursesByCategory(int categoryId, string? searchString, int? capDo, int? rating, string? priceFilter)
+        public IActionResult GetCoursesByCategory(int categoryId, string? searchString, int? capDo, int? rating, string? priceFilter, string? sort)
         {
             priceFilter = NormalizePriceFilter(priceFilter);
 
@@ -150,7 +157,13 @@ namespace WebKhoaHoc.Controllers
                         .Average(d => d.SoSao) >= rating.Value);
             }
 
-            var khoaHocs = query.OrderByDescending(k => k.Id).ToList();
+            query = sort switch
+            {
+                "popular" => query.OrderByDescending(k => k.DangKyKhoaHocs.Count),
+                "newest" => query.OrderByDescending(k => k.NgayTao),
+                _ => query.OrderByDescending(k => k.Id)
+            };
+            var khoaHocs = query.ToList();
 
             // Chuyển dữ liệu sang dạng JSON
             var result = khoaHocs.Select(k => new

@@ -119,6 +119,19 @@
                 <div class="d-flex align-items-center gap-4 text-light text-opacity-75">
                     <div>
                         <i class="bi bi-person-video3 me-2"></i> Giảng viên: <strong class="text-white">@Model.GiangVien?.HoTen</strong>
+                        @if (!string.IsNullOrWhiteSpace(Model.GiangVien?.SoDienThoai))
+                        {
+                            <a href="tel:@Model.GiangVien.SoDienThoai" class="text-white text-decoration-none ms-2">
+                                <i class="bi bi-telephone me-1"></i>@Model.GiangVien.SoDienThoai
+                            </a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.GiangVien?.LinkMangXaHoi))
+                        {
+                            <a href="@Model.GiangVien.LinkMangXaHoi" target="_blank" rel="noopener noreferrer"
+                               class="text-white text-decoration-none ms-2" title="Liên hệ giảng viên">
+                                <i class="bi bi-facebook me-1"></i>Mạng xã hội
+                            </a>
+                        }
                     </div>
                     <div>
                         <i class="bi bi-clock me-2"></i> Thời lượng: <strong class="text-white">@Model.ThoiLuong phút</strong>

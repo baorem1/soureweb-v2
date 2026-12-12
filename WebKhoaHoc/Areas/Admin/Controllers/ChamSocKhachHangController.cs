@@ -63,14 +63,6 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             {
                 Conversations = conversations.Select(MapConversation).ToList()
             };
-            var webChannel = await _context.CauHinhKenhs
-                .AsNoTracking()
-                .FirstOrDefaultAsync(channel => channel.Kenh == KenhChat.Web);
-            var facebookChannel = await _context.CauHinhKenhs
-                .AsNoTracking()
-                .FirstOrDefaultAsync(channel => channel.Kenh == KenhChat.Facebook);
-            ViewBag.WebAIEnabled = webChannel?.BatAI ?? true;
-            ViewBag.FacebookAIEnabled = facebookChannel?.BatAI ?? true;
             ViewBag.Search = q;
             ViewBag.TrangThai = trangThai;
             ViewBag.Kenh = kenh;
@@ -90,57 +82,6 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             }
 
             return View(viewModel);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ToggleChannelAI(KenhChat kenh, bool enabled)
-        {
-            var channel = await _context.CauHinhKenhs
-                .FirstOrDefaultAsync(item => item.Kenh == kenh);
-            if (channel == null)
-            {
-                channel = new CauHinhKenh
-                {
-                    Kenh = kenh,
-                    TenKenh = kenh == KenhChat.Web
-                        ? "Website Chat"
-                        : "Facebook Page",
-                    MaTaiKhoan = string.Empty,
-                    AccessToken = string.Empty,
-                    VerifyToken = string.Empty,
-                    AppSecret = string.Empty,
-                    BatAI = enabled,
-                    KichHoat = true
-                };
-                _context.CauHinhKenhs.Add(channel);
-            }
-            else
-            {
-                channel.BatAI = enabled;
-                channel.KichHoat = true;
-            }
-
-            var openConversations = await _context.HoiThoais
-                .Where(conversation =>
-                    conversation.Kenh == kenh &&
-                    conversation.TrangThai != TrangThaiHoiThoai.DaDong)
-                .ToListAsync();
-            foreach (var conversation in openConversations)
-            {
-                conversation.AIDangBat = enabled;
-                if (!enabled)
-                {
-                    conversation.TrangThai = TrangThaiHoiThoai.CanNhanVien;
-                }
-                conversation.ThoiGianCapNhat = DateTime.Now;
-            }
-
-            await _context.SaveChangesAsync();
-            TempData["Success"] = enabled
-                ? $"Đã bật chatbot AI cho {(kenh == KenhChat.Web ? "Website" : "Facebook Page")}."
-                : $"Đã tắt chatbot AI cho {(kenh == KenhChat.Web ? "Website" : "Facebook Page")}; hội thoại mới sẽ chờ nhân viên.";
-            return RedirectToAction(nameof(Index));
         }
 
         [HttpPost]

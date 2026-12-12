@@ -79,14 +79,6 @@ namespace WebKhoaHoc.Controllers
                     return NotFound();
 
                 var configuredPageId = _configuration["FacebookMessenger:PageId"];
-                var facebookChannel = await _context.CauHinhKenhs
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(channel =>
-                        channel.Kenh == KenhChat.Facebook &&
-                        channel.KichHoat,
-                        cancellationToken);
-                var autoReplyEnabled = facebookChannel?.BatAI ??
-                    _configuration.GetValue("FacebookMessenger:EnableAutoReply", true);
                 if (string.IsNullOrWhiteSpace(configuredPageId))
                     return StatusCode(StatusCodes.Status503ServiceUnavailable);
                 if (!webhook.RootElement.TryGetProperty("entry", out var entries) ||
@@ -149,13 +141,18 @@ namespace WebKhoaHoc.Controllers
                                 TenKhach = "Khách Messenger",
                                 SoDienThoai = string.Empty,
                                 UserId = null,
-                                AIDangBat = autoReplyEnabled,
+                                AIDangBat = true,
                                 TrangThai = TrangThaiHoiThoai.DangMo,
                                 ThoiGianTao = DateTime.Now,
                                 ThoiGianCapNhat = DateTime.Now
                             };
                             _context.HoiThoais.Add(conversation);
                             await _context.SaveChangesAsync(cancellationToken);
+                        }
+                        else
+                        {
+                            conversation.AIDangBat = true;
+                            conversation.TrangThai = TrangThaiHoiThoai.DangMo;
                         }
 
                         var userMessage = new TinNhan
@@ -173,9 +170,7 @@ namespace WebKhoaHoc.Controllers
                         conversation.ThoiGianCapNhat = DateTime.Now;
                         await _context.SaveChangesAsync(cancellationToken);
 
-                        if (autoReplyEnabled && conversation.AIDangBat &&
-                            conversation.TrangThai == TrangThaiHoiThoai.DangMo)
-                            await _replyQueue.QueueAsync(userMessage.Id, cancellationToken);
+                        await _replyQueue.QueueAsync(userMessage.Id, cancellationToken);
                     }
                 }
             }

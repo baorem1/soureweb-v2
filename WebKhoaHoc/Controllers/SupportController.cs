@@ -101,14 +101,14 @@ namespace WebKhoaHoc.Controllers
                 ThoiGian = DateTime.Now
             };
             _context.TinNhans.Add(userMessage);
+            conversation.AIDangBat = true;
+            conversation.TrangThai = TrangThaiHoiThoai.DangMo;
             conversation.ThoiGianCapNhat = DateTime.Now;
             await _context.SaveChangesAsync();
 
-            var aiPending = conversation.AIDangBat && conversation.TrangThai == TrangThaiHoiThoai.DangMo;
-            if (aiPending)
-                await _replyQueue.QueueAsync(userMessage.Id);
+            await _replyQueue.QueueAsync(userMessage.Id);
 
-            return (userMessage.Id, aiPending);
+            return (userMessage.Id, true);
         }
 
         private static bool HasImageMarker(string content) => TryGetImageFileName(content, out _);
@@ -253,12 +253,6 @@ namespace WebKhoaHoc.Controllers
 
         private async Task<HoiThoai> CreateConversation(string? userId, string key)
         {
-            var webChannel = await _context.CauHinhKenhs
-                .AsNoTracking()
-                .FirstOrDefaultAsync(channel =>
-                    channel.Kenh == KenhChat.Web &&
-                    channel.KichHoat);
-            var aiEnabled = webChannel?.BatAI ?? true;
             var conversation = new HoiThoai
             {
                 Kenh = KenhChat.Web,
@@ -266,7 +260,7 @@ namespace WebKhoaHoc.Controllers
                 TenKhach = User.Identity?.IsAuthenticated == true ? User.FindFirst("HoTen")?.Value ?? User.Identity.Name : "Khách web",
                 SoDienThoai = "", // Fix lỗi NULL
                 UserId = userId,
-                AIDangBat = aiEnabled,
+                AIDangBat = true,
                 TrangThai = TrangThaiHoiThoai.DangMo,
                 ThoiGianTao = DateTime.Now,
                 ThoiGianCapNhat = DateTime.Now

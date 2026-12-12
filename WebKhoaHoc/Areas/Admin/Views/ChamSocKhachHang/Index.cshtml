@@ -11,15 +11,19 @@
 <style>
     .support-page { min-height: calc(100vh - 4rem); }
     .support-toolbar { border: 1px solid #e7edf6; }
-    .support-shell { height: calc(100vh - 240px); min-height: 560px; overflow: hidden; }
+    .support-shell { height: calc(100vh - 260px); min-height: 500px; overflow: hidden; }
     .support-list { height: 100%; overflow-y: auto; border-right: 1px solid #edf1f7; }
-    .support-chat { min-width: 0; }
+    .support-chat { height: 100%; min-width: 0; min-height: 0; }
+    .support-chat-header { flex: 0 0 82px; }
+    .support-composer { flex: 0 0 76px; }
+    .support-conversation-body { min-width: 0; }
     .conversation-item { border: 0; border-left: 4px solid transparent; transition: .15s; }
     .conversation-item:hover { background: #f5f8fd; }
     .conversation-item.active { background: #edf4ff; border-left-color: #0d6efd; }
     .conversation-preview { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .support-messages { height: calc(100% - 82px - 76px); min-height: 380px; overflow-y: auto; background: #f7f9fc; }
-    .message-bubble { max-width: 72%; padding: 10px 14px; border-radius: 14px; line-height: 1.45; }
+    .support-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; background: #f7f9fc; }
+    .message-bubble { max-width: min(80%, 620px); padding: 10px 14px; border-radius: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+    .message-content { white-space: pre-wrap; }
     .message-customer { background: #fff; border: 1px solid #dde6f3; border-bottom-left-radius: 4px; }
     .message-staff { background: #0c2b61; color: #fff; border-bottom-right-radius: 4px; }
     .message-ai { background: #e9eff8; color: #16345f; border-bottom-right-radius: 4px; }
@@ -27,9 +31,10 @@
     .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
     .channel-icon { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
     @@media (max-width: 1199.98px) {
-        .support-shell { height: auto; }
-        .support-list { max-height: 380px; border-right: 0; border-bottom: 1px solid #edf1f7; }
-        .support-messages { height: 460px; }
+        .support-shell { height: auto; min-height: 0; }
+        .support-shell > .row { height: auto !important; }
+        .support-list { height: auto; max-height: 320px; border-right: 0; border-bottom: 1px solid #edf1f7; }
+        .support-chat { height: 560px; min-height: 460px; }
     }
 </style>
 
@@ -37,7 +42,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
             <h3 class="fw-bold mb-1"><i class="fa-solid fa-headset text-primary me-2"></i>Chăm sóc khách hàng</h3>
-            <p class="text-muted mb-0">Hội thoại, phản hồi khách hàng và điều khiển chatbot.</p>
+            <p class="text-muted mb-0">Theo dõi hội thoại và phản hồi khách hàng trên website, Facebook.</p>
         </div>
         <a href="/Admin/LuatAI" class="btn btn-outline-primary rounded-pill fw-semibold">
             <i class="fa-solid fa-scale-balanced me-1"></i>Luật trả lời AI
@@ -54,32 +59,10 @@
     }
 
     <div class="support-toolbar card border-0 shadow-sm rounded-4 p-3 mb-3">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <div class="d-flex flex-wrap gap-2">
-                <span class="badge text-bg-primary px-3 py-2">Tổng @ViewBag.TongHoiThoai</span>
-                <span class="badge text-bg-warning px-3 py-2">Cần xử lý @waitingCount</span>
-                <span class="badge text-bg-success px-3 py-2">Đang mở @openCount</span>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <form method="post" action="/Admin/ChamSocKhachHang/ToggleChannelAI" class="d-flex align-items-center gap-2 border rounded-pill px-2 py-1 bg-light">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="kenh" value="0">
-                    <input type="hidden" name="enabled" value="@((ViewBag.WebAIEnabled == true) ? "false" : "true")">
-                    <span class="small fw-bold ps-1"><i class="fa-solid fa-globe text-primary me-1"></i>Website</span>
-                    <button type="submit" class="btn btn-sm rounded-pill fw-bold px-3 @(ViewBag.WebAIEnabled == true ? "btn-success" : "btn-outline-secondary")">
-                        @(ViewBag.WebAIEnabled == true ? "AI BẬT" : "AI TẮT")
-                    </button>
-                </form>
-                <form method="post" action="/Admin/ChamSocKhachHang/ToggleChannelAI" class="d-flex align-items-center gap-2 border rounded-pill px-2 py-1 bg-light">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="kenh" value="1">
-                    <input type="hidden" name="enabled" value="@((ViewBag.FacebookAIEnabled == true) ? "false" : "true")">
-                    <span class="small fw-bold ps-1"><i class="fa-brands fa-facebook-messenger text-primary me-1"></i>Facebook</span>
-                    <button type="submit" class="btn btn-sm rounded-pill fw-bold px-3 @(ViewBag.FacebookAIEnabled == true ? "btn-success" : "btn-outline-secondary")">
-                        @(ViewBag.FacebookAIEnabled == true ? "AI BẬT" : "AI TẮT")
-                    </button>
-                </form>
-            </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="badge text-bg-primary px-3 py-2">Tổng @ViewBag.TongHoiThoai</span>
+            <span class="badge text-bg-warning px-3 py-2">Cần xử lý @waitingCount</span>
+            <span class="badge text-bg-success px-3 py-2">Đang mở @openCount</span>
         </div>
     </div>
 
@@ -135,7 +118,7 @@
                                 <span class="channel-icon @(conversation.Channel == KenhChat.Web ? "bg-primary-subtle text-primary" : "bg-info-subtle text-info")">
                                     <i class="@(conversation.Channel == KenhChat.Web ? "fa-solid fa-globe" : "fa-brands fa-facebook-messenger")"></i>
                                 </span>
-                                <div class="flex-grow-1 min-width-0">
+                                <div class="flex-grow-1 min-width-0 support-conversation-body">
                                     <div class="d-flex justify-content-between gap-2">
                                         <strong class="text-dark text-truncate">@conversation.CustomerName</strong>
                                         <small class="text-muted text-nowrap">@conversation.UpdatedAt.ToString("dd/MM HH:mm")</small>
@@ -167,7 +150,7 @@
                 }
                 else
                 {
-                    <div class="card-header bg-white border-0 px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="height:82px;">
+                    <div class="card-header bg-white border-0 px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2 support-chat-header">
                         <div>
                             <h5 class="fw-bold mb-1">@selected.CustomerName</h5>
                             <div class="small text-muted">
@@ -196,7 +179,7 @@
                         </div>
                     </div>
 
-                    <div class="support-messages flex-grow-1 p-4" id="supportMessages">
+                    <div class="support-messages p-4" id="supportMessages">
                         @if (selected.Messages.Count == 0)
                         {
                             <div class="text-center text-muted py-5">Chưa có tin nhắn.</div>
@@ -218,7 +201,7 @@
                                         }
                                         @if (!string.IsNullOrWhiteSpace(message.Content))
                                         {
-                                            <div>@message.Content</div>
+                                            <div class="message-content">@message.Content</div>
                                         }
                                         <div class="small opacity-75 mt-1">@message.SentAt.ToString("HH:mm dd/MM")</div>
                                         @if (isStaff && !message.SentSuccessfully)
@@ -233,7 +216,7 @@
 
                     @if (selected.Status != TrangThaiHoiThoai.DaDong)
                     {
-                        <div class="border-top bg-white p-3" style="height:76px;">
+                        <div class="border-top bg-white p-3 support-composer">
                             <form method="post" action="/Admin/ChamSocKhachHang/SendMessage" class="d-flex gap-2">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@selected.Id">

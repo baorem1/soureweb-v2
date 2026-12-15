@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using WebKhoaHoc.Data;
@@ -98,7 +99,27 @@ if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(goo
     {
         options.ClientId = googleClientId;
         options.ClientSecret = googleClientSecret;
-        options.BackchannelTimeout = TimeSpan.FromMinutes(2);
+        options.BackchannelTimeout = TimeSpan.FromSeconds(30);
+        options.BackchannelHttpHandler = new SocketsHttpHandler
+        {
+            ConnectCallback = async (context, cancellationToken) =>
+            {
+                var client = new TcpClient(AddressFamily.InterNetwork);
+                try
+                {
+                    await client.ConnectAsync(
+                        context.DnsEndPoint.Host,
+                        context.DnsEndPoint.Port,
+                        cancellationToken);
+                    return client.GetStream();
+                }
+                catch
+                {
+                    client.Dispose();
+                    throw;
+                }
+            }
+        };
 
         options.Events.OnCreatingTicket = (context) =>
         {
@@ -106,6 +127,19 @@ if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(goo
             {
                 context.Identity?.AddClaim(new Claim("picture", picture.GetString() ?? string.Empty));
             }
+            return Task.CompletedTask;
+        };
+
+        options.Events.OnRemoteFailure = context =>
+        {
+            var logger = context.HttpContext.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("GoogleAuthentication");
+            logger.LogError(context.Failure, "Google remote authentication failed.");
+
+            context.HandleResponse();
+            context.Response.Redirect(
+                context.Request.PathBase.Add("/Auth/GoogleLoginFailed").ToString());
             return Task.CompletedTask;
         };
     });

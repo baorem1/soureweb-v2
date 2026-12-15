@@ -263,8 +263,10 @@ namespace WebKhoaHoc.Controllers
 			}
 
 			var redirectUrl = Url.Action("GoogleResponse", "Auth", null, Request.Scheme);
-			var properties = new AuthenticationProperties { RedirectUri = redirectUrl };
-			return Challenge(properties, "Google");
+			var properties = _signInManager.ConfigureExternalAuthenticationProperties(
+				GoogleDefaults.AuthenticationScheme,
+				redirectUrl);
+			return Challenge(properties, GoogleDefaults.AuthenticationScheme);
 		}
 
 		[HttpGet]
@@ -277,13 +279,15 @@ namespace WebKhoaHoc.Controllers
 				return RedirectToAction("Index", "Home");
 			}
 
-			var info = await HttpContext.AuthenticateAsync(GoogleDefaults.AuthenticationScheme);
+			var info = await _signInManager.GetExternalLoginInfoAsync();
 
-			if (!info.Succeeded)
+			if (info == null)
 			{
 				TempData["Error"] = "Đăng nhập Google thất bại.";
 				return RedirectToAction("Index", "Home");
 			}
+
+			await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
 
 			var claims = info.Principal.Identities.FirstOrDefault()?.Claims;
 			var email = claims?.FirstOrDefault(c => c.Type == ClaimTypes.Email)?.Value;
@@ -385,6 +389,13 @@ namespace WebKhoaHoc.Controllers
 			if (await _userManager.IsInRoleAsync(user, "Admin"))
 				return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
 
+			return RedirectToAction("Index", "Home");
+		}
+
+		[HttpGet]
+		public IActionResult GoogleLoginFailed()
+		{
+			TempData["Error"] = "Đăng nhập Google không hoàn tất. Vui lòng kiểm tra kết nối và thử lại.";
 			return RedirectToAction("Index", "Home");
 		}
 	}

@@ -554,6 +554,11 @@ namespace WebKhoaHoc.Migrations
                     b.Property<int>("KhoaHocId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime>("LastActivityAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETDATE()");
+
                     b.Property<DateTime>("NgayDangKy")
                         .HasColumnType("datetime2");
 
@@ -1187,6 +1192,59 @@ namespace WebKhoaHoc.Migrations
                     b.ToTable("TaiLieus");
                 });
 
+            modelBuilder.Entity("WebKhoaHoc.Models.ThongBao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DoiTuongId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DuongDan")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Loai")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MaSuKien")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("NgayDoc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NgayTao")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NoiDung")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("TieuDe")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "MaSuKien")
+                        .IsUnique();
+
+                    b.ToTable("ThongBaos");
+                });
+
             modelBuilder.Entity("WebKhoaHoc.Models.TienDoHoc", b =>
                 {
                     b.Property<int>("Id")
@@ -1573,6 +1631,17 @@ namespace WebKhoaHoc.Migrations
                     b.Navigation("BaiHoc");
                 });
 
+            modelBuilder.Entity("WebKhoaHoc.Models.ThongBao", b =>
+                {
+                    b.HasOne("WebKhoaHoc.Models.ApplicationUser", "User")
+                        .WithMany("ThongBaos")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("WebKhoaHoc.Models.TienDoHoc", b =>
                 {
                     b.HasOne("WebKhoaHoc.Models.BaiHoc", "BaiHoc")
@@ -1621,6 +1690,8 @@ namespace WebKhoaHoc.Migrations
                     b.Navigation("GioHangChiTiets");
 
                     b.Navigation("HoiThoais");
+
+                    b.Navigation("ThongBaos");
 
                     b.Navigation("TienDoHocs");
                 });

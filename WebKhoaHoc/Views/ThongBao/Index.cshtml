@@ -1,0 +1,75 @@
+@model IReadOnlyList<WebKhoaHoc.Models.ThongBao>
+@{
+    ViewData["Title"] = "Trung tâm thông báo";
+    var unreadCount = (int)(ViewBag.UnreadCount ?? 0);
+}
+
+<div class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="fa-regular fa-bell text-primary me-2"></i>Trung tâm thông báo</h2>
+            <p class="text-muted mb-0">Cập nhật khóa học, thanh toán, hỗ trợ và nhắc học của bạn.</p>
+        </div>
+        @if (unreadCount > 0)
+        {
+            <form asp-action="MarkAllRead" method="post">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-primary rounded-pill px-4">
+                    Đánh dấu tất cả đã đọc (@unreadCount)
+                </button>
+            </form>
+        }
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+            <i class="fa-regular fa-bell-slash fs-1 text-secondary mb-3"></i>
+            <h5 class="fw-bold">Chưa có thông báo</h5>
+            <p class="text-muted mb-0">Thông tin mới về khóa học, thanh toán và hỗ trợ sẽ xuất hiện ở đây.</p>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-3">
+            @foreach (var notification in Model)
+            {
+                var (icon, color, label) = notification.Loai switch
+                {
+                    WebKhoaHoc.Models.LoaiThongBao.KhoaHocMoi => ("fa-book-open", "text-primary", "Khóa học"),
+                    WebKhoaHoc.Models.LoaiThongBao.ThanhToanThanhCong => ("fa-circle-check", "text-success", "Thanh toán"),
+                    WebKhoaHoc.Models.LoaiThongBao.PhanHoiHoTro => ("fa-headset", "text-info", "Hỗ trợ"),
+                    WebKhoaHoc.Models.LoaiThongBao.NhacHocTap => ("fa-clock", "text-warning", "Nhắc học"),
+                    _ => ("fa-graduation-cap", "text-success", "Đăng ký")
+                };
+                <div class="card border-0 shadow-sm rounded-4 @(notification.NgayDoc == null ? "border-start border-4 border-primary bg-primary-subtle" : "")">
+                    <div class="card-body d-flex align-items-start gap-3 p-4">
+                        <div class="rounded-circle bg-white shadow-sm d-flex align-items-center justify-content-center flex-shrink-0"
+                             style="width: 46px; height: 46px;">
+                            <i class="fa-solid @icon @color"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="badge rounded-pill bg-light text-dark">@label</span>
+                                @if (notification.NgayDoc == null)
+                                {
+                                    <span class="badge rounded-pill text-bg-primary">Mới</span>
+                                }
+                                <small class="text-muted">@notification.NgayTao.ToString("dd/MM/yyyy HH:mm")</small>
+                            </div>
+                            <h5 class="fw-bold mb-1">@notification.TieuDe</h5>
+                            <p class="text-muted mb-3">@notification.NoiDung</p>
+                            <form asp-action="Open" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@notification.Id">
+                                <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                    Mở nội dung <i class="fa-solid fa-arrow-right ms-1"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

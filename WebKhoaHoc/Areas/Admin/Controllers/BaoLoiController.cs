@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
+using WebKhoaHoc.Services;
 
 namespace WebKhoaHoc.Areas.Admin.Controllers
 {
@@ -11,10 +12,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     public class BaoLoiController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly ThongBaoService _thongBaoService;
 
-        public BaoLoiController(AppDbContext context)
+        public BaoLoiController(AppDbContext context, ThongBaoService thongBaoService)
         {
             _context = context;
+            _thongBaoService = thongBaoService;
         }
 
         public async Task<IActionResult> Index(
@@ -68,6 +71,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var report = await _context.BaoLois.FindAsync(id);
             if (report == null) return NotFound();
 
+            var previousReply = report.PhanHoiAdmin;
             report.TrangThai = trangThai;
             report.UuTien = uuTien;
             if (!string.IsNullOrWhiteSpace(phanHoi))
@@ -77,6 +81,23 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     report.TrangThai = TrangThaiBaoLoi.DaPhanHoi;
             }
             report.NgayCapNhat = DateTime.Now;
+            if (report.UserId != null &&
+                !string.IsNullOrWhiteSpace(report.PhanHoiAdmin) &&
+                !string.Equals(previousReply, report.PhanHoiAdmin, StringComparison.Ordinal))
+            {
+                var replyPreview = report.PhanHoiAdmin.Length <= 400
+                    ? report.PhanHoiAdmin
+                    : report.PhanHoiAdmin[..400] + "...";
+                await _thongBaoService.AddIfMissingAsync(
+                    report.UserId,
+                    LoaiThongBao.PhanHoiHoTro,
+                    "Bạn có phản hồi hỗ trợ mới",
+                    $"Phiếu #{report.Id:D5}: {replyPreview}",
+                    "/Profile/BaoLoiCuaToi",
+                    $"support-reply:{report.Id}:{report.NgayCapNhat.Ticks}",
+                    report.Id,
+                    HttpContext.RequestAborted);
+            }
             await _context.SaveChangesAsync();
 
             TempData["Success"] = $"Đã cập nhật báo lỗi #{id:D5}.";

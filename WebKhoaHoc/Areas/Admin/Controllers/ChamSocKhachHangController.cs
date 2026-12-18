@@ -16,17 +16,20 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         private readonly AppDbContext _context;
         private readonly IWebHostEnvironment _environment;
         private readonly IFacebookMessengerService _facebookMessengerService;
+        private readonly ThongBaoService _thongBaoService;
         private readonly ILogger<ChamSocKhachHangController> _logger;
 
         public ChamSocKhachHangController(
             AppDbContext context,
             IWebHostEnvironment environment,
             IFacebookMessengerService facebookMessengerService,
+            ThongBaoService thongBaoService,
             ILogger<ChamSocKhachHangController> logger)
         {
             _context = context;
             _environment = environment;
             _facebookMessengerService = facebookMessengerService;
+            _thongBaoService = thongBaoService;
             _logger = logger;
         }
 
@@ -128,6 +131,20 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 ThoiGian = DateTime.Now
             };
             _context.TinNhans.Add(reply);
+
+            if (conversation.UserId != null)
+            {
+                var preview = reply.NoiDung.Length <= 400 ? reply.NoiDung : reply.NoiDung[..400] + "...";
+                await _thongBaoService.AddIfMissingAsync(
+                    conversation.UserId,
+                    LoaiThongBao.PhanHoiHoTro,
+                    "Bạn có phản hồi hỗ trợ mới",
+                    preview,
+                    "/",
+                    $"support-chat-reply:{conversation.Id}:{reply.ThoiGian.Ticks}",
+                    conversation.Id,
+                    HttpContext.RequestAborted);
+            }
 
             await _context.SaveChangesAsync();
 

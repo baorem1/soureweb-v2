@@ -17,15 +17,18 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         private readonly AppDbContext _context;
         private readonly IWebHostEnvironment _hostEnvironment;
         private readonly IFacebookPagePostService _facebookPagePostService;
+        private readonly ThongBaoService _thongBaoService;
 
         public KhoaHocController(
             AppDbContext context,
             IWebHostEnvironment hostEnvironment,
-            IFacebookPagePostService facebookPagePostService)
+            IFacebookPagePostService facebookPagePostService,
+            ThongBaoService thongBaoService)
         {
             _context = context;
             _hostEnvironment = hostEnvironment;
             _facebookPagePostService = facebookPagePostService;
+            _thongBaoService = thongBaoService;
         }
 
         // 1. Hiển thị danh sách (Lấy kèm Chương, Bài học, Tài liệu để làm Popup)
@@ -165,6 +168,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 await _context.SaveChangesAsync();
                 if (model.TrangThai)
                 {
+                    await _thongBaoService.NotifyCoursePublishedAsync(model, HttpContext.RequestAborted);
                     await _facebookPagePostService.QueueCoursePublishedPostAsync(
                         model,
                         User.FindFirstValue(ClaimTypes.NameIdentifier));
@@ -262,9 +266,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                         kh.AnhBia = "/uploads/khoahoc/" + fileName;
                     }
 
-                    _context.SaveChanges();
+                    await _context.SaveChangesAsync();
                     if (isPublishingNow)
                     {
+                        await _thongBaoService.NotifyCoursePublishedAsync(kh, HttpContext.RequestAborted);
                         await _facebookPagePostService.QueueCoursePublishedPostAsync(
                             kh,
                             User.FindFirstValue(ClaimTypes.NameIdentifier));

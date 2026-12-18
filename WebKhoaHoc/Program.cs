@@ -35,6 +35,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<PasswordResetOtpHasher>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<IChungChiService, ChungChiService>();
+builder.Services.AddScoped<ThongBaoService>();
 builder.Services.AddScoped<PayOSService>();
 builder.Services.AddScoped<MaGiamGiaRedemptionService>();
 builder.Services.AddScoped<ILuatAIService, LuatAIService>();

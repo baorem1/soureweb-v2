@@ -33,6 +33,7 @@ namespace WebKhoaHoc.Data
         public DbSet<TaiLieu> TaiLieus { get; set; }
         public DbSet<TienDoHoc> TienDoHocs { get; set; }
         public DbSet<TinNhan> TinNhans { get; set; }
+        public DbSet<ThongBao> ThongBaos { get; set; }
 
         // =========================================================
         // CẤU HÌNH PRECISION CHO CÁC TRƯỜNG DECIMAL
@@ -91,6 +92,20 @@ namespace WebKhoaHoc.Data
 
             builder.Entity<FacebookPagePost>()
                 .HasIndex(post => new { post.StudentUserId, post.Status });
+
+            builder.Entity<ThongBao>()
+                .HasIndex(notification => new { notification.UserId, notification.MaSuKien })
+                .IsUnique();
+
+            builder.Entity<ThongBao>()
+                .HasOne(notification => notification.User)
+                .WithMany(user => user.ThongBaos)
+                .HasForeignKey(notification => notification.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<DangKyKhoaHoc>()
+                .Property(enrollment => enrollment.LastActivityAt)
+                .HasDefaultValueSql("GETDATE()");
 
             builder.Entity<HoiThoai>()
                 .HasOne(hoiThoai => hoiThoai.User)

@@ -15,11 +15,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     {
         private readonly AppDbContext _context;
         private readonly MaGiamGiaRedemptionService _maGiamGiaRedemptionService;
+        private readonly ThongBaoService _thongBaoService;
 
-        public HoaDonController(AppDbContext context, MaGiamGiaRedemptionService maGiamGiaRedemptionService)
+        public HoaDonController(
+            AppDbContext context,
+            MaGiamGiaRedemptionService maGiamGiaRedemptionService,
+            ThongBaoService thongBaoService)
         {
             _context = context;
             _maGiamGiaRedemptionService = maGiamGiaRedemptionService;
+            _thongBaoService = thongBaoService;
         }
 
         // 1. Hiển thị danh sách hóa đơn
@@ -151,6 +156,18 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                         }
                     }
 
+                    if (!isTemporaryOrder)
+                    {
+                        await _thongBaoService.AddIfMissingAsync(
+                            donHang.UserId,
+                            LoaiThongBao.ThanhToanThanhCong,
+                            "Thanh toán thành công",
+                            $"Đơn hàng #{donHang.Id} đã được xác nhận thanh toán. Bạn có thể bắt đầu học ngay.",
+                            "/Profile/LichSuDonHang",
+                            $"payment-order:{donHang.Id}",
+                            donHang.Id,
+                            HttpContext.RequestAborted);
+                    }
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
                     TempData["Success"] = isTemporaryOrder

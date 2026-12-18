@@ -81,7 +81,16 @@ namespace WebKhoaHoc.Controllers
             if (daMua && currentBaiHoc != null)
             {
                 dangKy.BaiHocCuoiCungId = currentBaiHoc.Id;
+                dangKy.LastActivityAt = DateTime.Now;
                 _context.Update(dangKy);
+                await _context.ThongBaos
+                    .Where(notification =>
+                        notification.UserId == user.Id &&
+                        notification.Loai == LoaiThongBao.NhacHocTap &&
+                        notification.DoiTuongId == id &&
+                        notification.NgayDoc == null)
+                    .ExecuteUpdateAsync(setters =>
+                        setters.SetProperty(notification => notification.NgayDoc, DateTime.Now));
                 await _context.SaveChangesAsync();
             }
 

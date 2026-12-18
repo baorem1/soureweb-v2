@@ -1,4 +1,12 @@
 @inject WebKhoaHoc.Data.AppDbContext VerifiedAccountContext
+@{
+    var currentUserIdForNotifications = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var unreadNotificationCount = string.IsNullOrEmpty(currentUserIdForNotifications)
+        ? 0
+        : VerifiedAccountContext.ThongBaos.Count(notification =>
+            notification.UserId == currentUserIdForNotifications &&
+            notification.NgayDoc == null);
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -760,6 +768,15 @@
                         @if (User.Identity.IsAuthenticated)
                         {
                             <!-- KHI ĐÃ ĐĂNG NHẬP -->
+                            <li class="nav-item">
+                                <a class="nav-link" href="/ThongBao">
+                                    <i class="fa-regular fa-bell text-warning me-1"></i> Thông báo
+                                    @if (unreadNotificationCount > 0)
+                                    {
+                                        <span class="badge rounded-pill bg-danger ms-1">@unreadNotificationCount</span>
+                                    }
+                                </a>
+                            </li>
                             <li class="nav-item d-none d-lg-block border-start border-2 border-secondary mx-2 opacity-50" style="height: 20px;"></li>
                             <li class="nav-item dropdown ms-lg-2 mt-3 mt-lg-0">
                                 <a class="nav-link dropdown-toggle user-dropdown-toggle px-3 py-2 rounded-pill d-flex align-items-center" href="#" id="userMenu" data-bs-toggle="dropdown">

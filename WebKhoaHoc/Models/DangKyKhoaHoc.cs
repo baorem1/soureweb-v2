@@ -17,6 +17,10 @@ namespace WebKhoaHoc.Models
 
         [Display(Name = "Ngày đăng ký")]
         public DateTime NgayDangKy { get; set; } = DateTime.Now;
+
+        [Display(Name = "Lần hoạt động gần nhất")]
+        public DateTime LastActivityAt { get; set; } = DateTime.Now;
+
         [Display(Name = "Bài học cuối cùng")]
         public int? BaiHocCuoiCungId { get; set; }
 

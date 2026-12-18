@@ -38,5 +38,6 @@ namespace WebKhoaHoc.Models
         public virtual ICollection<BinhLuan> BinhLuans { get; set; }
         public virtual ICollection<TienDoHoc> TienDoHocs { get; set; }
         public virtual ICollection<HoiThoai> HoiThoais { get; set; }
+        public virtual ICollection<ThongBao> ThongBaos { get; set; } = new List<ThongBao>();
     }
 }

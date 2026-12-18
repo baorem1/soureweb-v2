@@ -21,6 +21,7 @@ namespace WebKhoaHoc.Controllers
         private readonly IConfiguration _config;
         private readonly IWebHostEnvironment _env;
         private readonly MaGiamGiaRedemptionService _maGiamGiaRedemptionService;
+        private readonly ThongBaoService _thongBaoService;
         private readonly ILogger<GioHangController> _logger;
 
         public GioHangController(
@@ -31,6 +32,7 @@ namespace WebKhoaHoc.Controllers
             IConfiguration config,
             IWebHostEnvironment env,
             MaGiamGiaRedemptionService maGiamGiaRedemptionService,
+            ThongBaoService thongBaoService,
             ILogger<GioHangController> logger)
         {
             _context = context;
@@ -40,6 +42,7 @@ namespace WebKhoaHoc.Controllers
             _config = config;
             _env = env;
             _maGiamGiaRedemptionService = maGiamGiaRedemptionService;
+            _thongBaoService = thongBaoService;
             _logger = logger;
         }
 
@@ -300,6 +303,15 @@ namespace WebKhoaHoc.Controllers
                 _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc { UserId = user.Id, KhoaHocId = item.KhoaHocId, DonHangId = donHang.Id, NgayDangKy = DateTime.Now });
             }
 
+            await _thongBaoService.AddIfMissingAsync(
+                user.Id,
+                LoaiThongBao.ThanhToanThanhCong,
+                "Thanh toán thành công",
+                $"Đơn hàng #{donHang.Id} đã thanh toán thành công. Bạn có thể bắt đầu học ngay.",
+                "/Profile/LichSuDonHang",
+                $"payment-order:{donHang.Id}",
+                donHang.Id,
+                HttpContext.RequestAborted);
             _context.GioHangChiTiets.RemoveRange(cartItems);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync(HttpContext.RequestAborted);
@@ -357,6 +369,15 @@ namespace WebKhoaHoc.Controllers
 
             _context.ChiTietDonHangs.Add(new ChiTietDonHang { DonHangId = donHang.Id, KhoaHocId = khoaHocId, DonGia = 0 });
             _context.DangKyKhoaHocs.Add(new DangKyKhoaHoc { UserId = user.Id, KhoaHocId = khoaHocId, DonHangId = donHang.Id, NgayDangKy = DateTime.Now });
+            await _thongBaoService.AddIfMissingAsync(
+                user.Id,
+                LoaiThongBao.DangKyKhoaHoc,
+                "Đăng ký khóa học thành công",
+                $"Bạn đã đăng ký khóa học \"{khoaHoc.TenKhoaHoc}\" miễn phí.",
+                $"/HocTap/Index/{khoaHocId}",
+                $"free-enrollment:{khoaHocId}",
+                khoaHocId,
+                HttpContext.RequestAborted);
 
             await _context.SaveChangesAsync();
 
@@ -838,6 +859,15 @@ namespace WebKhoaHoc.Controllers
                                     if (cartItems.Count > 0)
                                         _context.GioHangChiTiets.RemoveRange(cartItems);
 
+                                    await _thongBaoService.AddIfMissingAsync(
+                                        donHang.UserId,
+                                        LoaiThongBao.ThanhToanThanhCong,
+                                        "Thanh toán thành công",
+                                        $"Đơn hàng #{donHang.Id} đã thanh toán thành công. Bạn có thể bắt đầu học ngay.",
+                                        "/Profile/LichSuDonHang",
+                                        $"payment-order:{donHang.Id}",
+                                        donHang.Id,
+                                        HttpContext.RequestAborted);
                                     await _context.SaveChangesAsync(HttpContext.RequestAborted);
                                     await transaction.CommitAsync(HttpContext.RequestAborted);
                                     return NoContent();
@@ -1028,6 +1058,15 @@ namespace WebKhoaHoc.Controllers
                     if (cartItems.Count > 0)
                         _context.GioHangChiTiets.RemoveRange(cartItems);
 
+                    await _thongBaoService.AddIfMissingAsync(
+                        donHang.UserId,
+                        LoaiThongBao.ThanhToanThanhCong,
+                        "Thanh toán thành công",
+                        $"Đơn hàng #{donHang.Id} đã thanh toán thành công. Bạn có thể bắt đầu học ngay.",
+                        "/Profile/LichSuDonHang",
+                        $"payment-order:{donHang.Id}",
+                        donHang.Id,
+                        HttpContext.RequestAborted);
                     await _context.SaveChangesAsync(HttpContext.RequestAborted);
                     await transaction.CommitAsync(HttpContext.RequestAborted);
                     return Ok();

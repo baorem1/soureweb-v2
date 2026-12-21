@@ -1,0 +1,148 @@
+@model WebKhoaHoc.Models.ViewModels.WebAuditLogViewModel
+@{
+    ViewData["Title"] = "Nhật ký hoạt động";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+@functions {
+    private static string EventLabel(string eventType) => eventType switch
+    {
+        "WebMutation" => "Thao tác trên website",
+        "AdminMutation" => "Thao tác quản trị",
+        "WebAccessDenied" => "Truy cập website bị từ chối",
+        "AdminAccessDenied" => "Truy cập quản trị bị từ chối",
+        "WebLoginSucceeded" => "Đăng nhập website thành công",
+        "WebGoogleLoginSucceeded" => "Đăng nhập Google thành công",
+        "WebLoginRejected" => "Đăng nhập không thành công",
+        "WebLoginLockedOut" => "Tài khoản bị tạm khóa",
+        _ => eventType
+    };
+
+    private static string StatusLabel(int statusCode) => statusCode switch
+    {
+        >= 200 and < 300 => "Phản hồi bình thường",
+        >= 300 and < 400 => "Chuyển hướng",
+        >= 400 and < 500 => "Yêu cầu bị từ chối/không hợp lệ",
+        >= 500 => "Lỗi máy chủ",
+        _ => "Không xác định"
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fa-solid fa-shield-halved text-primary me-2"></i>Nhật ký hoạt động</h3>
+        <p class="text-muted mb-0">Theo dõi thao tác ghi trên website, quản trị và các lần bị từ chối truy cập (không gồm mobile/API).</p>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-3 mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-sm-6 col-lg-2">
+            <label class="form-label fw-semibold" for="fromUtc">Từ ngày (UTC)</label>
+            <input class="form-control" type="date" id="fromUtc" name="fromUtc" value="@Model.FromUtc.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label class="form-label fw-semibold" for="toUtc">Đến ngày (UTC)</label>
+            <input class="form-control" type="date" id="toUtc" name="toUtc" value="@Model.ToUtc.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-sm-8 col-lg-5">
+            <label class="form-label fw-semibold" for="search">Tài khoản, IP, đường dẫn hoặc sự kiện</label>
+            <input class="form-control" type="search" id="search" name="search" value="@Model.Search" maxlength="256" />
+        </div>
+        <div class="col-sm-4 col-lg-3">
+            <button type="submit" class="btn btn-primary rounded-pill px-4">
+                <i class="fa-solid fa-magnifying-glass me-1"></i>Lọc nhật ký
+            </button>
+        </div>
+    </form>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
+        <span class="fw-semibold">Tổng @Model.TotalCount lượt ghi nhận</span>
+        <span class="small text-muted">Hiển thị tối đa 50 lượt mỗi trang</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Thời gian (UTC)</th>
+                    <th>Sự kiện</th>
+                    <th>Tài khoản</th>
+                    <th>Yêu cầu</th>
+                    <th>Phản hồi HTTP</th>
+                    <th>IP</th>
+                    <th>Mã truy vết</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Logs.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-5">Chưa có nhật ký phù hợp.</td></tr>
+                }
+                else
+                {
+                    @foreach (var log in Model.Logs)
+                    {
+                        <tr>
+                            <td class="text-nowrap">@log.OccurredAtUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>
+                                <span class="badge @(log.EventType.Contains("Denied", StringComparison.Ordinal) ||
+                                                   log.EventType.Contains("Rejected", StringComparison.Ordinal) ||
+                                                   log.EventType.Contains("LockedOut", StringComparison.Ordinal)
+                                                       ? "text-bg-danger"
+                                                       : log.EventType.Contains("Succeeded", StringComparison.Ordinal)
+                                                           ? "text-bg-success"
+                                                           : "text-bg-primary")"
+                                      title="@log.EventType">
+                                    @EventLabel(log.EventType)
+                                </span>
+                            </td>
+                            <td>@(log.ActorName ?? "Chưa đăng nhập")</td>
+                            <td>
+                                <code>@log.HttpMethod</code>
+                                <div class="small text-break">@log.Path</div>
+                            </td>
+                            <td>
+                                <span class="badge @(log.StatusCode >= 500 ? "text-bg-danger" :
+                                                     log.StatusCode >= 400 ? "text-bg-warning" :
+                                                     log.StatusCode >= 300 ? "text-bg-secondary" : "text-bg-success")"
+                                      title="@StatusLabel(log.StatusCode)">
+                                    @log.StatusCode
+                                </span>
+                                <div class="small text-muted">@StatusLabel(log.StatusCode)</div>
+                            </td>
+                            <td class="text-nowrap">@(log.IpAddress ?? "—")</td>
+                            <td><code class="small">@log.TraceId</code></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="p-3" aria-label="Phân trang nhật ký">
+            <ul class="pagination pagination-sm justify-content-end mb-0">
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-fromUtc="@Model.FromUtc.ToString("yyyy-MM-dd")"
+                       asp-route-toUtc="@Model.ToUtc.ToString("yyyy-MM-dd")" asp-route-search="@Model.Search"
+                       asp-route-page="@(Model.Page - 1)">Trước</a>
+                </li>
+                <li class="page-item disabled"><span class="page-link">@Model.Page / @Model.TotalPages</span></li>
+                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-fromUtc="@Model.FromUtc.ToString("yyyy-MM-dd")"
+                       asp-route-toUtc="@Model.ToUtc.ToString("yyyy-MM-dd")" asp-route-search="@Model.Search"
+                       asp-route-page="@(Model.Page + 1)">Sau</a>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>
+
+<div class="alert alert-info small mt-3 mb-0">
+    <strong>Cách đọc nhật ký:</strong>
+    mỗi dòng là một yêu cầu web, không phải lúc nào cũng đại diện cho nghiệp vụ đã hoàn tất.
+    <strong>302</strong> nghĩa là trình duyệt được chuyển trang (thường gặp sau khi gửi biểu mẫu), không đồng nghĩa với lỗi hay xác nhận thành công.
+    IP <code>::1</code> nghĩa là đang truy cập website trên chính máy chạy ứng dụng. Mã truy vết dùng để đối chiếu log máy chủ.
+    Nội dung biểu mẫu, mật khẩu, token và chuỗi truy vấn không được lưu.
+</div>

@@ -14,6 +14,7 @@ using System.Threading.RateLimiting;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Services;
+using WebKhoaHoc.Services.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +37,8 @@ builder.Services.AddSingleton<PasswordResetOtpHasher>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<IChungChiService, ChungChiService>();
 builder.Services.AddScoped<ThongBaoService>();
+builder.Services.AddScoped<WebAuditLogWriter>();
+builder.Services.AddScoped<WebAuditLogMiddleware>();
 builder.Services.AddScoped<PayOSService>();
 builder.Services.AddScoped<MaGiamGiaRedemptionService>();
 builder.Services.AddScoped<ILuatAIService, LuatAIService>();
@@ -491,6 +494,7 @@ app.UseRouting();
 app.UseSession();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<WebAuditLogMiddleware>();
 app.UseAuthorization();
 
 app.MapControllerRoute(

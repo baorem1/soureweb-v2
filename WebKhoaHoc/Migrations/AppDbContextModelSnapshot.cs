@@ -1367,45 +1367,63 @@ namespace WebKhoaHoc.Migrations
                     b.ToTable("TinNhans");
                 });
 
-            modelBuilder.Entity("WebKhoaHoc.Models.YouTubeChannelConnection", b =>
+            modelBuilder.Entity("WebKhoaHoc.Models.WebAuditLog", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ActorUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("HttpMethod")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<int>("StatusCode")
                         .HasColumnType("int");
 
-                    b.Property<bool>("AutoReplyEnabled")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTime?>("AutoReplyStartedAtUtc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("ChannelId")
+                    b.Property<string>("TraceId")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
-                    b.Property<string>("ChannelTitle")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<DateTime>("ConnectedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("EncryptedRefreshToken")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("UploadsPlaylistId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("datetime2");
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("YouTubeChannelConnections");
+                    b.HasIndex("OccurredAtUtc");
+
+                    b.HasIndex("ActorUserId", "OccurredAtUtc");
+
+                    b.ToTable("WebAuditLogs");
                 });
 
             modelBuilder.Entity("WebKhoaHoc.Models.YouTubeAutoReplyLog", b =>
@@ -1451,12 +1469,53 @@ namespace WebKhoaHoc.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AttemptedAtUtc");
+
                     b.HasIndex("CommentId")
                         .IsUnique();
 
-                    b.HasIndex("AttemptedAtUtc");
-
                     b.ToTable("YouTubeAutoReplyLogs");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.YouTubeChannelConnection", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AutoReplyEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("AutoReplyStartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChannelId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ChannelTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("ConnectedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EncryptedRefreshToken")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UploadsPlaylistId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("YouTubeChannelConnections");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -1781,11 +1840,6 @@ namespace WebKhoaHoc.Migrations
                     b.Navigation("ThongBao");
                 });
 
-            modelBuilder.Entity("WebKhoaHoc.Models.ThongBao", b =>
-                {
-                    b.Navigation("TepDinhKems");
-                });
-
             modelBuilder.Entity("WebKhoaHoc.Models.TienDoHoc", b =>
                 {
                     b.HasOne("WebKhoaHoc.Models.BaiHoc", "BaiHoc")
@@ -1902,6 +1956,11 @@ namespace WebKhoaHoc.Migrations
             modelBuilder.Entity("WebKhoaHoc.Models.MaGiamGia", b =>
                 {
                     b.Navigation("DonHangs");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.ThongBao", b =>
+                {
+                    b.Navigation("TepDinhKems");
                 });
 #pragma warning restore 612, 618
         }

@@ -37,6 +37,7 @@ namespace WebKhoaHoc.Data
         public DbSet<ThongBaoTepDinhKem> ThongBaoTepDinhKems { get; set; }
         public DbSet<YouTubeChannelConnection> YouTubeChannelConnections { get; set; }
         public DbSet<YouTubeAutoReplyLog> YouTubeAutoReplyLogs { get; set; }
+        public DbSet<WebAuditLog> WebAuditLogs { get; set; }
 
         // =========================================================
         // CẤU HÌNH PRECISION CHO CÁC TRƯỜNG DECIMAL
@@ -55,6 +56,12 @@ namespace WebKhoaHoc.Data
 
             builder.Entity<YouTubeAutoReplyLog>()
                 .HasIndex(log => log.AttemptedAtUtc);
+
+            builder.Entity<WebAuditLog>()
+                .HasIndex(log => log.OccurredAtUtc);
+
+            builder.Entity<WebAuditLog>()
+                .HasIndex(log => new { log.ActorUserId, log.OccurredAtUtc });
 
             // Cấu hình cho bảng KhoaHoc
             builder.Entity<KhoaHoc>()

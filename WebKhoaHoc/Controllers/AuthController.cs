@@ -9,6 +9,7 @@ using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Models.ViewModels;
 using System.ComponentModel.DataAnnotations;
+using WebKhoaHoc.Services.Logging;
 
 namespace WebKhoaHoc.Controllers
 {
@@ -19,19 +20,22 @@ namespace WebKhoaHoc.Controllers
 		private readonly IPasswordResetService _passwordResetService;
 		private readonly IConfiguration _configuration;
 		private readonly ILogger<AuthController> _logger;
+		private readonly WebAuditLogWriter _auditLogWriter;
 
 		public AuthController(
 			UserManager<ApplicationUser> userManager,
 			SignInManager<ApplicationUser> signInManager,
 			IPasswordResetService passwordResetService,
 			IConfiguration configuration,
-			ILogger<AuthController> logger)
+			ILogger<AuthController> logger,
+			WebAuditLogWriter auditLogWriter)
 		{
 			_userManager = userManager;
 			_signInManager = signInManager;
 			_passwordResetService = passwordResetService;
 			_configuration = configuration;
 			_logger = logger;
+			_auditLogWriter = auditLogWriter;
 		}
 
 		// ==========================================
@@ -39,6 +43,7 @@ namespace WebKhoaHoc.Controllers
 		// ==========================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
+		[EnableRateLimiting("auth-email")]
 		public async Task<IActionResult> Login(LoginViewModel model)
 		{
 			if (!ModelState.IsValid) return RedirectToAction("Index", "Home");
@@ -46,6 +51,7 @@ namespace WebKhoaHoc.Controllers
 			var user = await _userManager.FindByEmailAsync(model.Email);
 			if (user == null)
 			{
+				await RecordAuditEventAsync("WebLoginRejected");
 				TempData["Error"] = "Email hoặc mật khẩu không chính xác.";
 				return RedirectToAction("Index", "Home");
 			}
@@ -54,6 +60,8 @@ namespace WebKhoaHoc.Controllers
 
 			if (!result.Succeeded)
 			{
+				var eventType = result.IsLockedOut ? "WebLoginLockedOut" : "WebLoginRejected";
+				await RecordAuditEventAsync(eventType);
 				TempData["Error"] = result.IsLockedOut
 					? "Tài khoản tạm khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau 15 phút."
 					: result.IsNotAllowed
@@ -62,6 +70,7 @@ namespace WebKhoaHoc.Controllers
 				return RedirectToAction("Index", "Home");
 			}
 
+			await RecordAuditEventAsync("WebLoginSucceeded", user);
 			TempData["Success"] = "Đăng nhập thành công!";
 
 			if (await _userManager.IsInRoleAsync(user, "Admin"))
@@ -390,6 +399,7 @@ namespace WebKhoaHoc.Controllers
 
 			// Đăng nhập
 			await _signInManager.SignInAsync(user, isPersistent: true);
+			await RecordAuditEventAsync("WebGoogleLoginSucceeded", user);
 
 			TempData["Success"] = "Đăng nhập bằng Google thành công!";
 
@@ -404,6 +414,23 @@ namespace WebKhoaHoc.Controllers
 		{
 			TempData["Error"] = "Đăng nhập Google không hoàn tất. Vui lòng kiểm tra kết nối và thử lại.";
 			return RedirectToAction("Index", "Home");
+		}
+
+		private async Task RecordAuditEventAsync(string eventType, ApplicationUser? user = null)
+		{
+			try
+			{
+				await _auditLogWriter.RecordAsync(
+					HttpContext,
+					eventType,
+					user?.Id,
+					user?.UserName,
+					StatusCodes.Status302Found);
+			}
+			catch (Exception exception)
+			{
+				_logger.LogError(exception, "Could not persist web audit event {EventType}.", eventType);
+			}
 		}
 	}
 }

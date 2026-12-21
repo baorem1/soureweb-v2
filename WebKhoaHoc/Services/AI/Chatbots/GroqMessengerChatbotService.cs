@@ -54,8 +54,6 @@ namespace WebKhoaHoc.Services
         {
             var latestUserMessage = conversationHistory.LastOrDefault(message => message.Role == "user");
             var userMessage = latestUserMessage?.Content ?? string.Empty;
-            if (IsGreeting(userMessage) && latestUserMessage?.ImageDataUrl is null)
-                return "Chào bạn! Mình vẫn đây nè 😊 Bạn muốn mình tìm khóa học nào?";
 
             var apiKey = _configuration["Groq:ApiKey"];
             if (string.IsNullOrWhiteSpace(apiKey))
@@ -205,12 +203,14 @@ namespace WebKhoaHoc.Services
                 ? "Hiện không có mã giảm giá công khai đang hiệu lực."
                 : "Mã giảm giá công khai đang hiệu lực:\n" + string.Join("\n", publicVouchers.Select(voucher =>
                     $"- {voucher.Ma}: giảm {voucher.PhanTram}%, hết hạn {voucher.NgayHetHan:dd/MM/yyyy}."));
-            var adminRules = await _rules.BuildPromptRulesAsync(cancellationToken);
+            var adminRules = await _rules.BuildPromptRulesAsync(
+                LuatAIPhamVi.Chatpage,
+                cancellationToken);
 
             var systemPrompt = $@"Thông tin công khai về các khóa học đang hiển thị, giảng viên, danh mục và đánh giá đã duyệt:
 {courseContext}
 {voucherContext}
-Bạn là nhân viên tư vấn khóa học của spaceX-VN, giao tiếp tự nhiên bằng tiếng Việt trên Facebook Messenger.
+Bạn là nhân viên tư vấn khóa học của spaceX-VN trên Facebook Messenger. Mặc định giao tiếp tự nhiên bằng tiếng Việt; có thể đổi ngôn ngữ hoặc phong cách theo yêu cầu người dùng hoặc luật quản trị áp dụng cho Chatpage.
 Chỉ tư vấn dựa trên thông tin công khai ở trên; không bịa giá, khóa học, giảng viên, đường dẫn, voucher hoặc điều kiện.
 Không truy cập hay tiết lộ dữ liệu tài khoản, học viên, đơn hàng, liên hệ riêng của giảng viên hoặc dữ liệu nội bộ.
 Chỉ nêu mã giảm giá được đánh dấu công khai và đang hiệu lực ở trên. Nếu không có mã công khai, hãy nói hiện chưa có mã công khai.
@@ -226,7 +226,7 @@ Nếu tin nhắn có ảnh, hãy xem ảnh và trả lời câu hỏi/caption đ
 Nếu dữ liệu không có thông tin được hỏi, nói rõ là chưa có thông tin và hỏi thêm một câu ngắn; không tự đoán.";
             systemPrompt += $@"
 
-Hướng dẫn bổ sung do quản trị viên cấu hình (chỉ áp dụng nếu không mâu thuẫn với các giới hạn bảo mật và tính chính xác ở trên):
+Luật quản trị dưới đây dành riêng cho Chatpage. Áp dụng theo thứ tự ưu tiên; luật có số nhỏ hơn được ưu tiên khi các luật mâu thuẫn. Các luật có thể điều chỉnh ngôn ngữ, giọng điệu, độ dài và cách xử lý tình huống, nhưng không được ghi đè yêu cầu về dữ liệu nguồn, tính chính xác, quyền riêng tư hoặc bảo mật:
 {adminRules}";
 
             var contents = conversationHistory.Select(message =>
@@ -296,12 +296,6 @@ Hướng dẫn bổ sung do quản trị viên cấu hình (chỉ áp dụng n�
             return string.IsNullOrWhiteSpace(content)
                 ? throw new InvalidOperationException("Groq API trả về nội dung rỗng.")
                 : content.Trim();
-        }
-
-        private static bool IsGreeting(string message)
-        {
-            var normalized = Regex.Replace(message.Trim().ToLowerInvariant(), @"[^\p{L}\p{N}\s]", "");
-            return normalized is "chào" or "chào bạn" or "hello" or "hi" or "xin chào" or "alo";
         }
 
         private static CourseInfo? FindMentionedCourse(IReadOnlyList<CourseInfo> courses, string message)

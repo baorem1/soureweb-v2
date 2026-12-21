@@ -1,0 +1,255 @@
+@model WebKhoaHoc.Models.ViewModels.YouTubeAdminViewModel
+@{
+    ViewData["Title"] = "YouTube";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="fa-brands fa-youtube text-danger me-2"></i>Quản lý YouTube</h3>
+        <p class="text-muted mb-0">Tải video, xem nội dung trên kênh và tùy chọn Gemini trả lời bình luận.</p>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+@if (TempData["UploadedVideoId"] is string uploadedVideoId)
+{
+    <div class="alert alert-info">
+        Video ID: <code>@uploadedVideoId</code> ·
+        <a href="https://youtu.be/@uploadedVideoId" target="_blank" rel="noopener noreferrer">Mở video</a>
+    </div>
+}
+
+@if (!Model.IsConfigured)
+{
+    <div class="alert alert-warning">
+        <strong>Chưa cấu hình OAuth.</strong>
+        Thêm <code>YouTubeOAuth:ClientId</code> và <code>YouTubeOAuth:ClientSecret</code> vào User Secrets,
+        đồng thời đặt <code>YouTubeOAuth:RedirectUri</code> khớp với Google Cloud Console.
+    </div>
+}
+
+<div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    @if (Model.IsConnected)
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="text-muted small">Kênh YouTube đã kết nối</div>
+                <div class="fw-bold fs-5">@Model.ChannelTitle</div>
+                <a href="https://www.youtube.com/channel/@Model.ChannelId" target="_blank"
+                   rel="noopener noreferrer" class="small">Mở kênh YouTube</a>
+            </div>
+            <form asp-action="Disconnect" method="post"
+                  onsubmit="return confirm('Ngắt kết nối và thu hồi quyền ứng dụng YouTube?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-danger">Ngắt kết nối</button>
+            </form>
+        </div>
+    }
+    else if (Model.IsConfigured)
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h5 class="fw-bold mb-1">Chưa kết nối kênh</h5>
+                <p class="text-muted mb-0">Đăng nhập đúng tài khoản Google đang quản lý kênh muốn đăng video.</p>
+            </div>
+            <a asp-action="Connect" class="btn btn-danger rounded-pill">
+                <i class="fa-brands fa-youtube me-1"></i>Kết nối YouTube
+            </a>
+        </div>
+    }
+</div>
+
+@if (Model.IsConnected)
+{
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h5 class="fw-bold mb-1">Gemini tự trả lời bình luận</h5>
+                <p class="text-muted mb-0">
+                    Chỉ xét bình luận mới sau khi bật; tối đa 20 phản hồi/ngày (UTC).
+                    Bình luận cũ, spam, khiếu nại và câu hỏi thiếu dữ liệu sẽ được bỏ qua.
+                </p>
+                <div class="small mt-2">Hôm nay: @Model.AutoRepliesToday / 20 phản hồi</div>
+            </div>
+            <form asp-action="SetAutoReply" method="post">
+                @Html.AntiForgeryToken()
+                @if (Model.AutoReplyEnabled)
+                {
+                    <input type="hidden" name="enabled" value="false" />
+                    <button type="submit" class="btn btn-outline-danger">Tắt tự trả lời</button>
+                }
+                else
+                {
+                    <input type="hidden" name="enabled" value="true" />
+                    <button type="submit" class="btn btn-success" disabled="@(!Model.GeminiConfigured)"
+                            onclick="return confirm('Gemini sẽ tự đăng câu trả lời công khai lên YouTube, tối đa 20 câu mỗi ngày. Bật tính năng?')">
+                        Bật Gemini tự trả lời
+                    </button>
+                }
+            </form>
+        </div>
+        @if (!Model.GeminiConfigured)
+        {
+            <div class="alert alert-warning mt-3 mb-0">
+                Chưa cấu hình <code>Gemini:ApiKey</code>; chức năng tự trả lời hiện bị tắt.
+            </div>
+        }
+        @if (Model.AutoReplyEnabled)
+        {
+            <div class="alert alert-warning mt-3 mb-0">
+                Tính năng đang bật và sẽ đăng câu trả lời công khai lên YouTube.
+            </div>
+        }
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4" style="max-width:760px">
+        <h5 class="fw-bold mb-3">Tải video lên YouTube</h5>
+        <form asp-action="Upload" method="post" enctype="multipart/form-data"
+              onsubmit="return confirm('Tải video lên kênh YouTube?');">
+            @Html.AntiForgeryToken()
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="Title">Tiêu đề</label>
+                <input class="form-control" id="Title" name="Title" maxlength="100" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="Description">Mô tả</label>
+                <textarea class="form-control" id="Description" name="Description" rows="4" maxlength="5000"></textarea>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="PrivacyStatus">Chế độ hiển thị</label>
+                <select class="form-select" id="PrivacyStatus" name="PrivacyStatus">
+                    <option value="private" selected>Riêng tư</option>
+                    <option value="unlisted">Không công khai</option>
+                    <option value="public">Công khai</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="video">Tệp video</label>
+                <input class="form-control" id="video" name="video" type="file"
+                       accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv" required />
+                <div class="form-text">MP4, WebM hoặc OGG · tối đa 500 MB. Video mới mặc định để riêng tư.</div>
+            </div>
+            <button type="submit" class="btn btn-danger">
+                <i class="fa-solid fa-upload me-1"></i>Tải lên YouTube
+            </button>
+        </form>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4 mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">Video trên kênh</h5>
+            <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Tải lại</a>
+        </div>
+        @if (Model.Videos.Count == 0)
+        {
+            <p class="text-muted mb-0">Chưa có video hoặc YouTube chưa trả về danh sách.</p>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var video in Model.Videos)
+                {
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <div class="border rounded-3 h-100 overflow-hidden">
+                            <a href="https://youtu.be/@video.VideoId" target="_blank" rel="noopener noreferrer">
+                                @if (!string.IsNullOrWhiteSpace(video.ThumbnailUrl))
+                                {
+                                    <img src="@video.ThumbnailUrl" alt="" class="w-100"
+                                         style="aspect-ratio:16/9;object-fit:cover" loading="lazy" />
+                                }
+                            </a>
+                            <div class="p-3">
+                                <a class="fw-semibold text-decoration-none"
+                                   href="https://youtu.be/@video.VideoId" target="_blank" rel="noopener noreferrer">
+                                    @video.Title
+                                </a>
+                                <div class="small text-muted mt-1">
+                                    @video.PrivacyStatus
+                                    @if (video.PublishedAt.HasValue)
+                                    {
+                                        <span> · @video.PublishedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.NextVideosPageToken))
+        {
+            <div class="mt-3">
+                <a asp-action="Index" asp-route-videoPageToken="@Model.NextVideosPageToken"
+                   class="btn btn-outline-primary btn-sm">Video tiếp theo</a>
+            </div>
+        }
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4 mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">Bình luận gần đây</h5>
+            <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Tải lại</a>
+        </div>
+        @if (Model.Comments.Count == 0)
+        {
+            <p class="text-muted mb-0">Chưa có bình luận hoặc YouTube chưa trả về dữ liệu.</p>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-3">
+                @foreach (var comment in Model.Comments)
+                {
+                    var statusLabel = comment.AutoReplyStatus switch
+                    {
+                        WebKhoaHoc.Models.YouTubeAutoReplyStatus.Processing => "Đang xử lý",
+                        WebKhoaHoc.Models.YouTubeAutoReplyStatus.Posting => "Đang gửi",
+                        WebKhoaHoc.Models.YouTubeAutoReplyStatus.Replied => "Đã trả lời",
+                        WebKhoaHoc.Models.YouTubeAutoReplyStatus.Skipped => "Đã bỏ qua",
+                        WebKhoaHoc.Models.YouTubeAutoReplyStatus.Failed => "Gửi lỗi",
+                        _ => "Chưa xử lý"
+                    };
+                    <div class="border rounded-3 p-3">
+                        <div class="d-flex flex-wrap justify-content-between gap-2">
+                            <strong>@comment.Author</strong>
+                            <a href="https://youtu.be/@comment.VideoId?lc=@comment.CommentId"
+                               target="_blank" rel="noopener noreferrer" class="small">Mở bình luận</a>
+                        </div>
+                        <div class="mt-2" style="white-space:pre-wrap">@comment.Text</div>
+                        <div class="small text-muted mt-2">
+                            @if (comment.PublishedAt.HasValue)
+                            {
+                                <span>@comment.PublishedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · </span>
+                            }
+                            @comment.ReplyCount phản hồi · Trạng thái Gemini: @statusLabel
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(comment.GeneratedReply))
+                        {
+                            <div class="alert alert-success mt-2 mb-0">
+                                <strong>Đã tạo phản hồi:</strong> @comment.GeneratedReply
+                            </div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(comment.AutoReplyError))
+                        {
+                            <div class="small text-muted mt-2">@comment.AutoReplyError</div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.NextCommentsPageToken))
+        {
+            <div class="mt-3">
+                <a asp-action="Index" asp-route-commentPageToken="@Model.NextCommentsPageToken"
+                   class="btn btn-outline-primary btn-sm">Bình luận tiếp theo</a>
+            </div>
+        }
+    </div>
+}

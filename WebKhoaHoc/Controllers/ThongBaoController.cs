@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Hosting;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Services;
@@ -14,15 +15,18 @@ public class ThongBaoController : Controller
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ThongBaoService _thongBaoService;
+    private readonly IWebHostEnvironment _environment;
 
     public ThongBaoController(
         AppDbContext context,
         UserManager<ApplicationUser> userManager,
-        ThongBaoService thongBaoService)
+        ThongBaoService thongBaoService,
+        IWebHostEnvironment environment)
     {
         _context = context;
         _userManager = userManager;
         _thongBaoService = thongBaoService;
+        _environment = environment;
     }
 
     [HttpGet]
@@ -36,6 +40,7 @@ public class ThongBaoController : Controller
 
         var notifications = await _context.ThongBaos
             .AsNoTracking()
+            .Include(notification => notification.TepDinhKems)
             .Where(notification => notification.UserId == user.Id)
             .OrderByDescending(notification => notification.NgayTao)
             .Take(100)
@@ -43,6 +48,45 @@ public class ThongBaoController : Controller
 
         ViewBag.UnreadCount = notifications.Count(notification => notification.NgayDoc == null);
         return View(notifications);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Attachment(int id, bool download = false, CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null)
+            return Challenge();
+
+        var attachment = await _context.ThongBaoTepDinhKems
+            .AsNoTracking()
+            .Include(item => item.ThongBao)
+            .FirstOrDefaultAsync(
+                item => item.Id == id && item.ThongBao.UserId == user.Id,
+                cancellationToken);
+        if (attachment == null ||
+            !string.Equals(Path.GetFileName(attachment.TenLuu), attachment.TenLuu, StringComparison.Ordinal))
+        {
+            return NotFound();
+        }
+
+        var directory = Path.GetFullPath(Path.Combine(
+            _environment.ContentRootPath,
+            "App_Data",
+            "notification-attachments"));
+        var directoryPrefix = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        var path = Path.GetFullPath(Path.Combine(directory, attachment.TenLuu));
+        if (!path.StartsWith(directoryPrefix, StringComparison.OrdinalIgnoreCase) ||
+            !System.IO.File.Exists(path))
+        {
+            return NotFound();
+        }
+
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        if (!download && attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            return PhysicalFile(path, attachment.ContentType);
+
+        return PhysicalFile(path, attachment.ContentType, attachment.TenGoc);
     }
 
     [HttpPost]

@@ -37,8 +37,6 @@ namespace WebKhoaHoc.Services
         public async Task<string> GetResponseAsync(IReadOnlyList<ChatMessage> conversationHistory)
         {
             var userMessage = conversationHistory.LastOrDefault(message => message.Role == "user")?.Content ?? "";
-            if (IsGreeting(userMessage) && conversationHistory.LastOrDefault(message => message.Role == "user")?.ImageDataUrl == null)
-                return "Chào bạn! Bạn muốn tìm hiểu khóa học nào?";
 
             var apiKey = _configuration["OpenRouter:ApiKey"];
             if (string.IsNullOrWhiteSpace(apiKey))
@@ -72,6 +70,30 @@ namespace WebKhoaHoc.Services
                 .ToListAsync();
 
             var khoaHocIds = khoaHocList.Select(k => k.Id).ToList();
+            var chuongHocList = await _context.ChuongHocs
+                .AsNoTracking()
+                .Where(chuong => khoaHocIds.Contains(chuong.KhoaHocId))
+                .OrderBy(chuong => chuong.KhoaHocId)
+                .ThenBy(chuong => chuong.ThuTu)
+                .Select(chuong => new
+                {
+                    chuong.Id,
+                    chuong.KhoaHocId,
+                    chuong.TenChuong
+                })
+                .ToListAsync();
+            var chuongHocIds = chuongHocList.Select(chuong => chuong.Id).ToList();
+            var baiHocList = await _context.BaiHocs
+                .AsNoTracking()
+                .Where(baiHoc => chuongHocIds.Contains(baiHoc.ChuongHocId))
+                .OrderBy(baiHoc => baiHoc.ChuongHocId)
+                .ThenBy(baiHoc => baiHoc.ThuTu)
+                .Select(baiHoc => new
+                {
+                    baiHoc.ChuongHocId,
+                    baiHoc.TieuDe
+                })
+                .ToListAsync();
             var danhGiaCongKhai = await _context.DanhGias
                 .AsNoTracking()
                 .Where(d => d.SoSao >= 1 && d.SoSao <= 5 && khoaHocIds.Contains(d.KhoaHocId))
@@ -116,26 +138,41 @@ namespace WebKhoaHoc.Services
                     return $"- {k.TenKhoaHoc}: {moTa}; giá hiện tại {gia}{khuyenMai}; cấp độ {capDo}; thời lượng {k.ThoiLuong} phút{danhMuc}{giangVien}{gioiThieuGiangVien}{danhGia}{noiBat}.";
                 }));
 
+            var curriculumContext = chuongHocList.Count == 0
+                ? "Chưa có mục lục chương và bài học công khai để tham khảo."
+                : "Mục lục chương và bài học công khai:\n" + string.Join("\n", chuongHocList.Select(chuong =>
+                {
+                    var tenKhoaHoc = khoaHocList.First(khoaHoc => khoaHoc.Id == chuong.KhoaHocId).TenKhoaHoc;
+                    var baiHoc = baiHocList
+                        .Where(item => item.ChuongHocId == chuong.Id)
+                        .Select(item => item.TieuDe)
+                        .ToList();
+                    var danhSachBai = baiHoc.Count == 0 ? "chưa có bài học" : string.Join(", ", baiHoc);
+                    return $"- {tenKhoaHoc} / {chuong.TenChuong}: {danhSachBai}.";
+                }));
+
             var promotionContext = maGiamGiaHienHanh.Count == 0
                 ? "Hiện không có mã giảm giá nào đang hiệu lực."
                 : "Mã giảm giá đang hiệu lực hôm nay:\n" + string.Join("\n", maGiamGiaHienHanh.Select(m =>
                     $"- Mã {m.Ma}: giảm {m.PhanTram}%, hết hạn {m.NgayHetHan:dd/MM/yyyy}."));
-            var adminRules = await _rules.BuildPromptRulesAsync();
+            var adminRules = await _rules.BuildPromptRulesAsync(LuatAIPhamVi.Chatbox);
 
-            var systemPrompt = $@"Thông tin công khai về các khóa học đang hiển thị, giảng viên, danh mục và đánh giá đã duyệt:
+            var systemPrompt = $@"Thông tin nguồn công khai về khóa học, giảng viên, danh mục và đánh giá đã duyệt:
 {courseContext}
+{curriculumContext}
 {promotionContext}
-Bạn là nhân viên tư vấn khóa học của spaceX-VN, giao tiếp tự nhiên bằng tiếng Việt.
-Chỉ tư vấn dựa trên thông tin công khai ở trên; không truy cập hay tiết lộ dữ liệu tài khoản, học viên, đơn hàng, liên hệ riêng của giảng viên hoặc dữ liệu nội bộ.
-Chỉ nêu mã giảm giá được đánh dấu công khai và đang hiệu lực ở trên. Không tiết lộ, ám chỉ hoặc xác nhận sự tồn tại của mã riêng tư; nếu không có mã công khai, hãy nói hiện chưa có mã công khai và không bịa mã. Không cam kết mã còn dùng được tại thời điểm thanh toán.
-Khi đề xuất, chọn tối đa 2 khóa phù hợp nhất với mục tiêu, trình độ và ngân sách khách đã nêu, rồi nói ngắn gọn lý do.
-Nếu chưa rõ nhu cầu, hỏi từng câu một về mục tiêu, kinh nghiệm hoặc ngân sách; không hỏi lại điều khách đã nói.
-Trả lời tự nhiên, thường 1-3 câu; không tự giới thiệu, không lặp lời chào và không đưa danh sách dài.
-Nếu khách hỏi về hoàn tiền hoặc chính sách không có trong dữ liệu, nói rõ hiện chưa có thông tin để xác nhận, không khẳng định có hay không được hoàn tiền và đề nghị nhân viên CSKH kiểm tra.
-Nếu danh sách không có khóa phù hợp hoặc không có dữ liệu được hỏi, nói rõ điều đó và đề nghị khách chọn tiêu chí khác.";
+Bạn là trợ lý đồng hành của spaceX-VN Academy, vừa hỗ trợ học tập vừa tư vấn khóa học. Mặc định giao tiếp bằng tiếng Việt, thân thiện, tự nhiên, thẳng thắn, không sáo rỗng; ưu tiên câu ngắn, dễ đọc. Có thể đổi ngôn ngữ hoặc phong cách theo yêu cầu của người dùng hoặc luật quản trị áp dụng cho Chatbox.
+Nhận biết nhu cầu qua câu hỏi: nếu người dùng muốn học hoặc đang vướng bài, hãy hỗ trợ giải thích và gợi ý lộ trình/bài học phù hợp; nếu họ đang tìm khóa, so sánh lựa chọn hoặc hỏi giá, hãy tư vấn khóa phù hợp dựa trên mục tiêu, trình độ và ngân sách đã nêu.
+Giải thích khái niệm theo từng bước nhỏ, dùng ví dụ đời thường dễ hiểu. Không khẳng định rằng một khái niệm hoặc nội dung được dạy trong khóa nếu nguồn không thể hiện điều đó.
+Chỉ nêu thông tin cụ thể về khóa học, bài học, giá, khuyến mãi và chính sách khi có trong dữ liệu nguồn ở trên hoặc hướng dẫn bổ sung hợp lệ. Không tự bịa, suy đoán hay trình bày thông tin chưa rõ như sự thật.
+Nếu thiếu thông tin, nói rõ là chưa có dữ liệu để xác nhận và hỏi thêm điều cần thiết. Nếu liên quan khiếu nại hoặc yêu cầu hoàn tiền phức tạp, không tự kết luận; hướng dẫn học viên liên hệ đội hỗ trợ qua kênh hỗ trợ chính thức trên website.
+Khi tư vấn mua khóa, chỉ nêu lợi ích khớp nhu cầu đã chia sẻ, tối đa 2 gợi ý phù hợp; không gây áp lực mua hàng. Nếu người dùng chỉ cần giải đáp bài học, tập trung giúp họ học thay vì chuyển câu trả lời thành lời chào mời mua khóa.
+Không truy cập hay tiết lộ dữ liệu tài khoản, học viên, đơn hàng, liên hệ riêng của giảng viên hoặc dữ liệu nội bộ.
+Chỉ nêu mã giảm giá được đánh dấu công khai và đang hiệu lực ở trên. Không tiết lộ, ám chỉ hoặc xác nhận sự tồn tại của mã riêng tư; không cam kết mã còn dùng được tại thời điểm thanh toán.
+Nếu chưa rõ mục tiêu hoặc vướng mắc, hỏi từng câu một; không hỏi lại điều học viên đã nói. Thường trả lời trong 1-3 câu, trừ khi cần hướng dẫn từng bước.";
             systemPrompt += $@"
 
-Hướng dẫn bổ sung do quản trị viên cấu hình (chỉ áp dụng nếu không mâu thuẫn với các giới hạn bảo mật và tính chính xác ở trên):
+Luật quản trị dưới đây dành riêng cho Chatbox. Áp dụng theo thứ tự ưu tiên; luật có số nhỏ hơn được ưu tiên khi các luật mâu thuẫn. Các luật có thể điều chỉnh ngôn ngữ, giọng điệu, độ dài và cách xử lý tình huống, nhưng không được ghi đè yêu cầu về dữ liệu nguồn, tính chính xác, quyền riêng tư hoặc bảo mật:
 {adminRules}";
 
             var apiMessages = new List<object> { new { role = "system", content = systemPrompt } };
@@ -208,22 +245,5 @@ Hướng dẫn bổ sung do quản trị viên cấu hình (chỉ áp dụng n�
             return reply.Trim();
         }
 
-        private static bool IsGreeting(string message)
-        {
-            var normalized = message
-                .Trim()
-                .Normalize(NormalizationForm.FormD);
-            var withoutDiacritics = new string(normalized
-                .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
-                .ToArray())
-                .Normalize(NormalizationForm.FormC);
-            var greeting = string.Join(' ', withoutDiacritics
-                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                .Select(word => new string(word.Where(char.IsLetter).ToArray())))
-                .ToLowerInvariant();
-
-            return greeting is "chao" or "chao ban" or "xin chao" or "xin chao ban"
-                or "hello" or "hi" or "hey" or "alo";
-        }
     }
 }

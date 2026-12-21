@@ -19,7 +19,11 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
         public async Task<IActionResult> Index() => View(await _service.GetAllAsync());
 
-        public IActionResult Create() => View("Edit", new LuatAI { KichHoat = true, PhamVi = "CSKH web" });
+        public IActionResult Create() => View("Edit", new LuatAI
+        {
+            KichHoat = true,
+            PhamVi = LuatAIPhamVi.Chatbox
+        });
 
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(LuatAI model)
@@ -33,6 +37,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public async Task<IActionResult> Edit(int id)
         {
             var rule = await _service.GetAsync(id);
+            if (rule != null)
+                ViewBag.IsLegacyScope = LuatAIPhamVi.IsLegacyShared(rule.PhamVi);
             return rule == null ? NotFound() : View(rule);
         }
 
@@ -77,9 +83,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             return RedirectToAction(nameof(History), new { id });
         }
 
-        public async Task<IActionResult> PreviewPrompt()
+        public async Task<IActionResult> PreviewPrompt(
+            string scope = LuatAIPhamVi.Chatbox,
+            CancellationToken cancellationToken = default)
         {
-            ViewBag.Prompt = await _service.BuildPromptRulesAsync();
+            if (!LuatAIPhamVi.IsBotScope(scope))
+                return BadRequest();
+
+            ViewBag.Scope = scope;
+            ViewBag.ScopeName = LuatAIPhamVi.GetDisplayName(scope);
+            ViewBag.Prompt = await _service.BuildPromptRulesAsync(scope, cancellationToken);
             return View();
         }
     }

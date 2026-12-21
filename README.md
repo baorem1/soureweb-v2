@@ -35,12 +35,17 @@ https://localhost:7058/GioHang/PayOSWebhookSetup
 --setup host
 $project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
 dotnet user-secrets set "PayOS:BaseUrl" "https://fair-dark-shadows-guestbook.trycloudflare.com" --project $project
+--ytb
+$project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
+dotnet user-secrets set "YouTubeOAuth:ClientId" "<Client ID>" --project $project
+dotnet user-secrets set "YouTubeOAuth:ClientSecret" "<Client Secret>" --project $project
+dotnet user-secrets set "Gemini:ApiKey" "<Gemini API key>" --project $project
 
-## Triển khai website lên hosting
-
-- Cấu hình `ConnectionStrings__DefaultConnection` và các khóa dịch vụ trong mục biến môi trường/secret của hosting; không đưa giá trị thật vào Git hoặc `appsettings.json`.
-- Nếu hosting đặt website sau reverse proxy, cấu hình `ForwardedHeaders__KnownProxies__0` (và các chỉ số tiếp theo) bằng IP của proxy tin cậy. Không cấu hình proxy tùy ý.
-- Đặt `ASPNETCORE_ENVIRONMENT=Production`, bật HTTPS và cập nhật `AllowedHosts` theo tên miền thực tế.
-- Chính sách mật khẩu mới yêu cầu tối thiểu 12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt. Tài khoản hiện hữu không tự bị đổi mật khẩu; cần yêu cầu đặt lại các mật khẩu yếu trước khi mở dịch vụ công khai.
-
+YouTube OAuth setup:
+- Add `https://localhost:7058/admin/youtube/oauth-callback` to the OAuth client's authorized redirect URIs.
+- The site requests `youtube.upload` for uploads and `youtube.force-ssl` for channel video/comment management and replies.
+- After changing scopes, disconnect the old connection and authorize again so Google grants the new permissions.
+- Gemini auto-reply is opt-in in Admin > YouTube, disabled by default, and capped at 20 attempted replies per UTC day. It only processes comments created after it is enabled.
+- The Gemini service uses `Gemini:Model` when configured; otherwise it uses the app's `gemini-3.5-flash-lite` default.
+- Never paste OAuth client secrets or Gemini API keys into chat, screenshots, source control, or public configuration. If a secret was exposed, rotate it in its provider console and update User Secrets.
 

@@ -34,6 +34,9 @@ namespace WebKhoaHoc.Data
         public DbSet<TienDoHoc> TienDoHocs { get; set; }
         public DbSet<TinNhan> TinNhans { get; set; }
         public DbSet<ThongBao> ThongBaos { get; set; }
+        public DbSet<ThongBaoTepDinhKem> ThongBaoTepDinhKems { get; set; }
+        public DbSet<YouTubeChannelConnection> YouTubeChannelConnections { get; set; }
+        public DbSet<YouTubeAutoReplyLog> YouTubeAutoReplyLogs { get; set; }
 
         // =========================================================
         // CẤU HÌNH PRECISION CHO CÁC TRƯỜNG DECIMAL
@@ -41,6 +44,17 @@ namespace WebKhoaHoc.Data
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+
+            builder.Entity<YouTubeChannelConnection>()
+                .Property(connection => connection.Id)
+                .ValueGeneratedNever();
+
+            builder.Entity<YouTubeAutoReplyLog>()
+                .HasIndex(log => log.CommentId)
+                .IsUnique();
+
+            builder.Entity<YouTubeAutoReplyLog>()
+                .HasIndex(log => log.AttemptedAtUtc);
 
             // Cấu hình cho bảng KhoaHoc
             builder.Entity<KhoaHoc>()
@@ -101,6 +115,12 @@ namespace WebKhoaHoc.Data
                 .HasOne(notification => notification.User)
                 .WithMany(user => user.ThongBaos)
                 .HasForeignKey(notification => notification.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<ThongBaoTepDinhKem>()
+                .HasOne(attachment => attachment.ThongBao)
+                .WithMany(notification => notification.TepDinhKems)
+                .HasForeignKey(attachment => attachment.ThongBaoId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             builder.Entity<DangKyKhoaHoc>()

@@ -22,17 +22,36 @@
         </div>
         <div class="mb-3">
             <label asp-for="PhamVi" class="form-label fw-bold">Phạm vi</label>
-            <input asp-for="PhamVi" class="form-control" placeholder="Ví dụ: CSKH web, thanh toán" />
+            <select asp-for="PhamVi" class="form-select">
+                <option value="@WebKhoaHoc.Models.LuatAIPhamVi.Chatbox">Chatbox · khung chat trên website</option>
+                <option value="@WebKhoaHoc.Models.LuatAIPhamVi.Chatpage">Chatpage · Facebook Messenger</option>
+                <option value="@WebKhoaHoc.Models.LuatAIPhamVi.YouTube">YouTube · trả lời bình luận</option>
+                <option value="@WebKhoaHoc.Models.LuatAIPhamVi.GeminiStats">Gemini thống kê · bảng điều khiển Admin</option>
+                <option value="@WebKhoaHoc.Models.LuatAIPhamVi.AllBots">Tất cả bot · Chatbox, Chatpage, Gemini thống kê và YouTube</option>
+            </select>
+            <span asp-validation-for="PhamVi" class="text-danger"></span>
+            @if (ViewBag.IsLegacyScope is true)
+            {
+                <div class="form-text text-warning">
+                    Luật cũ đang áp dụng cho Chatbox và Chatpage. Khi lưu, hãy chọn phạm vi mới để giới hạn hoặc mở rộng áp dụng.
+                </div>
+            }
         </div>
         <div class="mb-3">
             <label asp-for="NoiDung" class="form-label fw-bold">Nội dung luật</label>
-            <textarea asp-for="NoiDung" class="form-control" rows="7" placeholder="Mô tả rõ cách AI phải trả lời..."></textarea>
+            <textarea asp-for="NoiDung" class="form-control" rows="7"
+                      placeholder="Ví dụ: Khi học viên hỏi chưa rõ mục tiêu, hãy hỏi từng câu một. Trả lời ngắn gọn, thân thiện."></textarea>
             <span asp-validation-for="NoiDung" class="text-danger"></span>
+            <div class="form-text">
+                Viết thành hướng dẫn cụ thể, có thể làm theo. Ví dụ: giọng điệu, cách hỏi thêm, hoặc cách xử lý một tình huống.
+                Luật không thay thế dữ liệu khóa học/giá và không được ghi đè giới hạn bảo mật.
+            </div>
         </div>
         <div class="row">
             <div class="col-md-4 mb-3">
                 <label asp-for="ThuTuUuTien" class="form-label fw-bold">Thứ tự ưu tiên</label>
                 <input asp-for="ThuTuUuTien" class="form-control" type="number" min="0" />
+                <div class="form-text">Số nhỏ hơn được áp dụng trước nếu các luật mâu thuẫn.</div>
             </div>
             <div class="col-md-4 mb-3 d-flex align-items-end">
                 <div class="form-check mb-2">

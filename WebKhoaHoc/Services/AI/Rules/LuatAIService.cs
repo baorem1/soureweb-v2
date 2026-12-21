@@ -16,7 +16,8 @@ namespace WebKhoaHoc.Services
         public Task<List<LuatAI>> GetAllAsync(CancellationToken cancellationToken = default) =>
             _context.LuatAIs
                 .Include(rule => rule.NguoiCapNhat)
-                .OrderBy(rule => rule.ThuTuUuTien)
+                .OrderBy(rule => rule.PhamVi)
+                .ThenBy(rule => rule.ThuTuUuTien)
                 .ThenBy(rule => rule.Id)
                 .ToListAsync(cancellationToken);
 
@@ -25,9 +26,12 @@ namespace WebKhoaHoc.Services
 
         public async Task<LuatAI> CreateAsync(LuatAI rule, string? userId, CancellationToken cancellationToken = default)
         {
+            if (!LuatAIPhamVi.IsValid(rule.PhamVi))
+                throw new ArgumentException("Phạm vi luật AI không hợp lệ.", nameof(rule));
+
             rule.TenLuat = rule.TenLuat.Trim();
             rule.NoiDung = rule.NoiDung.Trim();
-            rule.PhamVi = string.IsNullOrWhiteSpace(rule.PhamVi) ? "CSKH web" : rule.PhamVi.Trim();
+            rule.PhamVi = rule.PhamVi.Trim();
             rule.NguoiCapNhatId = userId;
             rule.NgayTao = DateTime.Now;
             rule.NgayCapNhat = DateTime.Now;
@@ -39,12 +43,15 @@ namespace WebKhoaHoc.Services
 
         public async Task<bool> UpdateAsync(LuatAI rule, string? userId, CancellationToken cancellationToken = default)
         {
+            if (!LuatAIPhamVi.IsValid(rule.PhamVi))
+                throw new ArgumentException("Phạm vi luật AI không hợp lệ.", nameof(rule));
+
             var current = await _context.LuatAIs.FirstOrDefaultAsync(item => item.Id == rule.Id, cancellationToken);
             if (current == null) return false;
 
             current.TenLuat = rule.TenLuat.Trim();
             current.NoiDung = rule.NoiDung.Trim();
-            current.PhamVi = string.IsNullOrWhiteSpace(rule.PhamVi) ? "CSKH web" : rule.PhamVi.Trim();
+            current.PhamVi = rule.PhamVi.Trim();
             current.KichHoat = rule.KichHoat;
             current.ThuTuUuTien = rule.ThuTuUuTien;
             current.NguoiCapNhatId = userId;
@@ -71,21 +78,35 @@ namespace WebKhoaHoc.Services
         {
             if (direction is not (-1 or 1)) return false;
 
+            var rule = await _context.LuatAIs
+                .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            if (rule == null) return false;
+
             var rules = await _context.LuatAIs
-                .OrderBy(rule => rule.ThuTuUuTien)
-                .ThenBy(rule => rule.Id)
+                .Where(item => item.PhamVi == rule.PhamVi)
+                .OrderBy(item => item.ThuTuUuTien)
+                .ThenBy(item => item.Id)
                 .ToListAsync(cancellationToken);
-            var index = rules.FindIndex(rule => rule.Id == id);
+            var index = rules.FindIndex(item => item.Id == id);
             var targetIndex = index + direction;
             if (index < 0 || targetIndex < 0 || targetIndex >= rules.Count) return false;
 
-            (rules[index].ThuTuUuTien, rules[targetIndex].ThuTuUuTien) =
-                (rules[targetIndex].ThuTuUuTien, rules[index].ThuTuUuTien);
-            rules[index].NguoiCapNhatId = userId;
-            rules[targetIndex].NguoiCapNhatId = userId;
-            rules[index].NgayCapNhat = rules[targetIndex].NgayCapNhat = DateTime.Now;
+            var movedRule = rules[index];
+            rules.RemoveAt(index);
+            rules.Insert(targetIndex, movedRule);
+
+            var now = DateTime.Now;
+            for (var i = 0; i < rules.Count; i++)
+            {
+                if (rules[i].ThuTuUuTien == i) continue;
+
+                rules[i].ThuTuUuTien = i;
+                rules[i].NguoiCapNhatId = userId;
+                rules[i].NgayCapNhat = now;
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
-            await AddHistoryAsync(rules[index], "Đổi thứ tự ưu tiên", userId, cancellationToken);
+            await AddHistoryAsync(movedRule, "Đổi thứ tự ưu tiên", userId, cancellationToken);
             return true;
         }
 
@@ -118,16 +139,28 @@ namespace WebKhoaHoc.Services
             return true;
         }
 
-        public async Task<string> BuildPromptRulesAsync(CancellationToken cancellationToken = default)
+        public async Task<string> BuildPromptRulesAsync(
+            string scope,
+            CancellationToken cancellationToken = default)
         {
+            if (!LuatAIPhamVi.IsBotScope(scope))
+                throw new ArgumentException("Chọn Chatbox, Chatpage hoặc YouTube để xem luật áp dụng.", nameof(scope));
+
+            var legacySharedScopes = new[] { "Mọi hội thoại", "CSKH", "CSKH web" };
+            var includesLegacySharedRules = scope is LuatAIPhamVi.Chatbox or LuatAIPhamVi.Chatpage;
             var rules = await _context.LuatAIs
                 .AsNoTracking()
-                .Where(rule => rule.KichHoat)
+                .Where(rule => rule.KichHoat &&
+                    (rule.PhamVi == scope ||
+                     rule.PhamVi == LuatAIPhamVi.AllBots ||
+                     (includesLegacySharedRules && legacySharedScopes.Contains(rule.PhamVi))))
                 .OrderBy(rule => rule.ThuTuUuTien)
                 .ThenBy(rule => rule.Id)
                 .ToListAsync(cancellationToken);
-            var output = string.Join("\n", rules.Select((rule, index) =>
-                $"{index + 1}. [{rule.PhamVi}] {rule.TenLuat}: {rule.NoiDung}"));
+            var output = string.Join("\n", rules.Select(rule =>
+                $"- Ưu tiên {rule.ThuTuUuTien}: {rule.TenLuat}: {rule.NoiDung}"));
+            if (output.Length == 0)
+                return $"Chưa có luật đang bật cho {LuatAIPhamVi.GetDisplayName(scope)}.";
             return output.Length <= 12000 ? output : output[..12000];
         }
 

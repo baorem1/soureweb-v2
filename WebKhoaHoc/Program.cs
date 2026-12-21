@@ -59,6 +59,14 @@ builder.Services.AddHttpClient<IMessengerChatbotService, GroqMessengerChatbotSer
     client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddHttpClient<IFacebookMessengerService, FacebookMessengerService>(client =>
     client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.Configure<YouTubeOAuthOptions>(
+    builder.Configuration.GetSection(YouTubeOAuthOptions.SectionName));
+builder.Services.AddHttpClient("YouTube", client =>
+    client.Timeout = TimeSpan.FromMinutes(30));
+builder.Services.AddHttpClient<IYouTubeGeminiReplyService, GeminiYouTubeReplyService>(client =>
+    client.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddScoped<IYouTubeAdminService, YouTubeAdminService>();
+builder.Services.AddHostedService<YouTubeAutoReplyWorker>();
 builder.Services.AddScoped<SupportReplyProcessor>();
 builder.Services.AddSingleton<SupportReplyQueue>();
 builder.Services.AddSingleton<ISupportReplyQueue>(services => services.GetRequiredService<SupportReplyQueue>());
@@ -76,11 +84,11 @@ builder.Services.AddSession(options => {
 
 // 5. CẤU HÌNH IDENTITY
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
-    options.Password.RequireDigit = true;
-    options.Password.RequireLowercase = true;
-    options.Password.RequireUppercase = true;
-    options.Password.RequireNonAlphanumeric = true;
-    options.Password.RequiredLength = 12;
+    options.Password.RequireDigit = false;
+    options.Password.RequireLowercase = false;
+    options.Password.RequireUppercase = false;
+    options.Password.RequireNonAlphanumeric = false;
+    options.Password.RequiredLength = 6;
     options.User.RequireUniqueEmail = true;
     options.SignIn.RequireConfirmedEmail = false;
     options.Lockout.MaxFailedAccessAttempts = 5;

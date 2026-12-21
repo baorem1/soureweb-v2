@@ -78,7 +78,13 @@ namespace WebKhoaHoc.Controllers
 		[EnableRateLimiting("auth-email")]
 		public async Task<IActionResult> Register(RegisterViewModel model)
 		{
-			if (!ModelState.IsValid) return RedirectToAction("Index", "Home");
+			if (!ModelState.IsValid)
+			{
+				TempData["Error"] = ModelState.ContainsKey(nameof(model.MatKhau))
+					? "Mật khẩu phải có ít nhất 6 ký tự."
+					: "Vui lòng kiểm tra lại thông tin đăng ký.";
+				return RedirectToAction("Index", "Home");
+			}
 
 			var checkEmail = await _userManager.FindByEmailAsync(model.Email);
 			if (checkEmail != null)
@@ -196,9 +202,10 @@ namespace WebKhoaHoc.Controllers
 			if (string.IsNullOrWhiteSpace(email) ||
 				string.IsNullOrWhiteSpace(code) ||
 				string.IsNullOrWhiteSpace(matkhau_moi) ||
+				matkhau_moi.Length < 6 ||
 				matkhau_moi != xacnhan_matkhau)
 			{
-				ViewData["RecoveryError"] = "Vui lòng kiểm tra mã và xác nhận mật khẩu mới.";
+				ViewData["RecoveryError"] = "Vui lòng kiểm tra mã và nhập mật khẩu mới gồm ít nhất 6 ký tự, xác nhận chính xác.";
 				return View();
 			}
 

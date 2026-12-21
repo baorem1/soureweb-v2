@@ -62,6 +62,7 @@ namespace WebKhoaHoc.Services
                     GiaGoc = item.GiaGoc,
                     GiaKhuyenMai = item.GiaKhuyenMai,
                     LaMienPhi = item.LaMienPhi,
+                    ImageUrl = item.AnhBia,
                     InstructorName = item.GiangVien.HoTen,
                     CategoryName = item.DanhMuc.TenDanhMuc
                 })
@@ -75,7 +76,8 @@ namespace WebKhoaHoc.Services
                 course.Id,
                 message,
                 createdByUserId,
-                cancellationToken);
+                cancellationToken,
+                imageUrl: courseDetails.ImageUrl);
         }
 
         public async Task<bool> QueueGraduationPostAsync(
@@ -87,27 +89,32 @@ namespace WebKhoaHoc.Services
             var courseDetails = await _context.KhoaHocs
                 .AsNoTracking()
                 .Where(item => item.Id == course.Id)
-                .Select(item => new { item.TenKhoaHoc, InstructorName = item.GiangVien.HoTen })
+                .Select(item => new
+                {
+                    item.TenKhoaHoc,
+                    item.CapDo,
+                    InstructorName = item.GiangVien.HoTen,
+                    CategoryName = item.DanhMuc.TenDanhMuc,
+                    CourseImageUrl = item.AnhBia
+                })
                 .FirstAsync(cancellationToken);
-            var anonymousMessage = BuildGraduationMessage(
-                courseDetails.TenKhoaHoc,
-                courseDetails.InstructorName,
-                null);
             var student = await _context.ApplicationUsers
                 .AsNoTracking()
-                .Where(user => user.Id == userId)
-                .Select(user => new
+                .Where(item => item.Id == userId)
+                .Select(item => new
                 {
-                    user.HoTen,
-                    user.AnhDaiDien,
-                    user.DongYCongKhaiTotNghiep
+                    item.HoTen,
+                    item.AnhDaiDien
                 })
                 .FirstOrDefaultAsync(cancellationToken);
-
             var message = BuildGraduationMessage(
                 courseDetails.TenKhoaHoc,
                 courseDetails.InstructorName,
+                courseDetails.CategoryName,
+                courseDetails.CapDo,
                 student?.HoTen);
+            var hasStudentAvatar = !string.IsNullOrWhiteSpace(student?.AnhDaiDien);
+
             return await AddPostIfMissingAsync(
                 eventKey,
                 FacebookPagePostType.StudentGraduated,
@@ -115,9 +122,9 @@ namespace WebKhoaHoc.Services
                 message,
                 null,
                 cancellationToken,
-                anonymousMessage,
-                student.AnhDaiDien,
-                userId);
+                null,
+                hasStudentAvatar ? student!.AnhDaiDien : courseDetails.CourseImageUrl,
+                hasStudentAvatar ? userId : null);
         }
 
         public async Task<string> PublishAsync(FacebookPagePost post, CancellationToken cancellationToken = default)
@@ -139,16 +146,25 @@ namespace WebKhoaHoc.Services
             }
 
             var hasImage = !string.IsNullOrWhiteSpace(post.ImageUrl);
-            Uri? imageUri = null;
+            string? imagePath = null;
             if (hasImage)
             {
-                if (!Uri.TryCreate(post.ImageUrl, UriKind.Absolute, out var parsedImageUri) ||
-                    parsedImageUri.Scheme != Uri.UriSchemeHttps)
+                if (post.Type == FacebookPagePostType.CoursePublished ||
+                    (post.Type == FacebookPagePostType.StudentGraduated &&
+                     post.ImageUrl!.StartsWith("/uploads/khoahoc/", StringComparison.OrdinalIgnoreCase)))
                 {
-                    throw new InvalidOperationException("Ảnh tốt nghiệp phải có URL HTTPS hợp lệ.");
+                    imagePath = GetLocalCourseImagePath(post.ImageUrl!);
                 }
+                else
+                {
+                    if (!Uri.TryCreate(post.ImageUrl, UriKind.Absolute, out var imageUri) ||
+                        imageUri.Scheme != Uri.UriSchemeHttps)
+                    {
+                        throw new InvalidOperationException("Ảnh bài đăng phải có URL HTTPS hợp lệ.");
+                    }
 
-                imageUri = parsedImageUri;
+                    imagePath = GetLocalGraduationImagePath(imageUri);
+                }
             }
 
             var edge = hasImage ? "photos" : "feed";
@@ -157,14 +173,34 @@ namespace WebKhoaHoc.Services
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
             if (hasImage)
             {
-                var imagePath = GetLocalGraduationImagePath(imageUri!);
-                var imageBytes = await File.ReadAllBytesAsync(imagePath, cancellationToken);
+                var imageBytes = await File.ReadAllBytesAsync(imagePath!, cancellationToken);
+                var extension = Path.GetExtension(imagePath);
+                var contentType = extension.ToLowerInvariant() switch
+                {
+                    ".png" => "image/png",
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".webp" => "image/webp",
+                    _ => throw new InvalidOperationException("Định dạng ảnh bài đăng không được hỗ trợ.")
+                };
+                var uploadFileName = Path.GetFileName(imagePath);
+                if (contentType == "image/webp")
+                {
+                    using var bitmap = SkiaSharp.SKBitmap.Decode(imageBytes)
+                        ?? throw new InvalidDataException("Không đọc được ảnh khóa học.");
+                    using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+                    using var encoded = image.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90)
+                        ?? throw new InvalidDataException("Không thể chuyển đổi ảnh khóa học.");
+                    imageBytes = encoded.ToArray();
+                    contentType = "image/jpeg";
+                    uploadFileName = Path.ChangeExtension(uploadFileName, ".jpg");
+                }
+
                 var content = new MultipartFormDataContent();
                 content.Add(new StringContent(accessToken), "access_token");
                 content.Add(new StringContent(post.Message), "caption");
                 var imageContent = new ByteArrayContent(imageBytes);
-                imageContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-                content.Add(imageContent, "source", Path.GetFileName(imagePath));
+                imageContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+                content.Add(imageContent, "source", uploadFileName);
                 request.Content = content;
             }
             else
@@ -244,6 +280,33 @@ namespace WebKhoaHoc.Services
             return imagePath;
         }
 
+        private string GetLocalCourseImagePath(string imageUrl)
+        {
+            const string courseImagePrefix = "/uploads/khoahoc/";
+            var imagePath = Uri.UnescapeDataString(imageUrl);
+            var fileName = Path.GetFileName(imagePath);
+            var extension = Path.GetExtension(fileName);
+            if (!imagePath.StartsWith(courseImagePrefix, StringComparison.OrdinalIgnoreCase) ||
+                extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+            {
+                throw new InvalidOperationException("Chỉ hỗ trợ ảnh khóa học đã tải lên website.");
+            }
+
+            var webRoot = _environment.WebRootPath
+                ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
+            var courseImageDirectory = Path.GetFullPath(Path.Combine(webRoot, "uploads", "khoahoc"));
+            var fullPath = Path.GetFullPath(Path.Combine(courseImageDirectory, fileName));
+            var directoryPrefix = courseImageDirectory.TrimEnd(Path.DirectorySeparatorChar) +
+                Path.DirectorySeparatorChar;
+            if (!fullPath.StartsWith(directoryPrefix, StringComparison.OrdinalIgnoreCase) ||
+                !File.Exists(fullPath))
+            {
+                throw new FileNotFoundException("Không tìm thấy ảnh khóa học trên máy chủ.", fullPath);
+            }
+
+            return fullPath;
+        }
+
         private async Task<bool> AddPostIfMissingAsync(
             string eventKey,
             FacebookPagePostType type,
@@ -311,26 +374,30 @@ namespace WebKhoaHoc.Services
         private static string BuildGraduationMessage(
             string courseName,
             string? instructorName,
+            string? categoryName,
+            CapDoKhoaHoc level,
             string? studentName)
         {
-            var student = string.IsNullOrWhiteSpace(studentName) ? "một học viên" : studentName.Trim();
-            var instructor = string.IsNullOrWhiteSpace(instructorName)
-                ? "đội ngũ giảng viên"
-                : instructorName.Trim();
+            var student = string.IsNullOrWhiteSpace(studentName)
+                ? "một học viên"
+                : studentName.Trim();
+            var details = new List<string>
+            {
+                $"• Khóa học: {courseName}",
+                $"• Cấp độ: {GetCourseLevel(level)}"
+            };
+            if (!string.IsNullOrWhiteSpace(categoryName))
+                details.Add($"• Danh mục: {categoryName}");
+            if (!string.IsNullOrWhiteSpace(instructorName))
+                details.Add($"• Giảng viên: {instructorName}");
 
             return
-                $"CHÍNH THỨC \"TỐT NGHIỆP\" KHÓA {courseName} CÙNG SPACEX-VN! 🎓✨\n\n" +
-                $"Vậy là hành trình đồng hành cùng khóa {courseName} của {student} trên nền tảng spaceX-VN " +
-                "đã chính thức khép lại với thật nhiều cảm xúc và kiến thức giá trị.\n\n" +
-                "Từ những chuyên đề khó, những buổi luyện đề và từng câu hỏi được giải đáp, " +
-                "học viên đã nỗ lực từng ngày để tự tin hơn trên hành trình chinh phục mục tiêu.\n\n" +
-                "Xin gửi lời cảm ơn chân thành đến:\n" +
-                $"• Thầy/Cô {instructor}: đã tận tâm truyền đạt và đồng hành cùng học viên.\n" +
-                "• Hệ thống học tập spaceX-VN: với bài giảng và lộ trình học tập hỗ trợ việc tự học hiệu quả.\n" +
-                "• Các bạn học viên: đã cùng thảo luận và tiếp thêm động lực cho nhau.\n\n" +
-                "Hoàn thành khóa học không phải là điểm kết thúc, mà là bước đệm vững chắc cho chặng đường tiếp theo. " +
-                "Chúc các sĩ tử luôn giữ vững phong độ và đạt được nguyện vọng mơ ước! 🚀🔥\n\n" +
-                "#spaceX #totnghiep #chucmung";
+                $"🎉 HOÀN THÀNH KHÓA {courseName} CÙNG SPACEX-VN • ACADEMY! 🎓✨\n\n" +
+                $"Chúc mừng {student} đã hoàn thành nội dung khóa học {courseName} trên hệ thống SpaceX-VN.\n\n" +
+                string.Join("\n", details) +
+                "\n• Trạng thái: Đã hoàn thành khóa học\n\n" +
+                "Hoàn thành chặng này là bước đệm để bạn tiếp tục luyện tập và chinh phục những bài học tiếp theo. Hẹn gặp lại ở lộ trình kế tiếp! 🚀🔥\n\n" +
+                "#SpaceXVN #SpaceXAcademy #HoanThanhKhoaHoc #HocTrucTuyen";
         }
 
         private static string BuildCoursePublishedMessage(
@@ -339,7 +406,7 @@ namespace WebKhoaHoc.Services
         {
             var paragraphs = new List<string>
             {
-                "🚀 TIN VUI! KHÓA HỌC MỚI ĐÃ CÓ MẶT TẠI SPACEX-VN 🎓✨",
+                "🚀 TIN VUI! KHÓA HỌC MỚI ĐÃ CÓ MẶT TẠI SpaceX-VN • Academy 🎓✨",
                 $"Bạn đang tìm một lộ trình học tập rõ ràng để củng cố kiến thức và tiến gần hơn tới mục tiêu của mình? " +
                 $"Khóa học {course.TenKhoaHoc} đã sẵn sàng đồng hành cùng bạn!"
             };
@@ -419,6 +486,7 @@ namespace WebKhoaHoc.Services
             public decimal GiaGoc { get; init; }
             public decimal? GiaKhuyenMai { get; init; }
             public bool LaMienPhi { get; init; }
+            public string? ImageUrl { get; init; }
             public string? InstructorName { get; init; }
             public string? CategoryName { get; init; }
         }

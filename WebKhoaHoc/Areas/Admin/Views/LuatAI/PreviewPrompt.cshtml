@@ -6,10 +6,54 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h3 class="fw-bold">Xem trước luật trong prompt</h3>
-        <p class="text-muted mb-0">Chỉ luật đang bật được hiển thị theo thứ tự ưu tiên.</p>
+        <p class="text-muted mb-0">
+            Đây là phần luật quản trị được thêm vào prompt cho @ViewBag.ScopeName, không phải toàn bộ prompt.
+            Các luật đang bật cho kênh này và luật áp dụng cho tất cả bot được hiển thị.
+        </p>
     </div>
     <a asp-action="Index" class="btn btn-outline-secondary rounded-pill">Quay lại</a>
 </div>
+
+<form method="get" class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+    <label for="scope" class="form-label fw-semibold">Xem luật của kênh</label>
+    <div class="d-flex gap-2">
+        <select id="scope" name="scope" class="form-select" style="max-width:420px">
+            @if (string.Equals(ViewBag.Scope as string, "Chatbox", StringComparison.Ordinal))
+            {
+                <option value="Chatbox" selected>Chatbox · website</option>
+            }
+            else
+            {
+                <option value="Chatbox">Chatbox · website</option>
+            }
+            @if (string.Equals(ViewBag.Scope as string, "Chatpage", StringComparison.Ordinal))
+            {
+                <option value="Chatpage" selected>Chatpage · Facebook Messenger</option>
+            }
+            else
+            {
+                <option value="Chatpage">Chatpage · Facebook Messenger</option>
+            }
+            @if (string.Equals(ViewBag.Scope as string, "YouTube", StringComparison.Ordinal))
+            {
+                <option value="YouTube" selected>YouTube · trả lời bình luận</option>
+            }
+            else
+            {
+                <option value="YouTube">YouTube · trả lời bình luận</option>
+            }
+            @if (string.Equals(ViewBag.Scope as string, "GeminiStats", StringComparison.Ordinal))
+            {
+                <option value="GeminiStats" selected>Gemini thống kê · bảng điều khiển Admin</option>
+            }
+            else
+            {
+                <option value="GeminiStats">Gemini thống kê · bảng điều khiển Admin</option>
+            }
+        </select>
+        <button class="btn btn-primary rounded-pill px-4" type="submit">Xem</button>
+    </div>
+</form>
 
 <div class="card border-0 shadow-sm rounded-4 p-4">
     <pre class="mb-0" style="white-space:pre-wrap">@ViewBag.Prompt</pre>

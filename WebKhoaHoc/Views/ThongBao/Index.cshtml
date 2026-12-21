@@ -8,7 +8,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h2 class="fw-bold mb-1"><i class="fa-regular fa-bell text-primary me-2"></i>Trung tâm thông báo</h2>
-            <p class="text-muted mb-0">Cập nhật khóa học, thanh toán, hỗ trợ và nhắc học của bạn.</p>
+            <p class="text-muted mb-0">Cập nhật từ website, khóa học, thanh toán và hỗ trợ.</p>
         </div>
         @if (unreadCount > 0)
         {
@@ -40,6 +40,7 @@
                     WebKhoaHoc.Models.LoaiThongBao.ThanhToanThanhCong => ("fa-circle-check", "text-success", "Thanh toán"),
                     WebKhoaHoc.Models.LoaiThongBao.PhanHoiHoTro => ("fa-headset", "text-info", "Hỗ trợ"),
                     WebKhoaHoc.Models.LoaiThongBao.NhacHocTap => ("fa-clock", "text-warning", "Nhắc học"),
+                    WebKhoaHoc.Models.LoaiThongBao.ThongBaoAdmin => ("fa-bullhorn", "text-primary", "Từ quản trị viên"),
                     _ => ("fa-graduation-cap", "text-success", "Đăng ký")
                 };
                 <div class="card border-0 shadow-sm rounded-4 @(notification.NgayDoc == null ? "border-start border-4 border-primary bg-primary-subtle" : "")">
@@ -58,7 +59,29 @@
                                 <small class="text-muted">@notification.NgayTao.ToString("dd/MM/yyyy HH:mm")</small>
                             </div>
                             <h5 class="fw-bold mb-1">@notification.TieuDe</h5>
-                            <p class="text-muted mb-3">@notification.NoiDung</p>
+                            <p class="text-muted mb-3" style="white-space:pre-wrap">@notification.NoiDung</p>
+                            @if (notification.TepDinhKems.Count > 0)
+                            {
+                                <div class="d-flex flex-column gap-2 mb-3">
+                                    @foreach (var attachment in notification.TepDinhKems)
+                                    {
+                                        @if (attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <a asp-action="Attachment" asp-route-id="@attachment.Id" target="_blank"
+                                               rel="noopener noreferrer" class="d-inline-block">
+                                                <img src="@Url.Action("Attachment", "ThongBao", new { id = attachment.Id })"
+                                                     alt="@attachment.TenGoc" class="img-thumbnail"
+                                                     style="max-width:320px;max-height:240px;object-fit:contain" loading="lazy" />
+                                            </a>
+                                        }
+                                        <a asp-action="Attachment" asp-route-id="@attachment.Id" asp-route-download="true"
+                                           class="btn btn-sm btn-outline-secondary align-self-start">
+                                            <i class="fa-solid fa-paperclip me-1"></i>@attachment.TenGoc
+                                            <span class="text-muted">(@(Math.Ceiling(attachment.KichThuoc / 1024d).ToString("N0")) KB)</span>
+                                        </a>
+                                    }
+                                </div>
+                            }
                             <form asp-action="Open" method="post">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@notification.Id">

@@ -341,7 +341,14 @@ class _AuthPageState extends State<AuthPage> {
 
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) return 'Vui lòng nhập mật khẩu.';
-    if (value.length < 6) return 'Mật khẩu cần có ít nhất 6 ký tự.';
+    if (value.length < 6) {
+      return 'Mật khẩu phải có ít nhất 6 ký tự.';
+    }
+    return null;
+  }
+
+  String? _validateLoginPassword(String? value) {
+    if (value == null || value.isEmpty) return 'Vui lòng nhập mật khẩu.';
     return null;
   }
 
@@ -469,10 +476,12 @@ class _AuthPageState extends State<AuthPage> {
             _buildField(
               controller: _passwordController,
               label: 'Mật khẩu',
-              hint: 'Ít nhất 6 ký tự',
+              hint: _isRegistering ? 'Ít nhất 6 ký tự' : 'Nhập mật khẩu',
               icon: Icons.lock_outline,
               obscureText: _hidePassword,
-              validator: _validatePassword,
+              validator: _isRegistering
+                  ? _validatePassword
+                  : _validateLoginPassword,
               suffix: IconButton(
                 tooltip: _hidePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                 onPressed: () => setState(() => _hidePassword = !_hidePassword),

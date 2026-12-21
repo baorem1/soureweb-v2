@@ -773,8 +773,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                 obscureText: true,
                 decoration: const InputDecoration(labelText: 'Mật khẩu mới'),
                 validator: (value) {
-                  if (value == null || value.length < 8) {
-                    return 'Mật khẩu mới cần ít nhất 8 ký tự.';
+                  if (value == null || value.length < 6) {
+                    return 'Mật khẩu phải có ít nhất 6 ký tự.';
                   }
                   return null;
                 },
@@ -867,8 +867,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                 if (value == null || value.isEmpty) {
                   return 'Vui lòng nhập mật khẩu mới.';
                 }
-                if (value.length < 8) {
-                  return 'Mật khẩu mới cần ít nhất 8 ký tự.';
+                if (value.length < 6) {
+                  return 'Mật khẩu phải có ít nhất 6 ký tự.';
                 }
                 return null;
               },

@@ -12,6 +12,6 @@ namespace WebKhoaHoc.Services
         Task<bool> MoveAsync(int id, int direction, string? userId, CancellationToken cancellationToken = default);
         Task<List<LuatAILichSu>> GetHistoryAsync(int id, CancellationToken cancellationToken = default);
         Task<bool> RestoreAsync(int ruleId, int historyId, string? userId, CancellationToken cancellationToken = default);
-        Task<string> BuildPromptRulesAsync(CancellationToken cancellationToken = default);
+        Task<string> BuildPromptRulesAsync(string scope, CancellationToken cancellationToken = default);
     }
 }

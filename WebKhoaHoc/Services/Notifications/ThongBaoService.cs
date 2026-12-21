@@ -13,6 +13,44 @@ public sealed class ThongBaoService
         _context = context;
     }
 
+    public async Task<int> BroadcastToAllUsersAsync(
+        string title,
+        string content,
+        IReadOnlyCollection<ThongBaoTepDinhKem> attachments,
+        CancellationToken cancellationToken = default)
+    {
+        var userIds = await _context.Users
+            .AsNoTracking()
+            .Select(user => user.Id)
+            .ToListAsync(cancellationToken);
+        if (userIds.Count == 0)
+            return 0;
+
+        var eventKey = $"admin-broadcast:{Guid.NewGuid():N}";
+        var now = DateTime.Now;
+        var notifications = userIds.Select(userId => new ThongBao
+        {
+            UserId = userId,
+            Loai = LoaiThongBao.ThongBaoAdmin,
+            TieuDe = title,
+            NoiDung = content,
+            DuongDan = "/ThongBao",
+            MaSuKien = eventKey,
+            NgayTao = now,
+            TepDinhKems = attachments.Select(attachment => new ThongBaoTepDinhKem
+            {
+                TenGoc = attachment.TenGoc,
+                TenLuu = attachment.TenLuu,
+                ContentType = attachment.ContentType,
+                KichThuoc = attachment.KichThuoc
+            }).ToList()
+        }).ToList();
+
+        _context.ThongBaos.AddRange(notifications);
+        await _context.SaveChangesAsync(cancellationToken);
+        return userIds.Count;
+    }
+
     public async Task<bool> AddIfMissingAsync(
         string userId,
         LoaiThongBao loai,

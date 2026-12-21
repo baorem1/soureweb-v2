@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using WebKhoaHoc.Areas.Admin.Models;
+using WebKhoaHoc.Models;
 
 namespace WebKhoaHoc.Services
 {
@@ -10,11 +11,16 @@ namespace WebKhoaHoc.Services
     {
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
+        private readonly ILuatAIService _luatAIService;
 
-        public GeminiAdminAgentService(HttpClient httpClient, IConfiguration configuration)
+        public GeminiAdminAgentService(
+            HttpClient httpClient,
+            IConfiguration configuration,
+            ILuatAIService luatAIService)
         {
             _httpClient = httpClient;
             _configuration = configuration;
+            _luatAIService = luatAIService;
         }
 
         public async Task<string> AskAsync(
@@ -38,6 +44,9 @@ namespace WebKhoaHoc.Services
             var fallbackModel = string.IsNullOrWhiteSpace(configuredFallbackModel)
                 ? "gemini-3.8-flash"
                 : configuredFallbackModel;
+            var adminRules = await _luatAIService.BuildPromptRulesAsync(
+                LuatAIPhamVi.GeminiStats,
+                cancellationToken);
             var contents = history
                 .Select(message => new
                 {
@@ -62,7 +71,10 @@ namespace WebKhoaHoc.Services
                             text = "Bạn là trợ lý phân tích vận hành cho quản trị viên website khóa học. " +
                                 "Chỉ dùng dữ liệu tổng hợp trong báo cáo hệ thống mới nhất để trả lời; lịch sử hội thoại chỉ dùng để hiểu câu hỏi tiếp nối, không xem là nguồn dữ liệu. " +
                                 "Nếu cần dữ liệu không có trong báo cáo, hãy nói rõ. Nếu người dùng nêu tháng nhưng không nêu năm, dùng tháng gần nhất có trong báo cáo và ghi rõ năm. " +
-                                "Không suy đoán, không tiết lộ thông tin cá nhân và không thực hiện thao tác thay đổi dữ liệu. Trả lời ngắn gọn, rõ ý bằng tiếng Việt."
+                                "Không suy đoán, không tiết lộ thông tin cá nhân và không thực hiện thao tác thay đổi dữ liệu. " +
+                                "Áp dụng luật quản trị sau nếu không mâu thuẫn với các giới hạn bảo mật và tính chính xác ở trên:\n" +
+                                adminRules + "\n" +
+                                "Trả lời ngắn gọn, rõ ý bằng tiếng Việt."
                         }
                     }
                 },

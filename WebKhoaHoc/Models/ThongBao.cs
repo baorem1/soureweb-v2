@@ -9,7 +9,8 @@ public enum LoaiThongBao
     ThanhToanThanhCong = 1,
     PhanHoiHoTro = 2,
     NhacHocTap = 3,
-    DangKyKhoaHoc = 4
+    DangKyKhoaHoc = 4,
+    ThongBaoAdmin = 5
 }
 
 public class ThongBao
@@ -46,4 +47,30 @@ public class ThongBao
 
     [ForeignKey(nameof(UserId))]
     public virtual ApplicationUser User { get; set; } = null!;
+
+    public virtual ICollection<ThongBaoTepDinhKem> TepDinhKems { get; set; } = new List<ThongBaoTepDinhKem>();
+}
+
+public class ThongBaoTepDinhKem
+{
+    public int Id { get; set; }
+
+    public int ThongBaoId { get; set; }
+
+    [Required]
+    [StringLength(255)]
+    public string TenGoc { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(100)]
+    public string TenLuu { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(100)]
+    public string ContentType { get; set; } = string.Empty;
+
+    public long KichThuoc { get; set; }
+
+    [ForeignKey(nameof(ThongBaoId))]
+    public virtual ThongBao ThongBao { get; set; } = null!;
 }

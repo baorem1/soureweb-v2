@@ -69,7 +69,7 @@
                     var typeLabel = post.Type switch
                     {
                         WebKhoaHoc.Models.FacebookPagePostType.CoursePublished => "Khóa học mới",
-                        WebKhoaHoc.Models.FacebookPagePostType.StudentGraduated => "Học viên tốt nghiệp",
+                        WebKhoaHoc.Models.FacebookPagePostType.StudentGraduated => "Học viên hoàn thành khóa",
                         _ => "Admin soạn"
                     };
                     var statusLabel = post.Status switch
@@ -84,6 +84,11 @@
                         <td class="text-nowrap">@post.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
                         <td><span class="badge bg-light text-dark">@typeLabel</span></td>
                         <td style="min-width:220px;max-width:460px">
+                            @if (!string.IsNullOrWhiteSpace(post.ImageUrl))
+                            {
+                                <img src="@post.ImageUrl" alt="Ảnh bài đăng" class="img-fluid rounded mb-2"
+                                     style="max-width:180px;max-height:120px;object-fit:cover" />
+                            }
                             <div class="facebook-post-preview">@post.Message</div>
                             <details class="facebook-post-details mt-1">
                                 <summary class="text-primary">Xem nội dung</summary>

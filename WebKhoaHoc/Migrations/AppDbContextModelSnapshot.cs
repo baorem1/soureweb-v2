@@ -17,7 +17,7 @@ namespace WebKhoaHoc.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1245,6 +1245,42 @@ namespace WebKhoaHoc.Migrations
                     b.ToTable("ThongBaos");
                 });
 
+            modelBuilder.Entity("WebKhoaHoc.Models.ThongBaoTepDinhKem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("KichThuoc")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TenGoc")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("TenLuu")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ThongBaoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ThongBaoId");
+
+                    b.ToTable("ThongBaoTepDinhKems");
+                });
+
             modelBuilder.Entity("WebKhoaHoc.Models.TienDoHoc", b =>
                 {
                     b.Property<int>("Id")
@@ -1329,6 +1365,98 @@ namespace WebKhoaHoc.Migrations
                     b.HasIndex("TraLoiChoTinNhanId");
 
                     b.ToTable("TinNhans");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.YouTubeChannelConnection", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AutoReplyEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("AutoReplyStartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChannelId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ChannelTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("ConnectedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EncryptedRefreshToken")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UploadsPlaylistId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("YouTubeChannelConnections");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.YouTubeAutoReplyLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AttemptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CommentId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CommentPublishedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GeneratedReply")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VideoId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommentId")
+                        .IsUnique();
+
+                    b.HasIndex("AttemptedAtUtc");
+
+                    b.ToTable("YouTubeAutoReplyLogs");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -1640,6 +1768,22 @@ namespace WebKhoaHoc.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.ThongBaoTepDinhKem", b =>
+                {
+                    b.HasOne("WebKhoaHoc.Models.ThongBao", "ThongBao")
+                        .WithMany("TepDinhKems")
+                        .HasForeignKey("ThongBaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ThongBao");
+                });
+
+            modelBuilder.Entity("WebKhoaHoc.Models.ThongBao", b =>
+                {
+                    b.Navigation("TepDinhKems");
                 });
 
             modelBuilder.Entity("WebKhoaHoc.Models.TienDoHoc", b =>

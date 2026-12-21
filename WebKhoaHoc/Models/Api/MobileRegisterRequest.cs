@@ -17,7 +17,7 @@ public sealed record MobileRegisterRequest
     [Required, Phone, StringLength(32)]
     public required string PhoneNumber { get; init; }
 
-    /// <summary>Mật khẩu tài khoản, tối thiểu 6 ký tự.</summary>
-    [Required, MinLength(6), StringLength(100)]
+    /// <summary>Mật khẩu tài khoản, tối thiểu 12 ký tự.</summary>
+    [Required, MinLength(12), StringLength(100)]
     public required string Password { get; init; }
 }

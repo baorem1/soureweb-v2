@@ -14,6 +14,6 @@ public sealed record PasswordResetCompletionRequest
     public required string Code { get; init; }
 
     /// <summary>Mật khẩu mới của tài khoản.</summary>
-    [Required, MinLength(6), StringLength(100)]
+    [Required, MinLength(12), StringLength(100)]
     public required string NewPassword { get; init; }
 }

@@ -15,7 +15,7 @@ namespace WebKhoaHoc.Models.ViewModels
         public string SoDienThoai { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Vui lòng nhập mật khẩu")]
-        [MinLength(6, ErrorMessage = "Mật khẩu phải từ 6 ký tự")]
+        [MinLength(12, ErrorMessage = "Mật khẩu phải từ 12 ký tự")]
         [DataType(DataType.Password)]
         public string MatKhau { get; set; } = string.Empty;
     }

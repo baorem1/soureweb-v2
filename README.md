@@ -34,7 +34,7 @@ lay hót
 https://localhost:7058/GioHang/PayOSWebhookSetup
 --setup host
 $project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
-dotnet user-secrets set "PayOS:BaseUrl" "https://fair-dark-shadows-guestbook.trycloudflare.com" --project $project
+dotnet user-secrets set "PayOS:BaseUrl" "https://entrepreneur-nokia-numerous-processes.trycloudflare.com" --project $project
 --ytb
 $project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
 dotnet user-secrets set "YouTubeOAuth:ClientId" "<Client ID>" --project $project

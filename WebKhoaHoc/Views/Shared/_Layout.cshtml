@@ -1737,14 +1737,40 @@
             }
     </script>
 
-    <!-- Script Hiển thị thông báo TempData từ C# Controller -->
-    @if (TempData["Success"] != null)
-    {
-        <script>alert(@Json.Serialize(TempData["Success"]?.ToString()));</script>
+    @{
+        var notificationSuccess = TempData["Success"]?.ToString();
+        var notificationError = TempData["Error"]?.ToString();
+        var notificationMessage = notificationError ?? notificationSuccess;
+        var notificationIsError = notificationError != null;
     }
-    @if (TempData["Error"] != null)
+    @if (notificationMessage != null)
     {
-        <script>alert(@Json.Serialize(TempData["Error"]?.ToString()));</script>
+        <div class="modal fade" id="siteNotificationModal" tabindex="-1"
+             aria-labelledby="siteNotificationTitle" aria-describedby="siteNotificationMessage"
+             aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 rounded-4 shadow">
+                    <div class="modal-body text-center p-4 p-md-5">
+                        <div class="mb-3 fs-1 @(notificationIsError ? "text-danger" : "text-success")" aria-hidden="true">
+                            <i class="fa-solid @(notificationIsError ? "fa-circle-exclamation" : "fa-circle-check")"></i>
+                        </div>
+                        <h2 class="h5 fw-bold mb-2" id="siteNotificationTitle">Thông báo</h2>
+                        <p class="text-secondary mb-4" id="siteNotificationMessage">@notificationMessage</p>
+                        <button type="button"
+                                class="btn @(notificationIsError ? "btn-danger" : "btn-success") rounded-pill px-4"
+                                data-bs-dismiss="modal">Đóng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const notificationModal = document.getElementById('siteNotificationModal');
+                if (notificationModal && window.bootstrap) {
+                    bootstrap.Modal.getOrCreateInstance(notificationModal).show();
+                }
+            });
+        </script>
     }
 
     @await RenderSectionAsync("Scripts", required: false)

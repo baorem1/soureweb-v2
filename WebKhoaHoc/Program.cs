@@ -329,6 +329,18 @@ using (var scope = app.Services.CreateScope())
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
+    var usersWithoutLockout = await dbContext.Users
+        .Where(user => !user.LockoutEnabled)
+        .ToListAsync();
+    if (usersWithoutLockout.Count > 0)
+    {
+        foreach (var user in usersWithoutLockout)
+        {
+            user.LockoutEnabled = true;
+        }
+        await dbContext.SaveChangesAsync();
+    }
+
     string[] roleNames = { "Admin", "Student" };
     foreach (var roleName in roleNames)
     {

@@ -31,6 +31,15 @@ public sealed class MobileLoginService : IMobileLoginService
             return new MobileLoginResult(MobileLoginStatus.InvalidCredentials, null);
         }
 
+        if (!user.LockoutEnabled)
+        {
+            var enableLockoutResult = await _userManager.SetLockoutEnabledAsync(user, true);
+            if (!enableLockoutResult.Succeeded)
+            {
+                return new MobileLoginResult(MobileLoginStatus.InvalidCredentials, null);
+            }
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         var signInResult = await _signInManager.CheckPasswordSignInAsync(
             user,

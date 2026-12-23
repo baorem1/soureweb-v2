@@ -56,6 +56,7 @@ namespace WebKhoaHoc.Controllers
 				return RedirectToAction("Index", "Home");
 			}
 
+			await EnsureLockoutEnabledAsync(user);
 			var result = await _signInManager.PasswordSignInAsync(user, model.MatKhau, model.RememberMe, lockoutOnFailure: true);
 
 			if (!result.Succeeded)
@@ -263,6 +264,18 @@ namespace WebKhoaHoc.Controllers
 			var result = await _userManager.DeleteAsync(user);
 			if (!result.Succeeded)
 				throw new InvalidOperationException("Không thể dọn tài khoản chưa hoàn tất sau khi đăng ký thất bại.");
+		}
+
+		private async Task EnsureLockoutEnabledAsync(ApplicationUser user)
+		{
+			if (user.LockoutEnabled)
+				return;
+
+			var result = await _userManager.SetLockoutEnabledAsync(user, true);
+			if (!result.Succeeded)
+				throw new InvalidOperationException(
+					"Không thể bật cơ chế khóa tài khoản: " +
+					string.Join("; ", result.Errors.Select(error => error.Description)));
 		}
 
 		// ==========================================

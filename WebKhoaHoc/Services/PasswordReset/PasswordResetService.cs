@@ -141,6 +141,9 @@ public sealed class PasswordResetService : IPasswordResetService
         if (resetResult.Succeeded)
         {
             _cache.Remove(cacheKey);
+            await _userManager.SetLockoutEnabledAsync(user, true);
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            await _userManager.ResetAccessFailedCountAsync(user);
             return Result(PasswordResetStatus.Succeeded);
         }
 

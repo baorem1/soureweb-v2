@@ -18,7 +18,7 @@ namespace WebKhoaHoc.Models
         public string? UrlTrang { get; set; }
         [StringLength(500)]
         public string? AnhDinhKem { get; set; }
-        public TrangThaiBaoLoi TrangThai { get; set; } = TrangThaiBaoLoi.Moi;
+        public TrangThaiBaoLoi TrangThai { get; set; } = TrangThaiBaoLoi.DangXuLy;
         public UuTienBaoLoi UuTien { get; set; } = UuTienBaoLoi.BinhThuong;
         public DateTime NgayTao { get; set; } = DateTime.Now;
         public DateTime NgayCapNhat { get; set; } = DateTime.Now;

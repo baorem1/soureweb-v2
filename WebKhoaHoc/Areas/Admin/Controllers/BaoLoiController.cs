@@ -23,12 +23,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public async Task<IActionResult> Index(
             string? q,
             TrangThaiBaoLoi? trangThai,
-            UuTienBaoLoi? uuTien)
+            bool showClosed = false)
         {
             var query = _context.BaoLois
                 .AsNoTracking()
                 .Include(report => report.User)
                 .AsQueryable();
+
+            query = showClosed
+                ? query.Where(report => report.TrangThai == TrangThaiBaoLoi.DaDong)
+                : query.Where(report => report.TrangThai != TrangThaiBaoLoi.DaDong);
 
             if (!string.IsNullOrWhiteSpace(q))
             {
@@ -41,21 +45,30 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                         report.User.Email.ToLower().Contains(keyword)));
             }
             if (trangThai.HasValue)
-                query = query.Where(report => report.TrangThai == trangThai.Value);
-            if (uuTien.HasValue)
-                query = query.Where(report => report.UuTien == uuTien.Value);
+            {
+                query = trangThai.Value == TrangThaiBaoLoi.DangXuLy
+                    ? query.Where(report =>
+                        report.TrangThai == TrangThaiBaoLoi.Moi ||
+                        report.TrangThai == TrangThaiBaoLoi.DangXuLy)
+                    : query.Where(report => report.TrangThai == trangThai.Value);
+            }
 
             var reports = await query
-                .OrderByDescending(report => report.UuTien)
-                .ThenByDescending(report => report.NgayTao)
+                .OrderByDescending(report => report.NgayTao)
                 .ToListAsync();
 
             ViewBag.Search = q;
             ViewBag.TrangThai = trangThai;
-            ViewBag.UuTien = uuTien;
-            ViewBag.TongBaoLoi = await _context.BaoLois.CountAsync();
-            ViewBag.BaoLoiMoi = await _context.BaoLois.CountAsync(report => report.TrangThai == TrangThaiBaoLoi.Moi);
-            ViewBag.BaoLoiDangXuLy = await _context.BaoLois.CountAsync(report => report.TrangThai == TrangThaiBaoLoi.DangXuLy);
+            ViewBag.ShowClosed = showClosed;
+            ViewBag.BaoLoiDangTheoDoi = await _context.BaoLois.CountAsync(report =>
+                report.TrangThai != TrangThaiBaoLoi.DaDong);
+            ViewBag.BaoLoiDangXuLy = await _context.BaoLois.CountAsync(report =>
+                report.TrangThai == TrangThaiBaoLoi.Moi ||
+                report.TrangThai == TrangThaiBaoLoi.DangXuLy);
+            ViewBag.BaoLoiDaXuLy = await _context.BaoLois.CountAsync(report =>
+                report.TrangThai == TrangThaiBaoLoi.DaPhanHoi);
+            ViewBag.BaoLoiDaDong = await _context.BaoLois.CountAsync(report =>
+                report.TrangThai == TrangThaiBaoLoi.DaDong);
 
             return View(reports);
         }
@@ -65,20 +78,17 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public async Task<IActionResult> CapNhat(
             int id,
             TrangThaiBaoLoi trangThai,
-            UuTienBaoLoi uuTien,
-            string? phanHoi)
+            string? phanHoi,
+            bool showClosed = false)
         {
             var report = await _context.BaoLois.FindAsync(id);
             if (report == null) return NotFound();
 
             var previousReply = report.PhanHoiAdmin;
             report.TrangThai = trangThai;
-            report.UuTien = uuTien;
             if (!string.IsNullOrWhiteSpace(phanHoi))
             {
                 report.PhanHoiAdmin = phanHoi.Trim();
-                if (report.TrangThai == TrangThaiBaoLoi.Moi)
-                    report.TrangThai = TrangThaiBaoLoi.DaPhanHoi;
             }
             report.NgayCapNhat = DateTime.Now;
             if (report.UserId != null &&
@@ -101,7 +111,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = $"Đã cập nhật báo lỗi #{id:D5}.";
-            return RedirectToAction(nameof(Index), new { id });
+            return RedirectToAction(nameof(Index), new { showClosed });
         }
     }
 }

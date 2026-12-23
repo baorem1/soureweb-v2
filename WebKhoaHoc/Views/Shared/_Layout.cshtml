@@ -1323,6 +1323,13 @@
                     bugReportModal.addEventListener('shown.bs.modal', function () {
                         document.getElementById('bugReportUrl').value = window.location.href;
                     });
+                    bugReportModal.addEventListener('hidden.bs.modal', function () {
+                        const form = bugReportModal.querySelector('form');
+                        if (form) form.reset();
+
+                        const counter = document.getElementById('bugReportCharCount');
+                        if (counter) counter.textContent = '0';
+                    });
                     const description = document.getElementById('bugReportDescription');
                     const counter = document.getElementById('bugReportCharCount');
                     if (description && counter) {

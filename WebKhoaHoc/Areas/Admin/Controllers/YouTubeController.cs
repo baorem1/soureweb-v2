@@ -13,13 +13,16 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
     public class YouTubeController : Controller
     {
         private readonly IYouTubeAdminService _youTubeService;
+        private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<YouTubeController> _logger;
 
         public YouTubeController(
             IYouTubeAdminService youTubeService,
+            IServiceScopeFactory scopeFactory,
             ILogger<YouTubeController> logger)
         {
             _youTubeService = youTubeService;
+            _scopeFactory = scopeFactory;
             _logger = logger;
         }
 
@@ -44,9 +47,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 model.AutoReplyEnabled = connection.AutoReplyEnabled;
                 model.AutoRepliesToday = await _youTubeService.GetAutoRepliesTodayAsync(cancellationToken);
 
+                var videosTask = GetVideosInScopeAsync(videoPageToken, cancellationToken);
+                var commentsTask = GetCommentsInScopeAsync(commentPageToken, cancellationToken);
+
                 try
                 {
-                    var videos = await _youTubeService.GetVideosAsync(videoPageToken, cancellationToken);
+                    var videos = await videosTask;
                     model.Videos = videos.Videos.ToList();
                     model.NextVideosPageToken = videos.NextPageToken;
                 }
@@ -59,10 +65,22 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     _logger.LogError(exception, "Could not load YouTube videos.");
                     TempData["Error"] = "Không tải được danh sách video từ YouTube.";
                 }
+                catch (OperationCanceledException exception)
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        _logger.LogInformation(exception, "Loading YouTube videos was canceled with the HTTP request.");
+                    }
+                    else
+                    {
+                        _logger.LogWarning(exception, "Loading YouTube videos timed out.");
+                        TempData["Error"] = "YouTube phản hồi quá lâu khi tải danh sách video. Vui lòng tải lại trang.";
+                    }
+                }
 
                 try
                 {
-                    var comments = await _youTubeService.GetCommentsAsync(commentPageToken, cancellationToken);
+                    var comments = await commentsTask;
                     model.Comments = comments.Comments.ToList();
                     model.NextCommentsPageToken = comments.NextPageToken;
                 }
@@ -75,9 +93,39 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     _logger.LogError(exception, "Could not load YouTube comments.");
                     TempData["Error"] ??= "Không tải được bình luận từ YouTube.";
                 }
+                catch (OperationCanceledException exception)
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        _logger.LogInformation(exception, "Loading YouTube comments was canceled with the HTTP request.");
+                    }
+                    else
+                    {
+                        _logger.LogWarning(exception, "Loading YouTube comments timed out.");
+                        TempData["Error"] ??= "YouTube phản hồi quá lâu khi tải bình luận. Vui lòng tải lại trang.";
+                    }
+                }
             }
 
             return View(model);
+        }
+
+        private async Task<YouTubeVideoListPage> GetVideosInScopeAsync(
+            string? pageToken,
+            CancellationToken cancellationToken)
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var youTubeService = scope.ServiceProvider.GetRequiredService<IYouTubeAdminService>();
+            return await youTubeService.GetVideosAsync(pageToken, cancellationToken);
+        }
+
+        private async Task<YouTubeCommentListPage> GetCommentsInScopeAsync(
+            string? pageToken,
+            CancellationToken cancellationToken)
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var youTubeService = scope.ServiceProvider.GetRequiredService<IYouTubeAdminService>();
+            return await youTubeService.GetCommentsAsync(pageToken, cancellationToken);
         }
 
         [HttpGet("connect")]

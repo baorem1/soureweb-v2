@@ -18,17 +18,19 @@ namespace WebKhoaHoc.Migrations
                           ADD [LastActivityAt] datetime2 NOT NULL
                               CONSTRAINT [DF_DangKyKhoaHocs_LastActivityAt] DEFAULT (GETDATE());
 
-                      UPDATE [DangKyKhoaHocs]
-                      SET [LastActivityAt] = COALESCE(
-                          (
-                              SELECT MAX([progress].[NgayHoanThanh])
-                              FROM [TienDoHocs] AS [progress]
-                              INNER JOIN [BaiHocs] AS [lesson] ON [progress].[BaiHocId] = [lesson].[Id]
-                              INNER JOIN [ChuongHocs] AS [section] ON [lesson].[ChuongHocId] = [section].[Id]
-                              WHERE [progress].[UserId] = [DangKyKhoaHocs].[UserId]
-                                AND [section].[KhoaHocId] = [DangKyKhoaHocs].[KhoaHocId]
-                          ),
-                          [NgayDangKy]);
+                      EXEC(N'
+                          UPDATE [DangKyKhoaHocs]
+                          SET [LastActivityAt] = COALESCE(
+                              (
+                                  SELECT MAX([progress].[NgayHoanThanh])
+                                  FROM [TienDoHocs] AS [progress]
+                                  INNER JOIN [BaiHocs] AS [lesson] ON [progress].[BaiHocId] = [lesson].[Id]
+                                  INNER JOIN [ChuongHocs] AS [section] ON [lesson].[ChuongHocId] = [section].[Id]
+                                  WHERE [progress].[UserId] = [DangKyKhoaHocs].[UserId]
+                                    AND [section].[KhoaHocId] = [DangKyKhoaHocs].[KhoaHocId]
+                              ),
+                              [NgayDangKy]);
+                      ');
                   END;");
 
             migrationBuilder.CreateTable(

@@ -71,14 +71,14 @@
 @functions {
     string GetStatus(WebKhoaHoc.Models.TrangThaiBaoLoi status) => status switch
     {
-        WebKhoaHoc.Models.TrangThaiBaoLoi.Moi => "Mới",
+        WebKhoaHoc.Models.TrangThaiBaoLoi.Moi => "Đang xử lý",
         WebKhoaHoc.Models.TrangThaiBaoLoi.DangXuLy => "Đang xử lý",
-        WebKhoaHoc.Models.TrangThaiBaoLoi.DaPhanHoi => "Đã phản hồi",
-        _ => "Đã đóng"
+        WebKhoaHoc.Models.TrangThaiBaoLoi.DaPhanHoi => "Đã xử lý",
+        _ => "Đóng phiếu"
     };
     string GetStatusClass(WebKhoaHoc.Models.TrangThaiBaoLoi status) => status switch
     {
-        WebKhoaHoc.Models.TrangThaiBaoLoi.Moi => "text-bg-warning",
+        WebKhoaHoc.Models.TrangThaiBaoLoi.Moi => "text-bg-info",
         WebKhoaHoc.Models.TrangThaiBaoLoi.DangXuLy => "text-bg-info",
         WebKhoaHoc.Models.TrangThaiBaoLoi.DaPhanHoi => "text-bg-success",
         _ => "text-bg-secondary"

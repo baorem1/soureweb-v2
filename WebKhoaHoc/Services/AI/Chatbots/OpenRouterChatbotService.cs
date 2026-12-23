@@ -200,7 +200,7 @@ Luật quản trị dưới đây dành riêng cho Chatbox. Áp dụng theo th�
             {
                 model = model,
                 messages = apiMessages,
-                max_tokens = 500
+                max_tokens = 1500
             };
 
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);

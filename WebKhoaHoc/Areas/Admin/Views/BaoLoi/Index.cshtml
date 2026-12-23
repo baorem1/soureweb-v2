@@ -3,16 +3,17 @@
 @{
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
     ViewData["Title"] = "Quản lý báo lỗi";
+    var showClosed = (bool)ViewBag.ShowClosed;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
     <div>
         <h3 class="fw-bold mb-1"><i class="fa-solid fa-bug text-danger me-2"></i>Quản lý báo lỗi</h3>
-        <p class="text-muted mb-0">Theo dõi lỗi người dùng, phân loại ưu tiên và phản hồi xử lý.</p>
+        <p class="text-muted mb-0">Theo dõi báo lỗi và cập nhật trạng thái xử lý.</p>
         <div class="d-flex flex-wrap gap-2 mt-2">
-            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongBaoLoi</span>
-            <span class="badge text-bg-warning px-3 py-2">Mới: @ViewBag.BaoLoiMoi</span>
             <span class="badge text-bg-info px-3 py-2">Đang xử lý: @ViewBag.BaoLoiDangXuLy</span>
+            <span class="badge text-bg-success px-3 py-2">Đã xử lý: @ViewBag.BaoLoiDaXuLy</span>
+            <span class="badge text-bg-secondary px-3 py-2">Đóng phiếu: @ViewBag.BaoLoiDaDong</span>
         </div>
     </div>
 </div>
@@ -23,37 +24,56 @@
 }
 
 <div class="card border-0 shadow-sm rounded-4 p-4">
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <a class="nav-link @(showClosed ? "" : "active")"
+               asp-action="Index" asp-route-q="@ViewBag.Search">
+                Phiếu đang theo dõi
+                <span class="badge text-bg-primary ms-1">@ViewBag.BaoLoiDangTheoDoi</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(showClosed ? "active" : "")"
+               asp-action="Index" asp-route-q="@ViewBag.Search" asp-route-showClosed="true">
+                Phiếu đã đóng
+                <span class="badge text-bg-secondary ms-1">@ViewBag.BaoLoiDaDong</span>
+            </a>
+        </li>
+    </ul>
+
     <form method="get" class="row g-2 align-items-end mb-4">
+        <input type="hidden" name="showClosed" value="@(showClosed ? "true" : "false")">
         <div class="col-lg-5">
             <label class="form-label small fw-semibold">Tìm báo lỗi</label>
             <input type="text" name="q" value="@ViewBag.Search" class="form-control" placeholder="Loại lỗi, mô tả, người báo...">
         </div>
-        <div class="col-lg-3">
+        <div class="col-lg-5">
             <label class="form-label small fw-semibold">Trạng thái</label>
             <select name="trangThai" class="form-select">
                 <option value="">Tất cả</option>
-                @foreach (TrangThaiBaoLoi status in Enum.GetValues<TrangThaiBaoLoi>())
+                @foreach (var status in showClosed
+                    ? new[] { TrangThaiBaoLoi.DaDong }
+                    : new[] { TrangThaiBaoLoi.DangXuLy, TrangThaiBaoLoi.DaPhanHoi })
                 {
                     <option value="@((int)status)" selected="@(ViewBag.TrangThai == status)">@GetStatus(status)</option>
                 }
             </select>
         </div>
-        <div class="col-lg-2">
-            <label class="form-label small fw-semibold">Ưu tiên</label>
-            <select name="uuTien" class="form-select">
-                <option value="">Tất cả</option>
-                @foreach (UuTienBaoLoi priority in Enum.GetValues<UuTienBaoLoi>())
-                {
-                    <option value="@((int)priority)" selected="@(ViewBag.UuTien == priority)">@GetPriority(priority)</option>
-                }
-            </select>
-        </div>
         <div class="col-lg-2 d-flex gap-2">
             <button class="btn btn-primary flex-fill"><i class="fa-solid fa-filter me-1"></i>Lọc</button>
-            <a href="/Admin/BaoLoi" class="btn btn-outline-secondary"><i class="fa-solid fa-rotate-left"></i></a>
+            <a asp-action="Index" asp-route-showClosed="@(showClosed ? "true" : "false")"
+               class="btn btn-outline-secondary"><i class="fa-solid fa-rotate-left"></i></a>
         </div>
     </form>
 
+    @if (!Model.Any())
+    {
+        <div class="alert alert-light border mb-0">
+            @(showClosed ? "Chưa có phiếu nào được đóng." : "Không có phiếu nào cần theo dõi.")
+        </div>
+    }
+    else
+    {
     <div class="table-responsive">
         <table class="table table-hover align-middle">
             <thead class="table-light">
@@ -62,7 +82,6 @@
                     <th>Người báo</th>
                     <th>Loại lỗi</th>
                     <th>Mô tả</th>
-                    <th>Ưu tiên</th>
                     <th>Trạng thái</th>
                     <th>Ngày tạo</th>
                     <th class="text-end">Thao tác</th>
@@ -85,7 +104,6 @@
                             <a href="@report.AnhDinhKem" target="_blank" class="small"><i class="fa-solid fa-image me-1"></i>Ảnh đính kèm</a>
                         }
                     </td>
-                    <td><span class="badge @GetPriorityClass(report.UuTien)">@GetPriority(report.UuTien)</span></td>
                     <td><span class="badge @GetStatusClass(report.TrangThai)">@GetStatus(report.TrangThai)</span></td>
                     <td class="text-nowrap">@report.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
                     <td class="text-end">
@@ -99,6 +117,7 @@
             </tbody>
         </table>
     </div>
+    }
 </div>
 
 @foreach (var report in Model)
@@ -108,6 +127,7 @@
             <form method="post" action="/Admin/BaoLoi/CapNhat" class="modal-content border-0 rounded-4">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@report.Id">
+                <input type="hidden" name="showClosed" value="@(showClosed ? "true" : "false")">
                 <div class="modal-header bg-dark text-white">
                     <h5 class="modal-title">Báo lỗi #@report.Id.ToString("D5")</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -126,21 +146,12 @@
                         </a>
                     }
                     <div class="row g-3">
-                        <div class="col-md-6">
+                        <div class="col-12">
                             <label class="form-label fw-bold">Trạng thái</label>
                             <select name="trangThai" class="form-select">
-                                @foreach (TrangThaiBaoLoi status in Enum.GetValues<TrangThaiBaoLoi>())
+                                @foreach (var status in new[] { TrangThaiBaoLoi.DangXuLy, TrangThaiBaoLoi.DaPhanHoi, TrangThaiBaoLoi.DaDong })
                                 {
                                     <option value="@((int)status)" selected="@(report.TrangThai == status)">@GetStatus(status)</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-bold">Mức ưu tiên</label>
-                            <select name="uuTien" class="form-select">
-                                @foreach (UuTienBaoLoi priority in Enum.GetValues<UuTienBaoLoi>())
-                                {
-                                    <option value="@((int)priority)" selected="@(report.UuTien == priority)">@GetPriority(priority)</option>
                                 }
                             </select>
                         </div>
@@ -163,30 +174,16 @@
 @functions {
     string GetStatus(TrangThaiBaoLoi status) => status switch
     {
-        TrangThaiBaoLoi.Moi => "Mới",
+        TrangThaiBaoLoi.Moi => "Đang xử lý",
         TrangThaiBaoLoi.DangXuLy => "Đang xử lý",
-        TrangThaiBaoLoi.DaPhanHoi => "Đã phản hồi",
-        _ => "Đã đóng"
-    };
-    string GetPriority(UuTienBaoLoi priority) => priority switch
-    {
-        UuTienBaoLoi.Thap => "Thấp",
-        UuTienBaoLoi.Cao => "Cao",
-        UuTienBaoLoi.Khancap => "Khẩn cấp",
-        _ => "Bình thường"
+        TrangThaiBaoLoi.DaPhanHoi => "Đã xử lý",
+        _ => "Đóng phiếu"
     };
     string GetStatusClass(TrangThaiBaoLoi status) => status switch
     {
-        TrangThaiBaoLoi.Moi => "text-bg-warning",
+        TrangThaiBaoLoi.Moi => "text-bg-info",
         TrangThaiBaoLoi.DangXuLy => "text-bg-info",
         TrangThaiBaoLoi.DaPhanHoi => "text-bg-success",
         _ => "text-bg-secondary"
-    };
-    string GetPriorityClass(UuTienBaoLoi priority) => priority switch
-    {
-        UuTienBaoLoi.Thap => "text-bg-secondary",
-        UuTienBaoLoi.Cao => "text-bg-danger",
-        UuTienBaoLoi.Khancap => "text-bg-dark",
-        _ => "text-bg-primary"
     };
 }

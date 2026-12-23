@@ -79,7 +79,7 @@ namespace WebKhoaHoc.Controllers
                 MoTa = description,
                 UrlTrang = string.IsNullOrWhiteSpace(urlTrang) ? null : urlTrang.Trim(),
                 AnhDinhKem = imageUrl,
-                TrangThai = TrangThaiBaoLoi.Moi,
+                TrangThai = TrangThaiBaoLoi.DangXuLy,
                 UuTien = UuTienBaoLoi.BinhThuong,
                 NgayTao = DateTime.Now,
                 NgayCapNhat = DateTime.Now

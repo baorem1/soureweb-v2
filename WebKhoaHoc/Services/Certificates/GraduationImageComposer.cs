@@ -1,4 +1,5 @@
 using SkiaSharp;
+using WebKhoaHoc.Models;
 
 namespace WebKhoaHoc.Services
 {
@@ -54,7 +55,12 @@ namespace WebKhoaHoc.Services
                 throw new FileNotFoundException("Không tìm thấy khung ảnh tốt nghiệp.", templatePath);
             }
 
-            var avatarBytes = await ReadAvatarAsync(avatar, webRoot, cancellationToken);
+            var avatarBytes = string.Equals(
+                    avatar,
+                    ApplicationUser.DefaultAvatarUrl,
+                    StringComparison.Ordinal)
+                ? CreateDefaultAvatarBytes()
+                : await ReadAvatarAsync(avatar, webRoot, cancellationToken);
             using var template = SKBitmap.Decode(templatePath)
                 ?? throw new InvalidDataException("Không đọc được ảnh khung tốt nghiệp.");
             using var avatarBitmap = SKBitmap.Decode(avatarBytes)
@@ -236,6 +242,38 @@ namespace WebKhoaHoc.Services
             }
 
             return buffer.ToArray();
+        }
+
+        private static byte[] CreateDefaultAvatarBytes()
+        {
+            using var bitmap = new SKBitmap(256, 256);
+            using (var canvas = new SKCanvas(bitmap))
+            using (var backgroundPaint = new SKPaint
+            {
+                Color = new SKColor(232, 240, 248),
+                IsAntialias = true
+            })
+            using (var silhouettePaint = new SKPaint
+            {
+                Color = new SKColor(67, 105, 145),
+                IsAntialias = true
+            })
+            using (var silhouette = new SKPath())
+            {
+                canvas.Clear(SKColors.Transparent);
+                canvas.DrawCircle(128, 128, 128, backgroundPaint);
+                canvas.DrawCircle(128, 92, 40, silhouettePaint);
+                silhouette.MoveTo(38, 244);
+                silhouette.CubicTo(44, 184, 78, 154, 128, 154);
+                silhouette.CubicTo(178, 154, 212, 184, 218, 244);
+                silhouette.Close();
+                canvas.DrawPath(silhouette, silhouettePaint);
+            }
+
+            using var image = SKImage.FromBitmap(bitmap);
+            using var encoded = image.Encode(SKEncodedImageFormat.Png, 100)
+                ?? throw new InvalidDataException("Không mã hóa được ảnh đại diện mặc định.");
+            return encoded.ToArray();
         }
 
         private static SKBitmap CreateTransparentFrame(SKBitmap template)

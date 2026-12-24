@@ -17,7 +17,7 @@ Chỉ dùng tài khoản này để phát triển local. Không dùng mật kh�
 
 cloudflared tunnel --url https://localhost:7058 --no-tls-verify
 ----(lấy mã xác minh fb)
-$project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
+$project = 'C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj'
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $bytes = New-Object byte[] 32
 $rng.GetBytes($bytes)
@@ -29,7 +29,7 @@ Set-Clipboard -Value $verifyToken
 Write-Host "Đã lưu mã và copy vào clipboard. Hãy dán vào ô 'Xác minh mã' trong Meta."
 
 -----(secset 3 fb)
-$project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
+$project = 'C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj'
 $tokenInput = Read-Host 'Dán Page Access Token mới' -AsSecureString
 $pageToken = [System.Net.NetworkCredential]::new('', $tokenInput).Password
 dotnet user-secrets set "FacebookMessenger:PageAccessToken" $pageToken --project $project
@@ -39,16 +39,16 @@ Remove-Variable tokenInput, pageToken
 lay hót
 https://localhost:7058/GioHang/PayOSWebhookSetup
 --setup host
-$project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
-dotnet user-secrets set "PayOS:BaseUrl" "https://curtis-labs-modem-arrive.trycloudflare.com" --project $project
+$project = 'C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj'
+dotnet user-secrets set "PayOS:BaseUrl" "https://pairs-tip-own-magic.trycloudflare.com" --project $project
 --ytb
-$project = 'C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj'
+$project = 'C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj'
 dotnet user-secrets set "YouTubeOAuth:ClientId" "<Client ID>" --project $project
 dotnet user-secrets set "YouTubeOAuth:ClientSecret" "<Client Secret>" --project $project
 dotnet user-secrets set "Gemini:ApiKey" "<Gemini API key>" --project $project
 
 --kết nối SQL
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\MSSQLLocalDB;Database=WebKhoaHoc;Trusted_Connection=True;TrustServerCertificate=True;" --project "C:\Users\tieub\source\repos\WebKhoaHoc\WebKhoaHoc\WebKhoaHoc.csproj"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\MSSQLLocalDB;Database=WebKhoaHoc;Trusted_Connection=True;TrustServerCertificate=True;" --project "C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj"
 
 
 

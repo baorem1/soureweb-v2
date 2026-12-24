@@ -85,6 +85,27 @@ namespace WebKhoaHoc.Services
 
             try
             {
+                if (post.Type == FacebookPagePostType.StudentGraduated &&
+                    post.StudentUserId == null &&
+                    !string.IsNullOrWhiteSpace(post.ImageUrl) &&
+                    !IsGraduationImage(post.ImageUrl) &&
+                    !FacebookPagePostService.IsSupportedCourseImageUrl(post.ImageUrl))
+                {
+                    var cleared = await context.FacebookPagePosts
+                        .Where(item => item.Id == postId && item.Status == FacebookPagePostStatus.Publishing)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(item => item.ImageUrl, (string?)null), cancellationToken);
+                    if (cleared == 0)
+                    {
+                        return true;
+                    }
+
+                    _logger.LogWarning(
+                        "Graduation post {PostId} has no supported student or course image; publishing without an image.",
+                        postId);
+                    post.ImageUrl = null;
+                }
+
                 if (post.StudentUserId != null &&
                     !string.IsNullOrWhiteSpace(post.ImageUrl) &&
                     !IsGraduationImage(post.ImageUrl))

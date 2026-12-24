@@ -68,8 +68,9 @@ public sealed class MobileGoogleLoginService : IMobileGoogleLoginService
                 Email = email,
                 HoTen = displayName,
                 AnhDaiDien = payload.Picture?.Length <= 300
-                    ? payload.Picture
-                    : string.Empty,
+                    && !string.IsNullOrWhiteSpace(payload.Picture)
+                        ? payload.Picture
+                        : ApplicationUser.DefaultAvatarUrl,
                 EmailConfirmed = true,
                 NgayTao = DateTime.Now
             };

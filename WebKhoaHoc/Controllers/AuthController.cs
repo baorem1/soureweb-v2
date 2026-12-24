@@ -110,7 +110,7 @@ namespace WebKhoaHoc.Controllers
 				HoTen = model.HoTen,
 				PhoneNumber = model.SoDienThoai,
 				NgayTao = DateTime.Now,
-				AnhDaiDien = ""
+				AnhDaiDien = ApplicationUser.DefaultAvatarUrl
 			};
 
 			var result = await _userManager.CreateAsync(newUser, model.MatKhau);
@@ -341,7 +341,9 @@ namespace WebKhoaHoc.Controllers
 					UserName = email,
 					Email = email,
 					HoTen = fullName ?? "Google User",
-					AnhDaiDien = pictureUrl ?? "", // Lưu ảnh
+					AnhDaiDien = string.IsNullOrWhiteSpace(pictureUrl)
+						? ApplicationUser.DefaultAvatarUrl
+						: pictureUrl,
 					NgayTao = DateTime.Now,
 					EmailConfirmed = true
 				};

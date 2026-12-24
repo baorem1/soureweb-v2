@@ -558,6 +558,319 @@ Người xem hiểu câu hỏi, cách đọc biểu đồ và nguồn của các
           AND existing.TieuDe = seed.TieuDe
     );
 
+    -- Demo-only users, vouchers, invoices, enrollments, and reviews for the previous month's reports.
+    DECLARE @CurrentMonthStart date =
+        DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1);
+    DECLARE @PreviousMonthStart date = DATEADD(MONTH, -1, @CurrentMonthStart);
+    DECLARE @StudentRoleId nvarchar(450);
+
+    SELECT @StudentRoleId = role.Id
+    FROM dbo.AspNetRoles AS role
+    WHERE role.NormalizedName = N'STUDENT';
+
+    IF @StudentRoleId IS NULL
+        THROW 51002, 'The Student role must exist before seeding demo students.', 1;
+
+    DECLARE @DemoUsers TABLE
+    (
+        StudentNo int NOT NULL PRIMARY KEY,
+        HoTen nvarchar(100) NOT NULL,
+        Email nvarchar(256) NOT NULL UNIQUE,
+        PhoneNumber nvarchar(30) NOT NULL,
+        CreatedDay int NOT NULL
+    );
+
+    INSERT INTO @DemoUsers (StudentNo, HoTen, Email, PhoneNumber, CreatedDay)
+    VALUES
+        (1, N'Nguyễn Minh An', N'demo.hocvien01@example.com', N'0000000001', 1),
+        (2, N'Trần Thu Hà', N'demo.hocvien02@example.com', N'0000000002', 2),
+        (3, N'Lê Quốc Bảo', N'demo.hocvien03@example.com', N'0000000003', 3),
+        (4, N'Phạm Ngọc Mai', N'demo.hocvien04@example.com', N'0000000004', 4),
+        (5, N'Võ Thành Nam', N'demo.hocvien05@example.com', N'0000000005', 5),
+        (6, N'Đặng Khánh Linh', N'demo.hocvien06@example.com', N'0000000006', 6),
+        (7, N'Bùi Gia Huy', N'demo.hocvien07@example.com', N'0000000007', 7),
+        (8, N'Phan Thảo Vy', N'demo.hocvien08@example.com', N'0000000008', 8),
+        (9, N'Đỗ Hoàng Long', N'demo.hocvien09@example.com', N'0000000009', 9),
+        (10, N'Huỳnh Mỹ Duyên', N'demo.hocvien10@example.com', N'0000000010', 10);
+
+    INSERT INTO dbo.AspNetUsers
+    (
+        Id, HoTen, AnhDaiDien, NgayTao, UserName, NormalizedUserName,
+        Email, NormalizedEmail, EmailConfirmed, PasswordHash, SecurityStamp,
+        ConcurrencyStamp, PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled,
+        LockoutEnd, LockoutEnabled, AccessFailedCount, NgaySinh,
+        DongYCongKhaiTotNghiep, DaXacThuc, ThongBaoTickXanhChuaDoc
+    )
+    SELECT
+        CONVERT(nvarchar(450), NEWID()),
+        seed.HoTen,
+        N'/images/default-avatar.svg',
+        DATEADD(DAY, seed.CreatedDay - 1, CONVERT(datetime2, @PreviousMonthStart)),
+        seed.Email,
+        UPPER(seed.Email),
+        seed.Email,
+        UPPER(seed.Email),
+        0,
+        NULL,
+        CONVERT(nvarchar(36), NEWID()),
+        CONVERT(nvarchar(36), NEWID()),
+        seed.PhoneNumber,
+        0,
+        0,
+        NULL,
+        0,
+        0,
+        NULL,
+        0,
+        0,
+        0
+    FROM @DemoUsers AS seed
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.AspNetUsers AS existing
+        WHERE existing.NormalizedEmail = UPPER(seed.Email)
+           OR existing.NormalizedUserName = UPPER(seed.Email)
+    );
+
+    INSERT INTO dbo.AspNetUserRoles (UserId, RoleId)
+    SELECT userAccount.Id, @StudentRoleId
+    FROM @DemoUsers AS seed
+    INNER JOIN dbo.AspNetUsers AS userAccount
+        ON userAccount.NormalizedEmail = UPPER(seed.Email)
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.AspNetUserRoles AS existing
+        WHERE existing.UserId = userAccount.Id
+          AND existing.RoleId = @StudentRoleId
+    );
+
+    DECLARE @VoucherSeeds TABLE
+    (
+        Ma nvarchar(50) NOT NULL PRIMARY KEY,
+        PhanTram int NOT NULL,
+        SoLuong int NOT NULL,
+        CongKhai bit NOT NULL
+    );
+
+    INSERT INTO @VoucherSeeds (Ma, PhanTram, SoLuong, CongKhai)
+    VALUES
+        (N'DEMO-THANGTRUOC10', 10, 98, 1),
+        (N'DEMO-HOCVIEN15', 15, 48, 1),
+        (N'DEMO-CUOITUAN20', 20, 28, 1),
+        (N'DEMO-VIP25', 25, 20, 0);
+
+    INSERT INTO dbo.MaGiamGias
+    (
+        Ma, PhanTram, NgayBatDau, NgayHetHan, SoLuong, KichHoat, CongKhai
+    )
+    SELECT
+        seed.Ma,
+        seed.PhanTram,
+        @PreviousMonthStart,
+        DATEADD(DAY, -1, DATEADD(MONTH, 2, @CurrentMonthStart)),
+        seed.SoLuong,
+        1,
+        seed.CongKhai
+    FROM @VoucherSeeds AS seed
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.MaGiamGias AS existing
+        WHERE existing.Ma = seed.Ma
+    );
+
+    UPDATE voucher
+    SET
+        voucher.PhanTram = seed.PhanTram,
+        voucher.NgayBatDau = @PreviousMonthStart,
+        voucher.NgayHetHan = DATEADD(DAY, -1, DATEADD(MONTH, 2, @CurrentMonthStart)),
+        voucher.SoLuong = seed.SoLuong,
+        voucher.KichHoat = 1,
+        voucher.CongKhai = seed.CongKhai
+    FROM dbo.MaGiamGias AS voucher
+    INNER JOIN @VoucherSeeds AS seed ON seed.Ma = voucher.Ma;
+
+    DECLARE @OrderSeeds TABLE
+    (
+        OrderNo int NOT NULL PRIMARY KEY,
+        StudentNo int NOT NULL,
+        DayOffset int NOT NULL,
+        VoucherCode nvarchar(50) NULL,
+        TrangThai int NOT NULL,
+        PhuongThucThanhToan nvarchar(50) NOT NULL
+    );
+
+    INSERT INTO @OrderSeeds
+        (OrderNo, StudentNo, DayOffset, VoucherCode, TrangThai, PhuongThucThanhToan)
+    VALUES
+        (1, 1, 1, N'DEMO-THANGTRUOC10', 1, N'Chuyển khoản'),
+        (2, 2, 3, N'DEMO-HOCVIEN15', 1, N'PayOS'),
+        (3, 3, 5, NULL, 1, N'Chuyển khoản'),
+        (4, 4, 8, N'DEMO-THANGTRUOC10', 1, N'PayOS'),
+        (5, 5, 11, N'DEMO-CUOITUAN20', 1, N'Chuyển khoản'),
+        (6, 6, 14, NULL, 1, N'PayOS'),
+        (7, 7, 17, N'DEMO-HOCVIEN15', 1, N'Chuyển khoản'),
+        (8, 8, 20, N'DEMO-CUOITUAN20', 1, N'PayOS'),
+        (9, 9, 23, NULL, 0, N'Chuyển khoản'),
+        (10, 10, 26, NULL, 2, N'PayOS');
+
+    INSERT INTO dbo.DonHangs
+    (
+        UserId, NgayDat, TongTien, SoTienGiam, ThanhTien, TrangThai,
+        PhuongThucThanhToan, MaGiaoDich, NgayThanhToan, GhiChu, MaGiamGiaId,
+        HoTenNguoiNhan, SoDienThoaiNguoiNhan, EmailNguoiNhan, DiaChiXuatHoaDon
+    )
+    SELECT
+        userAccount.Id,
+        orderDate.NgayDat,
+        amount.TongTien,
+        discount.SoTienGiam,
+        amount.TongTien - discount.SoTienGiam,
+        seed.TrangThai,
+        seed.PhuongThucThanhToan,
+        CONCAT(
+            N'DEMO-',
+            CONVERT(char(6), @PreviousMonthStart, 112),
+            N'-',
+            RIGHT(CONCAT(N'000', seed.OrderNo), 3)),
+        CASE WHEN seed.TrangThai = 1 THEN orderDate.NgayDat ELSE NULL END,
+        N'Dữ liệu minh họa - không phải giao dịch thật.',
+        voucher.Id,
+        demoUser.HoTen,
+        demoUser.PhoneNumber,
+        demoUser.Email,
+        N'Địa chỉ mẫu - dữ liệu minh họa'
+    FROM @OrderSeeds AS seed
+    INNER JOIN @DemoUsers AS demoUser ON demoUser.StudentNo = seed.StudentNo
+    INNER JOIN dbo.AspNetUsers AS userAccount
+        ON userAccount.NormalizedEmail = UPPER(demoUser.Email)
+    INNER JOIN dbo.KhoaHocs AS course
+        ON course.Slug = N'react-co-ban-demo'
+       AND course.LaMienPhi = 0
+    LEFT JOIN dbo.MaGiamGias AS voucher ON voucher.Ma = seed.VoucherCode
+    CROSS APPLY
+    (
+        SELECT
+            CONVERT(
+                datetime2,
+                DATEADD(
+                    HOUR,
+                    10 + seed.OrderNo,
+                    DATEADD(DAY, seed.DayOffset, CONVERT(datetime2, @PreviousMonthStart)))) AS NgayDat
+    ) AS orderDate
+    CROSS APPLY
+    (
+        SELECT CONVERT(decimal(18, 0), COALESCE(course.GiaKhuyenMai, course.GiaGoc)) AS TongTien
+    ) AS amount
+    CROSS APPLY
+    (
+        SELECT CONVERT(
+            decimal(18, 0),
+            ROUND(amount.TongTien * COALESCE(voucher.PhanTram, 0) / 100.0, 0)) AS SoTienGiam
+    ) AS discount
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.DonHangs AS existing
+        WHERE existing.MaGiaoDich = CONCAT(
+            N'DEMO-',
+            CONVERT(char(6), @PreviousMonthStart, 112),
+            N'-',
+            RIGHT(CONCAT(N'000', seed.OrderNo), 3))
+    );
+
+    INSERT INTO dbo.ChiTietDonHangs (DonHangId, KhoaHocId, DonGia)
+    SELECT
+        orderHeader.Id,
+        course.Id,
+        COALESCE(course.GiaKhuyenMai, course.GiaGoc)
+    FROM dbo.DonHangs AS orderHeader
+    INNER JOIN @DemoUsers AS demoUser
+        ON demoUser.Email = orderHeader.EmailNguoiNhan
+    INNER JOIN dbo.KhoaHocs AS course ON course.Slug = N'react-co-ban-demo'
+    WHERE orderHeader.MaGiaoDich LIKE CONCAT(
+              N'DEMO-',
+              CONVERT(char(6), @PreviousMonthStart, 112),
+              N'-%')
+      AND NOT EXISTS
+      (
+          SELECT 1
+          FROM dbo.ChiTietDonHangs AS existing
+          WHERE existing.DonHangId = orderHeader.Id
+            AND existing.KhoaHocId = course.Id
+      );
+
+    INSERT INTO dbo.DangKyKhoaHocs
+    (
+        UserId, KhoaHocId, NgayDangKy, LastActivityAt, BaiHocCuoiCungId, DonHangId
+    )
+    SELECT
+        orderHeader.UserId,
+        orderDetail.KhoaHocId,
+        orderHeader.NgayDat,
+        orderHeader.NgayDat,
+        NULL,
+        orderHeader.Id
+    FROM dbo.DonHangs AS orderHeader
+    INNER JOIN @DemoUsers AS demoUser
+        ON demoUser.Email = orderHeader.EmailNguoiNhan
+    INNER JOIN dbo.ChiTietDonHangs AS orderDetail ON orderDetail.DonHangId = orderHeader.Id
+    WHERE orderHeader.TrangThai = 1
+      AND orderHeader.MaGiaoDich LIKE CONCAT(
+              N'DEMO-',
+              CONVERT(char(6), @PreviousMonthStart, 112),
+              N'-%')
+      AND NOT EXISTS
+      (
+          SELECT 1
+          FROM dbo.DangKyKhoaHocs AS existing
+          WHERE existing.UserId = orderHeader.UserId
+            AND existing.KhoaHocId = orderDetail.KhoaHocId
+      );
+
+    DECLARE @ReviewSeeds TABLE
+    (
+        StudentNo int NOT NULL PRIMARY KEY,
+        SoSao int NOT NULL,
+        NoiDung nvarchar(1000) NOT NULL,
+        DayOffset int NOT NULL,
+        DaDuyet bit NOT NULL
+    );
+
+    INSERT INTO @ReviewSeeds (StudentNo, SoSao, NoiDung, DayOffset, DaDuyet)
+    VALUES
+        (1, 5, N'Nội dung rõ ràng, bài thực hành giúp tôi áp dụng kiến thức ngay.', 4, 1),
+        (2, 5, N'Giảng viên giải thích dễ hiểu, các chương được sắp xếp hợp lý.', 6, 1),
+        (3, 4, N'Khóa học hữu ích, tôi muốn có thêm bài tập nâng cao.', 9, 1),
+        (4, 5, N'Ví dụ thực tế và phần tổng kết rất tốt.', 12, 1),
+        (5, 4, N'Tiến độ vừa phải, nội dung phù hợp cho người mới học.', 15, 1),
+        (6, 5, N'Tôi đã hoàn thành một giao diện nhỏ sau khi học xong.', 18, 1),
+        (7, 3, N'Bài học ổn, mong có thêm phần hướng dẫn dự án hoàn chỉnh.', 21, 0),
+        (8, 4, N'Kiến thức có thể áp dụng vào dự án cá nhân.', 24, 1);
+
+    INSERT INTO dbo.DanhGias (UserId, KhoaHocId, SoSao, NoiDung, NgayDanhGia, DaDuyet)
+    SELECT
+        userAccount.Id,
+        course.Id,
+        seed.SoSao,
+        seed.NoiDung,
+        DATEADD(DAY, seed.DayOffset, CONVERT(datetime2, @PreviousMonthStart)),
+        seed.DaDuyet
+    FROM @ReviewSeeds AS seed
+    INNER JOIN @DemoUsers AS demoUser ON demoUser.StudentNo = seed.StudentNo
+    INNER JOIN dbo.AspNetUsers AS userAccount
+        ON userAccount.NormalizedEmail = UPPER(demoUser.Email)
+    INNER JOIN dbo.KhoaHocs AS course ON course.Slug = N'react-co-ban-demo'
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.DanhGias AS existing
+        WHERE existing.UserId = userAccount.Id
+          AND existing.KhoaHocId = course.Id
+    );
+
     SELECT DISTINCT
         course.TenKhoaHoc,
         category.TenDanhMuc,
@@ -581,6 +894,23 @@ Người xem hiểu câu hỏi, cách đọc biểu đồ và nguồn của các
         ON lessonSeed.CourseSlug = course.Slug
        AND lessonSeed.TieuDe = lesson.TieuDe
     ORDER BY course.TenKhoaHoc, chapter.ThuTu;
+
+    SELECT
+        @PreviousMonthStart AS ThangTu,
+        DATEADD(DAY, -1, @CurrentMonthStart) AS ThangDen,
+        COUNT(*) AS TongDonHang,
+        SUM(CASE WHEN orderHeader.TrangThai = 1 THEN 1 ELSE 0 END) AS DonDaThanhToan,
+        COALESCE(SUM(CASE WHEN orderHeader.TrangThai = 1 THEN orderHeader.ThanhTien ELSE 0 END), 0)
+            AS DoanhThuDaThanhToan,
+        (
+            SELECT COUNT(*)
+            FROM dbo.DanhGias AS review
+            WHERE review.NgayDanhGia >= @PreviousMonthStart
+              AND review.NgayDanhGia < @CurrentMonthStart
+        ) AS TongDanhGia
+    FROM dbo.DonHangs AS orderHeader
+    WHERE orderHeader.NgayDat >= @PreviousMonthStart
+      AND orderHeader.NgayDat < @CurrentMonthStart;
 
     IF @DryRun = 1
         ROLLBACK TRANSACTION;

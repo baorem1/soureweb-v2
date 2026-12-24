@@ -113,7 +113,9 @@ namespace WebKhoaHoc.Services
                 courseDetails.CategoryName,
                 courseDetails.CapDo,
                 student?.HoTen);
-            var hasStudentAvatar = !string.IsNullOrWhiteSpace(student?.AnhDaiDien);
+            var studentAvatar = string.IsNullOrWhiteSpace(student?.AnhDaiDien)
+                ? ApplicationUser.DefaultAvatarUrl
+                : student.AnhDaiDien;
 
             return await AddPostIfMissingAsync(
                 eventKey,
@@ -123,8 +125,8 @@ namespace WebKhoaHoc.Services
                 null,
                 cancellationToken,
                 null,
-                hasStudentAvatar ? student!.AnhDaiDien : courseDetails.CourseImageUrl,
-                hasStudentAvatar ? userId : null);
+                studentAvatar,
+                userId);
         }
 
         public async Task<string> PublishAsync(FacebookPagePost post, CancellationToken cancellationToken = default)
@@ -151,7 +153,7 @@ namespace WebKhoaHoc.Services
             {
                 if (post.Type == FacebookPagePostType.CoursePublished ||
                     (post.Type == FacebookPagePostType.StudentGraduated &&
-                     post.ImageUrl!.StartsWith("/uploads/khoahoc/", StringComparison.OrdinalIgnoreCase)))
+                     IsSupportedCourseImageUrl(post.ImageUrl!)))
                 {
                     imagePath = GetLocalCourseImagePath(post.ImageUrl!);
                 }
@@ -282,16 +284,12 @@ namespace WebKhoaHoc.Services
 
         private string GetLocalCourseImagePath(string imageUrl)
         {
-            const string courseImagePrefix = "/uploads/khoahoc/";
-            var imagePath = Uri.UnescapeDataString(imageUrl);
-            var fileName = Path.GetFileName(imagePath);
-            var extension = Path.GetExtension(fileName);
-            if (!imagePath.StartsWith(courseImagePrefix, StringComparison.OrdinalIgnoreCase) ||
-                extension is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+            if (!TryGetCourseImageUrlPath(imageUrl, out var imagePath))
             {
                 throw new InvalidOperationException("Chỉ hỗ trợ ảnh khóa học đã tải lên website.");
             }
 
+            var fileName = Path.GetFileName(imagePath);
             var webRoot = _environment.WebRootPath
                 ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
             var courseImageDirectory = Path.GetFullPath(Path.Combine(webRoot, "uploads", "khoahoc"));
@@ -305,6 +303,36 @@ namespace WebKhoaHoc.Services
             }
 
             return fullPath;
+        }
+
+        internal static bool IsSupportedCourseImageUrl(string imageUrl)
+        {
+            return TryGetCourseImageUrlPath(imageUrl, out _);
+        }
+
+        private static bool TryGetCourseImageUrlPath(string imageUrl, out string imagePath)
+        {
+            const string courseImagePrefix = "/uploads/khoahoc/";
+            var imageUrlPath = imageUrl.StartsWith("/", StringComparison.Ordinal)
+                ? imageUrl
+                : Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) &&
+                  (imageUri.Scheme == Uri.UriSchemeHttp || imageUri.Scheme == Uri.UriSchemeHttps)
+                    ? imageUri.AbsolutePath
+                    : string.Empty;
+            imagePath = Uri.UnescapeDataString(imageUrlPath);
+            var fileName = Path.GetFileName(imagePath);
+            var extension = Path.GetExtension(fileName);
+            if (!imagePath.StartsWith(courseImagePrefix, StringComparison.OrdinalIgnoreCase) ||
+                !(extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                  extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                  extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
+                  extension.Equals(".webp", StringComparison.OrdinalIgnoreCase)))
+            {
+                imagePath = string.Empty;
+                return false;
+            }
+
+            return true;
         }
 
         private async Task<bool> AddPostIfMissingAsync(

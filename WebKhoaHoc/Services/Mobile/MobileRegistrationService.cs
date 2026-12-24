@@ -36,7 +36,7 @@ public sealed class MobileRegistrationService : IMobileRegistrationService
             HoTen = request.FullName.Trim(),
             PhoneNumber = request.PhoneNumber.Trim(),
             NgayTao = DateTime.Now,
-            AnhDaiDien = string.Empty
+            AnhDaiDien = ApplicationUser.DefaultAvatarUrl
         };
 
         cancellationToken.ThrowIfCancellationRequested();

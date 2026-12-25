@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
@@ -78,12 +79,14 @@ namespace WebKhoaHoc.Services
         {
             if (direction is not (-1 or 1)) return false;
 
+            await using var transaction = await _context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
             var rule = await _context.LuatAIs
                 .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
             if (rule == null) return false;
 
             var rules = await _context.LuatAIs
-                .Where(item => item.PhamVi == rule.PhamVi)
                 .OrderBy(item => item.ThuTuUuTien)
                 .ThenBy(item => item.Id)
                 .ToListAsync(cancellationToken);
@@ -98,15 +101,17 @@ namespace WebKhoaHoc.Services
             var now = DateTime.Now;
             for (var i = 0; i < rules.Count; i++)
             {
-                if (rules[i].ThuTuUuTien == i) continue;
-
-                rules[i].ThuTuUuTien = i;
-                rules[i].NguoiCapNhatId = userId;
-                rules[i].NgayCapNhat = now;
+                if (rules[i].ThuTuUuTien != i)
+                {
+                    rules[i].ThuTuUuTien = i;
+                    rules[i].NguoiCapNhatId = userId;
+                    rules[i].NgayCapNhat = now;
+                }
             }
 
             await _context.SaveChangesAsync(cancellationToken);
             await AddHistoryAsync(movedRule, "Đổi thứ tự ưu tiên", userId, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return true;
         }
 

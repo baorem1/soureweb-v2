@@ -190,6 +190,9 @@ namespace WebKhoaHoc.Controllers
                    !string.IsNullOrWhiteSpace(email);
         }
 
+        private static decimal TinhTienGiam(decimal tongTienGoc, int phanTram) =>
+            decimal.Round(tongTienGoc * phanTram / 100m, 0, MidpointRounding.AwayFromZero);
+
         private async Task<string?> KiemTraGioHangMuaAsync(string userId, List<GioHangChiTiet> cartItems)
         {
             if (cartItems.Any(item => item.KhoaHoc == null || !item.KhoaHoc.TrangThai))
@@ -246,7 +249,7 @@ namespace WebKhoaHoc.Controllers
                         TempData["Error"] = "Bạn đã sử dụng mã này rồi!";
                         return RedirectToAction("ThanhToan");
                     }
-                    soTienGiam = tongTienGoc * ma.PhanTram / 100;
+                    soTienGiam = TinhTienGiam(tongTienGoc, ma.PhanTram);
                     maGiamGiaId = ma.Id;
                 }
                 else
@@ -423,7 +426,7 @@ namespace WebKhoaHoc.Controllers
                         TempData["Error"] = "Bạn đã sử dụng mã này rồi!";
                         return RedirectToAction("ThanhToan");
                     }
-                    soTienGiam = tongTienGoc * ma.PhanTram / 100;
+                    soTienGiam = TinhTienGiam(tongTienGoc, ma.PhanTram);
                     maGiamGiaId = ma.Id;
                 }
                 else
@@ -554,7 +557,7 @@ namespace WebKhoaHoc.Controllers
                     return RedirectToAction("ThanhToan");
                 }
 
-                soTienGiam = tongTienGoc * ma.PhanTram / 100;
+                soTienGiam = TinhTienGiam(tongTienGoc, ma.PhanTram);
                 maGiamGiaId = ma.Id;
             }
 
@@ -676,7 +679,7 @@ namespace WebKhoaHoc.Controllers
                         TempData["Error"] = "Bạn đã sử dụng mã này rồi!";
                         return RedirectToAction("ThanhToan");
                     }
-                    soTienGiam = tongTienGoc * ma.PhanTram / 100;
+                    soTienGiam = TinhTienGiam(tongTienGoc, ma.PhanTram);
                     maGiamGiaId = ma.Id;
                 }
                 else
@@ -808,7 +811,15 @@ namespace WebKhoaHoc.Controllers
                                         .SetProperty(order => order.MaGiaoDich, transId)
                                         .SetProperty(order => order.GhiChu, string.Empty));
                                 if (claimed == 0)
+                                {
+                                    await RecordLatePaymentForReconciliationAsync(
+                                        donHang.Id,
+                                        "MOMO-LATE-PAID:",
+                                        "MoMo",
+                                        HttpContext.RequestAborted);
+                                    await transaction.CommitAsync(HttpContext.RequestAborted);
                                     return NoContent();
+                                }
 
                                 if (donHang.MaGiamGiaId.HasValue)
                                 {
@@ -887,6 +898,18 @@ namespace WebKhoaHoc.Controllers
                                 transId,
                                 donHang.Id,
                                 redemptionConflict);
+                        }
+                        else if (donHang?.TrangThai == TrangThaiDonHang.DaHuy)
+                        {
+                            long amountPaid = (long)data.amount;
+                            if (amountPaid != (long)donHang.ThanhTien)
+                                return BadRequest("Số tiền thanh toán không khớp!");
+
+                            await RecordLatePaymentForReconciliationAsync(
+                                donHang.Id,
+                                "MOMO-LATE-PAID:",
+                                "MoMo",
+                                HttpContext.RequestAborted);
                         }
                     }
                 }
@@ -988,6 +1011,17 @@ namespace WebKhoaHoc.Controllers
                 return BadRequest();
             }
 
+            if (donHang.TrangThai == TrangThaiDonHang.DaHuy)
+            {
+                await RecordLatePaymentForReconciliationAsync(
+                    donHang.Id,
+                    "PAYOS-LATE-PAID:",
+                    "PayOS",
+                    HttpContext.RequestAborted);
+
+                return Ok();
+            }
+
             if (donHang.TrangThai != TrangThaiDonHang.ChoThanhToan)
                 return Ok();
 
@@ -1006,7 +1040,15 @@ namespace WebKhoaHoc.Controllers
                         HttpContext.RequestAborted);
 
                 if (claimed == 0)
+                {
+                    await RecordLatePaymentForReconciliationAsync(
+                        donHang.Id,
+                        "PAYOS-LATE-PAID:",
+                        "PayOS",
+                        HttpContext.RequestAborted);
+                    await transaction.CommitAsync(HttpContext.RequestAborted);
                     return Ok();
+                }
 
                 if (donHang.MaGiamGiaId.HasValue)
                 {
@@ -1103,8 +1145,8 @@ namespace WebKhoaHoc.Controllers
                 return RedirectToAction("LichSuDonHang", "Profile");
             }
 
-            // KIỂM TRA QUÁ 100 PHÚT (1h40)
-            if (donHang.NgayDat.AddMinutes(100) < DateTime.Now)
+            // Không tạo link MoMo mới cho đơn đã quá hạn.
+            if (donHang.NgayDat.AddHours(1) < DateTime.Now)
             {
                 TempData["Error"] = "Đơn hàng đã quá hạn thanh toán. Vui lòng đặt lại đơn mới!";
                 return RedirectToAction("LichSuDonHang", "Profile");
@@ -1131,6 +1173,31 @@ namespace WebKhoaHoc.Controllers
             }
 
             return RedirectToAction("LichSuDonHang", "Profile");
+        }
+
+        private async Task RecordLatePaymentForReconciliationAsync(
+            int orderId,
+            string marker,
+            string provider,
+            CancellationToken cancellationToken)
+        {
+            var note = $"{marker} {provider} báo đã nhận tiền cho đơn đã hủy. Cần admin đối soát.";
+            var updated = await _context.DonHangs
+                .Where(order =>
+                    order.Id == orderId &&
+                    order.TrangThai == TrangThaiDonHang.DaHuy &&
+                    !order.GhiChu.StartsWith(marker))
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(order => order.GhiChu, note),
+                    cancellationToken);
+
+            if (updated > 0)
+            {
+                _logger.LogError(
+                    "{Provider} báo đã nhận tiền cho đơn đã hủy {OrderId}; cần admin đối soát.",
+                    provider,
+                    orderId);
+            }
         }
 
         private string GetMoMoBaseUrl()
@@ -1175,7 +1242,7 @@ namespace WebKhoaHoc.Controllers
             return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
         }
 
-        // 12. THANH TOÁN LẠI ĐƠN HÀNG CHUYỂN KHOẢN (KHÔNG BAO GIỜ BỊ HỦY)
+        // 12. THANH TOÁN LẠI ĐƠN HÀNG CHUYỂN KHOẢN (ĐƠN CHỜ CÓ THỂ TỰ HỦY SAU 60 PHÚT)
         public async Task<IActionResult> ThanhToanLaiChuyenKhoan(int donHangId)
         {
             var donHang = await _context.DonHangs.FindAsync(donHangId);
@@ -1186,7 +1253,7 @@ namespace WebKhoaHoc.Controllers
                 return RedirectToAction("LichSuDonHang", "Profile");
             }
 
-            // ĐÃ XÓA ĐOẠN KIỂM TRA THỜI GIAN Ở ĐÂY VÌ VIETQR KHÔNG BAO GIỜ BỊ HỦY TỰ ĐỘNG
+            // VietQR không thể thu hồi; nếu tiền về sau khi đơn tự hủy, admin cần đối soát thủ công.
 
             string addInfo = "EDUTECH " + donHang.Id;
             string bankId = "MB";

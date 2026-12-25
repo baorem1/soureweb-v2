@@ -54,13 +54,32 @@
         foreach (var item in Model)
         {
             var paymentNeedsReview = item.GhiChu?.StartsWith("MoMo đã nhận tiền", StringComparison.Ordinal) == true ||
-                item.GhiChu?.StartsWith("Chuyển khoản đã nhận tiền", StringComparison.Ordinal) == true;
+                item.GhiChu?.StartsWith("Chuyển khoản đã nhận tiền", StringComparison.Ordinal) == true ||
+                item.GhiChu?.StartsWith("PAYOS-LATE-PAID:", StringComparison.Ordinal) == true ||
+                item.GhiChu?.StartsWith("MOMO-LATE-PAID:", StringComparison.Ordinal) == true;
+            var paymentDeadline = item.NgayDat.AddHours(1);
+            var paymentTimeRemaining = paymentDeadline - DateTime.Now;
             <div class="order-card mb-4">
                 <!-- Header Đơn Hàng -->
                 <div class="order-header d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div>
                         <h6 class="fw-bold text-dark mb-1">Mã Đơn: #@item.Id.ToString("D5")</h6>
                         <small class="text-muted"><i class="bi bi-clock me-1"></i> Ngày đặt: @item.NgayDat.ToString("dd/MM/yyyy HH:mm")</small>
+                        @if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoThanhToan && !paymentNeedsReview)
+                        {
+                            <div class="small mt-1 @(paymentTimeRemaining.TotalSeconds > 0 ? "text-warning-emphasis" : "text-danger")">
+                                <i class="bi bi-hourglass-split me-1"></i>
+                                Hạn thanh toán: @paymentDeadline.ToString("dd/MM/yyyy HH:mm")
+                                @if (paymentTimeRemaining.TotalSeconds > 0)
+                                {
+                                    <span> · Còn <span class="countdown-timer fw-bold" data-time="@(new DateTimeOffset(paymentDeadline).ToUnixTimeMilliseconds())"></span></span>
+                                }
+                                else
+                                {
+                                    <span class="expiry-status" data-expired="true"> · Đã hết hạn, hệ thống đang cập nhật trạng thái</span>
+                                }
+                            </div>
+                        }
                     </div>
                     <div class="d-flex align-items-center gap-3">
                         @if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.DaThanhToan)
@@ -213,34 +232,20 @@
                         }
                         else if (item.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoThanhToan)
                         {
-                            // KIỂM TRA PHƯƠNG THỨC THANH TOÁN
-                            if (item.PhuongThucThanhToan.Contains("MoMo"))
+                            if (paymentTimeRemaining.TotalSeconds <= 0)
                             {
-                                // ĐƠN MOMO: CÓ ĐẾM NGƯỢC 100 PHÚT
-                                var thoiGianHetHan = item.NgayDat.AddMinutes(100);
-                                var conLai = thoiGianHetHan - DateTime.Now;
-
-                                if (conLai.TotalSeconds > 0)
-                                {
-                                    <span class="text-muted small fst-italic me-3 d-none d-md-inline">
-                                        <i class="bi bi-clock-history me-1"></i> Hết hạn sau:
-                                        <span class="countdown-timer fw-bold text-danger" data-time="@thoiGianHetHan.ToString("yyyy-MM-ddTHH:mm:ss")"></span>
-                                    </span>
-
-                                    <a href="/GioHang/ThanhToanLaiMoMo?donHangId=@item.Id" class="btn btn-danger btn-sm fw-bold rounded-pill px-4">
-                                        <i class="bi bi-wallet me-1"></i> Thanh toán lại qua MoMo
-                                    </a>
-                                }
-                                else
-                                {
-                                    <span class="text-danger small fst-italic me-3"><i class="bi bi-x-circle me-1"></i> Đơn hàng đã hết hạn thanh toán</span>
-                                }
+                                <span class="text-danger small fst-italic me-3"><i class="bi bi-x-circle me-1"></i> Đơn hết hạn, hệ thống đang cập nhật trạng thái.</span>
+                            }
+                            else if (item.PhuongThucThanhToan.Contains("MoMo"))
+                            {
+                                <a href="/GioHang/ThanhToanLaiMoMo?donHangId=@item.Id" class="btn btn-danger btn-sm fw-bold rounded-pill px-4">
+                                    <i class="bi bi-wallet me-1"></i> Thanh toán lại qua MoMo
+                                </a>
                             }
                             else if (item.PhuongThucThanhToan.Contains("Chuyển khoản"))
                             {
-                                // ĐƠN VIETQR: KHÔNG CÓ ĐẾM NGƯỢC, CHỜ ADMIN DUYỆT
                                 <span class="text-muted small fst-italic me-3 d-none d-md-inline">
-                                    <i class="bi bi-info-circle me-1"></i> Vui lòng chuyển khoản và chờ Admin duyệt đơn.
+                                    <i class="bi bi-info-circle me-1"></i> Vui lòng chuyển khoản trước thời hạn trên.
                                 </span>
 
                                 <a href="/GioHang/ThanhToanLaiChuyenKhoan?donHangId=@item.Id" class="btn btn-primary btn-sm fw-bold rounded-pill px-4">
@@ -250,7 +255,7 @@
                             else if (item.PhuongThucThanhToan.Contains("PayOS"))
                             {
                                 <span class="text-muted small fst-italic me-3 d-none d-md-inline">
-                                    <i class="bi bi-info-circle me-1"></i> Đơn đang chờ PayOS xác nhận; giỏ hàng vẫn được giữ lại.
+                                    <i class="bi bi-info-circle me-1"></i> Hoàn tất thanh toán PayOS trước thời hạn trên.
                                 </span>
 
                                 <a href="/GioHang/ThanhToan" class="btn btn-success btn-sm fw-bold rounded-pill px-4">
@@ -283,7 +288,7 @@
         document.addEventListener("DOMContentLoaded", function () {
             // Hàm đếm ngược
             function startCountdown(element) {
-                let endTime = new Date(element.getAttribute('data-time')).getTime();
+                let endTime = Number(element.getAttribute('data-time'));
 
                 let x = setInterval(function () {
                     let now = new Date().getTime();
@@ -291,9 +296,8 @@
 
                     if (distance < 0) {
                         clearInterval(x);
-                        element.innerHTML = "Đã hết hạn";
-                        // Tự động tải lại trang để ẩn nút thanh toán sau 2 giây
-                        setTimeout(() => { location.reload(); }, 2000);
+                        element.innerHTML = "đã hết hạn, đang cập nhật trạng thái";
+                        setTimeout(() => { location.reload(); }, 60000);
                         return;
                     }
 
@@ -307,6 +311,10 @@
             // Khởi chạy cho tất cả các đồng hồ trên trang
             let timers = document.querySelectorAll('.countdown-timer');
             timers.forEach(timer => startCountdown(timer));
+
+            if (document.querySelector('[data-expired="true"]')) {
+                setTimeout(() => { location.reload(); }, 60000);
+            }
         });
     </script>
 }

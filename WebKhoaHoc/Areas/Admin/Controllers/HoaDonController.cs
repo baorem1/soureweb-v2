@@ -88,6 +88,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         {
             string? redemptionConflict = null;
             var isTemporaryOrder = false;
+            var isExpiredPaymentReconciliation = false;
             await using (var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
             {
                 var donHang = await _context.DonHangs
@@ -95,10 +96,15 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     .Include(d => d.ChiTiets)
                     .FirstOrDefaultAsync(d => d.Id == id);
 
+                isExpiredPaymentReconciliation = donHang is { TrangThai: TrangThaiDonHang.DaHuy } &&
+                    (donHang.GhiChu.StartsWith("Tự động hủy do quá hạn thanh toán", StringComparison.Ordinal) ||
+                     donHang.GhiChu.StartsWith("PAYOS-LATE-PAID:", StringComparison.Ordinal) ||
+                     donHang.GhiChu.StartsWith("MOMO-LATE-PAID:", StringComparison.Ordinal));
                 if (donHang == null ||
-                    donHang.TrangThai is not (
+                    (donHang.TrangThai is not (
                         TrangThaiDonHang.ChoThanhToan or
-                        TrangThaiDonHang.ChoAdminDuyet))
+                        TrangThaiDonHang.ChoAdminDuyet) &&
+                     !isExpiredPaymentReconciliation))
                 {
                     return this.ErrorOrRedirect(
                         "Đơn hàng không hợp lệ hoặc đã được duyệt trước đó!",
@@ -116,6 +122,11 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 var claimed = isTemporaryOrder
                     ? await orderToApprove.ExecuteUpdateAsync(setters => setters
                         .SetProperty(order => order.TrangThai, TrangThaiDonHang.DaDuyet))
+                    : isExpiredPaymentReconciliation
+                    ? await orderToApprove.ExecuteUpdateAsync(setters => setters
+                        .SetProperty(order => order.TrangThai, TrangThaiDonHang.DaThanhToan)
+                        .SetProperty(order => order.NgayThanhToan, ngayThanhToan)
+                        .SetProperty(order => order.GhiChu, "Admin đã đối soát và xác nhận nhận tiền sau khi đơn tự hủy quá hạn."))
                     : await orderToApprove.ExecuteUpdateAsync(setters => setters
                         .SetProperty(order => order.TrangThai, TrangThaiDonHang.DaThanhToan)
                         .SetProperty(order => order.NgayThanhToan, ngayThanhToan));
@@ -177,6 +188,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     await transaction.CommitAsync();
                     TempData["Success"] = isTemporaryOrder
                         ? "Đã duyệt đơn thử nghiệm và cấp quyền học; đơn không được ghi nhận doanh thu."
+                        : isExpiredPaymentReconciliation
+                        ? "Đã đối soát khoản tiền về muộn, xác nhận thanh toán và cấp quyền học."
                         : "Đã duyệt đơn hàng, trừ lượt mã giảm giá và cấp quyền học thành công!";
                     return this.RedirectOrJson(nameof(Index));
                 }
@@ -184,9 +197,13 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
             var note = isTemporaryOrder
                 ? $"Đơn thử nghiệm cần xử lý thủ công vì {redemptionConflict}."
+                : isExpiredPaymentReconciliation
+                ? $"Tự động hủy do quá hạn thanh toán; tiền đã được đối soát nhưng {redemptionConflict}; cần admin xử lý thủ công."
                 : $"Chuyển khoản đã nhận tiền nhưng {redemptionConflict}; cần admin xử lý thủ công.";
             var pendingStatus = isTemporaryOrder
                 ? TrangThaiDonHang.ChoAdminDuyet
+                : isExpiredPaymentReconciliation
+                ? TrangThaiDonHang.DaHuy
                 : TrangThaiDonHang.ChoThanhToan;
             await _context.DonHangs
                 .Where(order => order.Id == id && order.TrangThai == pendingStatus)

@@ -85,6 +85,11 @@
                 {
                     foreach (var item in Model)
                     {
+                        var isExpiredPaymentReconciliation =
+                            item.TrangThai == TrangThaiDonHang.DaHuy &&
+                            (item.GhiChu?.StartsWith("Tự động hủy do quá hạn thanh toán", StringComparison.Ordinal) == true ||
+                             item.GhiChu?.StartsWith("PAYOS-LATE-PAID:", StringComparison.Ordinal) == true ||
+                             item.GhiChu?.StartsWith("MOMO-LATE-PAID:", StringComparison.Ordinal) == true);
                         <tr data-search-row>
                             <td class="fw-bold text-primary">#@item.Id.ToString("D5")</td>
                             <td>
@@ -128,6 +133,10 @@
                                 {
                                     <span class="badge bg-warning bg-opacity-10 text-warning border border-warning">Chờ thanh toán</span>
                                 }
+                                else if (isExpiredPaymentReconciliation)
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger">Đã hủy · cần đối soát</span>
+                                }
                                 else
                                 {
                                     <span class="badge bg-danger bg-opacity-10 text-danger border border-danger">Đã hủy</span>
@@ -146,6 +155,17 @@
                                             <input type="hidden" name="id" value="@item.Id" />
                                             <button type="submit" class="btn btn-sm btn-success fw-bold" title="Duyệt đơn và cấp quyền học">
                                                 <i class="fa-solid fa-check me-1"></i> Duyệt
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (isExpiredPaymentReconciliation)
+                                    {
+                                        <form action="/Admin/HoaDon/DuyetDonHang" method="post" class="d-inline"
+                                              onsubmit="return confirm('Chỉ tiếp tục nếu đã đối soát và xác nhận thực tế đã nhận đủ tiền. Xác nhận thanh toán và cấp quyền học cho đơn #@item.Id.ToString("D5")?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-warning fw-bold" title="Đối soát khoản tiền về muộn">
+                                                <i class="fa-solid fa-scale-balanced me-1"></i> Đối soát
                                             </button>
                                         </form>
                                     }

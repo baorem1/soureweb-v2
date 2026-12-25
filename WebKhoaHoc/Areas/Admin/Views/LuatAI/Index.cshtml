@@ -4,6 +4,55 @@
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
 }
 
+<style>
+    .ai-rule-content {
+        max-width: 380px;
+        overflow-wrap: anywhere;
+    }
+
+    .ai-rule-content summary {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 4;
+        white-space: pre-line;
+        cursor: pointer;
+    }
+
+    .ai-rule-content[open] summary {
+        display: block;
+        overflow: visible;
+        -webkit-line-clamp: unset;
+    }
+
+    .ai-rule-content-full {
+        max-height: 360px;
+        overflow: auto;
+        margin-top: .5rem;
+        padding: .75rem;
+        border-radius: .5rem;
+        background: #f8f9fa;
+        white-space: pre-wrap;
+    }
+
+    .ai-rule-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: .4rem;
+    }
+
+    .ai-rule-action-row {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: .3rem;
+    }
+
+    .ai-rule-actions .btn {
+        white-space: nowrap;
+    }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h3 class="fw-bold mb-1">Luật trả lời AI</h3>
@@ -18,7 +67,9 @@
 <div class="alert alert-info border-0 shadow-sm">
     <strong>Cách dùng:</strong>
     Tạo luật bằng câu hướng dẫn cụ thể, chọn bot áp dụng, rồi bật luật.
-    Số ưu tiên nhỏ hơn được xử lý trước. Dùng <strong>Xem prompt</strong> để kiểm tra các luật AI thực sự nhận ở từng kênh.
+    Dùng nút <strong>Lên/Xuống</strong> để đổi thứ tự chung; số nhỏ hơn được xử lý trước.
+    Phạm vi chỉ xác định bot nào nhận luật, không tạo thứ tự riêng.
+    Dùng <strong>Xem prompt</strong> để kiểm tra các luật AI thực sự nhận ở từng kênh.
     Luật chọn <strong>Tất cả bot</strong> được áp dụng cho Chatbox, Chatpage, Gemini thống kê và YouTube.
     Luật cũ chưa có phạm vi mới vẫn giữ hiệu lực cho Chatbox và Chatpage.
 </div>
@@ -49,45 +100,66 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var scopeGroup in Model.GroupBy(rule => rule.PhamVi))
+                @{
+                    var orderedRules = Model
+                        .OrderBy(rule => rule.ThuTuUuTien)
+                        .ThenBy(rule => rule.Id)
+                        .ToList();
+                }
+                @for (var index = 0; index < orderedRules.Count; index++)
                 {
-                    var scopeRules = scopeGroup.OrderBy(rule => rule.ThuTuUuTien).ThenBy(rule => rule.Id).ToList();
-                    for (var index = 0; index < scopeRules.Count; index++)
-                    {
-                        var rule = scopeRules[index];
-                        <tr>
-                            <td class="fw-bold">@rule.ThuTuUuTien</td>
-                            <td class="fw-bold">@rule.TenLuat</td>
-                            <td><span class="badge bg-light text-dark">@WebKhoaHoc.Models.LuatAIPhamVi.GetDisplayName(rule.PhamVi)</span></td>
-                            <td style="max-width:420px;white-space:pre-line">@rule.NoiDung</td>
-                            <td>
-                                <span class="badge @(rule.KichHoat ? "bg-success" : "bg-secondary")">
-                                    @(rule.KichHoat ? "Đang bật" : "Đang tắt")
-                                </span>
-                            </td>
-                            <td class="text-end text-nowrap">
-                                <form asp-action="Move" method="post" class="d-inline">
-                                    @Html.AntiForgeryToken()
-                                    <input name="id" value="@rule.Id" type="hidden" />
-                                    <input name="direction" value="-1" type="hidden" />
-                                    <button class="btn btn-sm btn-light" title="Tăng ưu tiên" disabled="@(index == 0)">↑</button>
-                                </form>
-                                <form asp-action="Move" method="post" class="d-inline">
-                                    @Html.AntiForgeryToken()
-                                    <input name="id" value="@rule.Id" type="hidden" />
-                                    <input name="direction" value="1" type="hidden" />
-                                    <button class="btn btn-sm btn-light" title="Giảm ưu tiên" disabled="@(index == scopeRules.Count - 1)">↓</button>
-                                </form>
-                                <a asp-action="Edit" asp-route-id="@rule.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
-                                <form asp-action="Toggle" method="post" class="d-inline">
-                                    @Html.AntiForgeryToken()
-                                    <input name="id" value="@rule.Id" type="hidden" />
-                                    <button class="btn btn-sm btn-outline-warning">@(rule.KichHoat ? "Tắt" : "Bật")</button>
-                                </form>
-                                <a asp-action="History" asp-route-id="@rule.Id" class="btn btn-sm btn-outline-secondary">Lịch sử</a>
-                            </td>
-                        </tr>
-                    }
+                    var rule = orderedRules[index];
+                    <tr>
+                        <td class="fw-bold text-nowrap">
+                            <span class="badge rounded-pill text-bg-primary">@(index + 1)</span>
+                        </td>
+                        <td class="fw-bold">@rule.TenLuat</td>
+                        <td><span class="badge bg-light text-dark">@WebKhoaHoc.Models.LuatAIPhamVi.GetDisplayName(rule.PhamVi)</span></td>
+                        <td>
+                            <details class="ai-rule-content">
+                                <summary title="Bấm để xem toàn bộ nội dung">@rule.NoiDung</summary>
+                                <div class="ai-rule-content-full">@rule.NoiDung</div>
+                            </details>
+                        </td>
+                        <td class="text-nowrap">
+                            <span class="badge @(rule.KichHoat ? "bg-success" : "bg-secondary")">
+                                @(rule.KichHoat ? "Đang bật" : "Đang tắt")
+                            </span>
+                        </td>
+                        <td>
+                            <div class="ai-rule-actions">
+                                <div class="ai-rule-action-row">
+                                    <form asp-action="Move" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input name="id" value="@rule.Id" type="hidden" />
+                                        <input name="direction" value="-1" type="hidden" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                                title="Chuyển lên một bậc trong danh sách chung"
+                                                aria-label="Chuyển @rule.TenLuat lên một bậc"
+                                                disabled="@(index == 0)">↑ Lên</button>
+                                    </form>
+                                    <form asp-action="Move" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input name="id" value="@rule.Id" type="hidden" />
+                                        <input name="direction" value="1" type="hidden" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                                title="Chuyển xuống một bậc trong danh sách chung"
+                                                aria-label="Chuyển @rule.TenLuat xuống một bậc"
+                                                disabled="@(index == orderedRules.Count - 1)">↓ Xuống</button>
+                                    </form>
+                                </div>
+                                <div class="ai-rule-action-row">
+                                    <a asp-action="Edit" asp-route-id="@rule.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                                    <form asp-action="Toggle" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input name="id" value="@rule.Id" type="hidden" />
+                                        <button type="submit" class="btn btn-sm btn-outline-warning">@(rule.KichHoat ? "Tắt" : "Bật")</button>
+                                    </form>
+                                    <a asp-action="History" asp-route-id="@rule.Id" class="btn btn-sm btn-outline-secondary">Lịch sử</a>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
                 }
             </tbody>
         </table>

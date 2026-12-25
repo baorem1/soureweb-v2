@@ -69,9 +69,13 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        public async Task<IActionResult> Move(int id, int direction)
+        public async Task<IActionResult> Move(int id, int direction, CancellationToken cancellationToken)
         {
-            if (!await _service.MoveAsync(id, direction, User.FindFirstValue(ClaimTypes.NameIdentifier)))
+            if (!await _service.MoveAsync(
+                    id,
+                    direction,
+                    User.FindFirstValue(ClaimTypes.NameIdentifier),
+                    cancellationToken))
                 return this.ErrorOrRedirect(
                     "Không thể đổi thứ tự luật ở vị trí này.",
                     nameof(Index),

@@ -31,7 +31,8 @@ public sealed class PayOSService
                 Amount = amount,
                 Description = description,
                 ReturnUrl = returnUrl,
-                CancelUrl = cancelUrl
+                CancelUrl = cancelUrl,
+                ExpiredAt = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds()
             },
             new RequestOptions<CreatePaymentLinkRequest>
             {
@@ -42,6 +43,26 @@ public sealed class PayOSService
             throw new InvalidOperationException("PayOS không trả về đường dẫn thanh toán.");
 
         return response.CheckoutUrl;
+    }
+
+    public async Task<bool> CancelPaymentLinkIfUnpaidAsync(long orderCode, CancellationToken cancellationToken)
+    {
+        using var client = CreateClient();
+        var link = await client.PaymentRequests.GetAsync(
+            orderCode,
+            new RequestOptions { CancellationToken = cancellationToken });
+
+        if (IsPaymentLinkClosedWithoutPayment(link.Status))
+            return true;
+        if (!string.Equals(link.Status.ToString(), "PENDING", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var cancelledLink = await client.PaymentRequests.CancelAsync(
+            orderCode,
+            "Đơn hàng quá hạn thanh toán",
+            new RequestOptions<CancelPaymentLinkRequest> { CancellationToken = cancellationToken });
+
+        return IsPaymentLinkClosedWithoutPayment(cancelledLink.Status);
     }
 
     public async Task<WebhookData> VerifyWebhookAsync(string rawBody)
@@ -92,5 +113,13 @@ public sealed class PayOSService
         }
 
         return (clientId, apiKey, checksumKey);
+    }
+
+    private static bool IsPaymentLinkClosedWithoutPayment(object status)
+    {
+        var value = status.ToString();
+        return string.Equals(value, "CANCELLED", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "CANCELED", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "EXPIRED", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -3,6 +3,11 @@
     var isTemporaryOrder =
         Model.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoAdminDuyet ||
         Model.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.DaDuyet;
+    var isExpiredPaymentReconciliation =
+        Model.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.DaHuy &&
+        (Model.GhiChu?.StartsWith("Tự động hủy do quá hạn thanh toán", StringComparison.Ordinal) == true ||
+         Model.GhiChu?.StartsWith("PAYOS-LATE-PAID:", StringComparison.Ordinal) == true ||
+         Model.GhiChu?.StartsWith("MOMO-LATE-PAID:", StringComparison.Ordinal) == true);
     ViewData["Title"] = isTemporaryOrder ? "Chi Tiết Đơn Thử Nghiệm" : "Chi Tiết Hóa Đơn";
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
 }
@@ -90,6 +95,17 @@
     </div>
     <div>
         <a href="/Admin/HoaDon" class="btn btn-outline-secondary rounded-pill fw-bold px-4 me-2">Quay Lại</a>
+        @if (isExpiredPaymentReconciliation)
+        {
+            <form action="/Admin/HoaDon/DuyetDonHang" method="post" class="d-inline no-print"
+                  onsubmit="return confirm('Chỉ tiếp tục nếu đã đối soát và xác nhận thực tế đã nhận đủ tiền. Xác nhận thanh toán và cấp quyền học?');">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-outline-warning rounded-pill fw-bold px-4 me-2">
+                    <i class="fa-solid fa-scale-balanced me-2"></i> Đối Soát Thanh Toán
+                </button>
+            </form>
+        }
         @if (Model.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoThanhToan ||
              Model.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.ChoAdminDuyet ||
              Model.TrangThai == WebKhoaHoc.Models.TrangThaiDonHang.DaDuyet)

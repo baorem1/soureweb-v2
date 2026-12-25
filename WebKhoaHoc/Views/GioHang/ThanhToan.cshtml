@@ -91,7 +91,7 @@
 @section Scripts {
     <script>
         // Lấy tổng tiền từ C# truyền sang
-        let tongTienGoc = Number('@ViewBag.TongTien');
+        let tongTienGoc = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tongTien));
         let tienGiam = 0;
 
         // Hàm xử lý khi bấm nút Thanh toán
@@ -127,7 +127,7 @@
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
-                        tienGiam = tongTienGoc * data.phanTram / 100;
+                        tienGiam = Math.round(tongTienGoc * data.phanTram / 100);
                         msgBox.innerHTML = `<span class='text-success'><i class='fa-solid fa-check'></i> ${data.message}</span>`;
                         updateTotal();
                         document.getElementById('maGiamGiaCodeInput').value = code;

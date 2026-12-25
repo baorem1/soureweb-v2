@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../courses/data/models/mobile_course.dart';
+import '../../../courses/presentation/pages/course_learning_page.dart';
 import '../../data/models/mobile_order.dart';
 import '../../data/models/mobile_payment.dart';
 import '../../data/services/order_api_service.dart';
@@ -170,7 +171,7 @@ class _CourseCheckoutPageState extends State<CourseCheckoutPage> {
                 Expanded(
                   child: Text(
                     widget.course.isFree
-                        ? 'Đây là yêu cầu đăng ký thử nghiệm. Không phát sinh thanh toán; quyền học được cấp sau khi admin duyệt.'
+                        ? 'Khóa học miễn phí: đăng ký xong là có thể học ngay, không cần admin duyệt.'
                         : 'Bạn sẽ được chuyển sang cổng PayOS để quét mã VietQR và thanh toán. Không cấp quyền học cho đến khi hệ thống xác nhận đã nhận tiền.',
                     style: const TextStyle(
                       color: Color(0xFF795300),
@@ -203,7 +204,7 @@ class _CourseCheckoutPageState extends State<CourseCheckoutPage> {
                 _isSubmitting
                     ? 'Đang tạo đơn...'
                     : widget.course.isFree
-                    ? 'Gửi yêu cầu đăng ký'
+                    ? 'Đăng ký miễn phí'
                     : 'Thanh toán bằng PayOS',
               ),
             )
@@ -264,7 +265,9 @@ class _CourseCheckoutPageState extends State<CourseCheckoutPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Đã tạo đơn #${order!.id.toString().padLeft(5, '0')}',
+                      widget.course.isFree
+                          ? 'Đăng ký thành công!'
+                          : 'Đã tạo đơn #${order!.id.toString().padLeft(5, '0')}',
                       style: const TextStyle(
                         color: Color(0xFF14532D),
                         fontSize: 17,
@@ -274,12 +277,14 @@ class _CourseCheckoutPageState extends State<CourseCheckoutPage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      order.statusLabel,
+                      order!.statusLabel,
                       style: const TextStyle(color: Color(0xFF166534)),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Thanh toán đã được xác nhận. Bạn có thể xem trạng thái và bắt đầu học tại Lịch sử đơn hàng.',
+                    Text(
+                      widget.course.isFree
+                          ? 'Bạn đã có quyền truy cập khóa học ngay.'
+                          : 'Thanh toán đã được xác nhận. Bạn có thể xem trạng thái và bắt đầu học tại Lịch sử đơn hàng.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF166534)),
                     ),
@@ -288,17 +293,32 @@ class _CourseCheckoutPageState extends State<CourseCheckoutPage> {
               ),
             ),
             const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => OrderHistoryPage(
-                    accessToken: widget.accessToken,
-                    apiService: widget.orderApiService,
+            if (widget.course.isFree)
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CourseLearningPage(
+                      courseId: widget.course.id,
+                      courseTitle: widget.course.title,
+                      accessToken: widget.accessToken,
+                    ),
                   ),
                 ),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Bắt đầu học'),
+              )
+            else
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => OrderHistoryPage(
+                      accessToken: widget.accessToken,
+                      apiService: widget.orderApiService,
+                    ),
+                  ),
+                ),
+                child: const Text('Xem lịch sử đơn hàng'),
               ),
-              child: const Text('Xem lịch sử đơn hàng'),
-            ),
           ],
         ],
       ),

@@ -9,7 +9,7 @@
         <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-chalkboard-user text-primary me-2"></i>Quản Lý Giảng Viên</h3>
         <p class="text-muted mb-0 small">Danh sách giảng viên tham gia giảng dạy.</p>
         <div class="mt-2">
-            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongGiangVien giảng viên</span>
+            <span id="instructorCount" data-count="@ViewBag.TongGiangVien" class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongGiangVien giảng viên</span>
         </div>
     </div>
     <button class="btn btn-primary fw-bold shadow-sm rounded-3" data-bs-toggle="modal" data-bs-target="#addModal">
@@ -32,6 +32,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 }
+<div id="instructorActionStatus" class="alert d-none" role="status" aria-live="polite"></div>
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
     @await Html.PartialAsync("_AdminTableSearch", "adminInstructorsTable")
@@ -53,7 +54,7 @@
                 {
                     foreach (var item in Model)
                     {
-                        <tr data-search-row>
+                        <tr data-search-row data-instructor-id="@item.Id">
                             <td class="fw-bold text-muted">@item.Id</td>
                             <td>
                                 @if (!string.IsNullOrEmpty(item.AnhDaiDien))
@@ -98,7 +99,7 @@
                 else
                 {
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">Chưa có giảng viên nào.</td>
+                        <td colspan="7" class="text-center text-muted py-4">Chưa có giảng viên nào.</td>
                     </tr>
                 }
             </tbody>
@@ -202,7 +203,7 @@
 <div class="modal fade" id="deleteModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content rounded-4 border-0 shadow text-center p-3">
-            <form action="/Admin/GiangVien/Delete" method="POST">
+            <form id="deleteInstructorForm" action="/Admin/GiangVien/Delete" method="POST">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" id="delete_id" />
                 <div class="modal-body pt-4">
@@ -234,6 +235,61 @@
         document.querySelectorAll('[data-delete-instructor]').forEach(button => {
             button.addEventListener('click', () => openDeleteModal(button.dataset.id, button.dataset.name));
         });
+
+        const deleteInstructorForm = document.getElementById('deleteInstructorForm');
+        const instructorStatus = document.getElementById('instructorActionStatus');
+
+        function showInstructorStatus(message, isError) {
+            if (!instructorStatus) return;
+            instructorStatus.textContent = message;
+            instructorStatus.className = `alert ${isError ? 'alert-danger' : 'alert-success'}`;
+        }
+
+        if (deleteInstructorForm) {
+            deleteInstructorForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                const submitButton = deleteInstructorForm.querySelector('button[type="submit"]');
+                if (submitButton?.disabled) return;
+                if (submitButton) submitButton.disabled = true;
+
+                try {
+                    const response = await fetch(deleteInstructorForm.action, {
+                        method: 'POST',
+                        body: new FormData(deleteInstructorForm),
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+                    const payload = await response.json().catch(() => null);
+                    if (!response.ok || !payload?.id) {
+                        showInstructorStatus(payload?.message || 'Không xóa được giảng viên. Hãy thử lại.', true);
+                        return;
+                    }
+
+                    document.querySelector(`[data-instructor-id="${payload.id}"]`)?.remove();
+                    const count = document.getElementById('instructorCount');
+                    if (count) {
+                        const nextCount = Math.max(0, Number(count.dataset.count || '0') - 1);
+                        count.dataset.count = String(nextCount);
+                        count.textContent = `Tổng: ${nextCount} giảng viên`;
+                    }
+
+                    const tableBody = document.querySelector('#adminInstructorsTable tbody');
+                    if (tableBody && !tableBody.querySelector('[data-instructor-id]')) {
+                        tableBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Chưa có giảng viên nào.</td></tr>';
+                    }
+
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteModal')).hide();
+                    showInstructorStatus(payload.message || 'Đã xóa giảng viên.', false);
+                } catch {
+                    showInstructorStatus('Không kết nối được máy chủ. Hãy thử lại.', true);
+                } finally {
+                    if (submitButton) submitButton.disabled = false;
+                }
+            });
+        }
 
         function openEditModal(id, hoten, email, mota, phone, social) {
             document.getElementById('edit_id').value = id;

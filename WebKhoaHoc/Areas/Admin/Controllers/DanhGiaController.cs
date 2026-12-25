@@ -67,15 +67,28 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var review = await _context.DanhGias.FindAsync(id);
             if (review == null)
             {
+                if (IsAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy đánh giá." });
                 return NotFound();
             }
 
             review.DaDuyet = !review.DaDuyet;
             await _context.SaveChangesAsync();
+
+            if (IsAjaxRequest())
+            {
+                return Json(new
+                {
+                    id = review.Id,
+                    isVisible = review.DaDuyet,
+                    totalCount = await _context.DanhGias.CountAsync(),
+                    visibleCount = await _context.DanhGias.CountAsync(item => item.DaDuyet)
+                });
+            }
+
             TempData["Success"] = review.DaDuyet
                 ? "Đánh giá đã được hiển thị."
                 : "Đánh giá đã được ẩn.";
-
             return RedirectToAction(nameof(Index), new { daDuyet });
         }
 
@@ -86,14 +99,29 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var review = await _context.DanhGias.FindAsync(id);
             if (review == null)
             {
+                if (IsAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy đánh giá." });
                 return NotFound();
             }
 
             _context.DanhGias.Remove(review);
             await _context.SaveChangesAsync();
-            TempData["Success"] = "Đã xóa đánh giá.";
 
+            if (IsAjaxRequest())
+            {
+                return Json(new
+                {
+                    id,
+                    totalCount = await _context.DanhGias.CountAsync(),
+                    visibleCount = await _context.DanhGias.CountAsync(item => item.DaDuyet)
+                });
+            }
+
+            TempData["Success"] = "Đã xóa đánh giá.";
             return RedirectToAction(nameof(Index), new { daDuyet });
         }
+
+        private bool IsAjaxRequest() =>
+            string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
     }
 }

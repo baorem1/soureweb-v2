@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Models.ViewModels;
 
@@ -259,13 +260,22 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
             {
-                return NotFound();
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy học viên.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
             }
 
-            await _userManager.SetLockoutEnabledAsync(user, true);
-            await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddYears(100));
+            var lockoutEnabled = await _userManager.SetLockoutEnabledAsync(user, true);
+            if (!lockoutEnabled.Succeeded)
+                return this.ErrorOrRedirect(FormatIdentityErrors(lockoutEnabled), nameof(Index));
+
+            var lockout = await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddYears(100));
+            if (!lockout.Succeeded)
+                return this.ErrorOrRedirect(FormatIdentityErrors(lockout), nameof(Index));
+
             TempData["Success"] = $"Đã khóa tài khoản của {user.HoTen}.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost]
@@ -275,12 +285,18 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
             {
-                return NotFound();
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy học viên.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
             }
 
-            await _userManager.SetLockoutEndDateAsync(user, null);
+            var result = await _userManager.SetLockoutEndDateAsync(user, null);
+            if (!result.Succeeded)
+                return this.ErrorOrRedirect(FormatIdentityErrors(result), nameof(Index));
+
             TempData["Success"] = $"Đã mở khóa tài khoản của {user.HoTen}.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost]
@@ -290,7 +306,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
             {
-                return NotFound();
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy học viên.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
             }
 
             user.DaXacThuc = !user.DaXacThuc;
@@ -298,12 +317,18 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             {
                 user.ThongBaoTickXanhChuaDoc = true;
             }
-            await _userManager.UpdateAsync(user);
+            var result = await _userManager.UpdateAsync(user);
+            if (!result.Succeeded)
+                return this.ErrorOrRedirect(FormatIdentityErrors(result), nameof(Index));
+
             TempData["Success"] = user.DaXacThuc
                 ? $"Đã cấp tick xanh cho {user.HoTen}."
                 : $"Đã gỡ tick xanh của {user.HoTen}.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
+
+        private static string FormatIdentityErrors(IdentityResult result) =>
+            string.Join("; ", result.Errors.Select(error => error.Description));
 
         // 2. Xem tiến độ học của từng học viên
         public async Task<IActionResult> TienDo(int id) // id là KhoaHocId

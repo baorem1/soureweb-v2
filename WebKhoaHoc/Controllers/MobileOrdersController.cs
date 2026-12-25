@@ -6,7 +6,7 @@ using WebKhoaHoc.Services;
 
 namespace WebKhoaHoc.Controllers;
 
-/// <summary>Đơn đặt khóa học và thanh toán thử nghiệm trên mobile.</summary>
+/// <summary>Đơn đặt khóa học và thanh toán trên mobile.</summary>
 [ApiController]
 [Route("api/mobile/orders")]
 [Authorize(AuthenticationSchemes = MobileAuthDefaults.BearerScheme)]
@@ -58,7 +58,7 @@ public sealed class MobileOrdersController : ControllerBase
         return order is null ? NotFound() : Ok(order);
     }
 
-    /// <summary>Tạo đơn thử nghiệm chờ admin duyệt, không thu tiền qua cổng thanh toán.</summary>
+    /// <summary>Đăng ký khóa miễn phí ngay hoặc tạo đơn chờ duyệt cho luồng thử nghiệm.</summary>
     [HttpPost]
     [ProducesResponseType(typeof(MobileOrderResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

@@ -22,6 +22,13 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
 </div>
 
 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
@@ -95,7 +102,7 @@
                         </td>
                         <td class="text-end">
                             <button type="button" class="btn btn-sm btn-outline-primary me-1"
-                                            onclick="openStudentProfile('@item.UserId')"
+                                    data-open-student-profile="@item.UserId"
                                     title="Xem hồ sơ học viên">
                                 <i class="fa-solid fa-user"></i>
                             </button>
@@ -287,4 +294,8 @@
                 '<span class="text-danger">Không thể tải hồ sơ học viên.</span>';
         }
     }
+
+    document.querySelectorAll('[data-open-student-profile]').forEach(button => {
+        button.addEventListener('click', () => openStudentProfile(button.dataset.openStudentProfile));
+    });
 </script>

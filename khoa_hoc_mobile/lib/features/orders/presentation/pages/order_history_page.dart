@@ -148,10 +148,7 @@ class _OrderCard extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               _formatDate(order.orderedAt),
-              style: const TextStyle(
-                color: Color(0xFF64748B),
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
             ),
             const Divider(height: 20),
             ...order.items.map(
@@ -232,12 +229,13 @@ class _OrderCard extends StatelessWidget {
   }
 
   static Color _statusColor(String code) => switch (code) {
-        'pendingApproval' => const Color(0xFF9A6700),
-        'approved' => const Color(0xFF1757B8),
-        'paid' => const Color(0xFF168A5B),
-        'cancelled' => const Color(0xFFB42318),
-        _ => const Color(0xFF64748B),
-      };
+    'pendingApproval' => const Color(0xFF9A6700),
+    'approved' => const Color(0xFF1757B8),
+    'enrolled' => const Color(0xFF168A5B),
+    'paid' => const Color(0xFF168A5B),
+    'cancelled' => const Color(0xFFB42318),
+    _ => const Color(0xFF64748B),
+  };
 
   static String _formatDate(DateTime date) {
     final local = date.toLocal();

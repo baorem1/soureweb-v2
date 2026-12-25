@@ -1764,7 +1764,7 @@ namespace WebKhoaHoc.Migrations
                     b.HasOne("WebKhoaHoc.Models.GiangVien", "GiangVien")
                         .WithMany("KhoaHocs")
                         .HasForeignKey("GiangVienId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("DanhMuc");

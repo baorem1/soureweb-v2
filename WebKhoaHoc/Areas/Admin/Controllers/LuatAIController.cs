@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Services;
 
@@ -31,7 +32,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             if (!ModelState.IsValid) return View("Edit", model);
             await _service.CreateAsync(model, User.FindFirstValue(ClaimTypes.NameIdentifier));
             TempData["Success"] = "Đã tạo luật AI.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
 
         public async Task<IActionResult> Edit(int id)
@@ -46,24 +47,37 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public async Task<IActionResult> Edit(LuatAI model)
         {
             if (!ModelState.IsValid) return View(model);
-            if (!await _service.UpdateAsync(model, User.FindFirstValue(ClaimTypes.NameIdentifier))) return NotFound();
+            if (!await _service.UpdateAsync(model, User.FindFirstValue(ClaimTypes.NameIdentifier)))
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy luật AI để cập nhật.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
             TempData["Success"] = "Đã cập nhật luật AI.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Toggle(int id)
         {
-            if (!await _service.ToggleAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier))) return NotFound();
-            return RedirectToAction(nameof(Index));
+            if (!await _service.ToggleAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier)))
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy luật AI.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
+            TempData["Success"] = "Đã cập nhật trạng thái luật AI.";
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Move(int id, int direction)
         {
             if (!await _service.MoveAsync(id, direction, User.FindFirstValue(ClaimTypes.NameIdentifier)))
-                TempData["Error"] = "Không thể đổi thứ tự luật ở vị trí này.";
-            return RedirectToAction(nameof(Index));
+                return this.ErrorOrRedirect(
+                    "Không thể đổi thứ tự luật ở vị trí này.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status409Conflict);
+            TempData["Success"] = "Đã cập nhật thứ tự luật AI.";
+            return this.RedirectOrJson(nameof(Index));
         }
 
         public async Task<IActionResult> History(int id)
@@ -78,9 +92,13 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public async Task<IActionResult> Restore(int id, int historyId)
         {
             if (!await _service.RestoreAsync(id, historyId, User.FindFirstValue(ClaimTypes.NameIdentifier)))
-                return NotFound();
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy phiên bản luật AI cần khôi phục.",
+                    nameof(History),
+                    new { id },
+                    StatusCodes.Status404NotFound);
             TempData["Success"] = "Đã khôi phục phiên bản luật AI.";
-            return RedirectToAction(nameof(History), new { id });
+            return this.RedirectOrJson(nameof(History), new { id });
         }
 
         public async Task<IActionResult> PreviewPrompt(

@@ -1,6 +1,6 @@
 namespace WebKhoaHoc.Models.Api;
 
-/// <summary>Thông tin khóa học và tiến độ dành cho người đã sở hữu khóa học.</summary>
+/// <summary>Thông tin nội dung học đầy đủ hoặc bài học thử của khóa học.</summary>
 public sealed record MobileLearningResponse(
     int CourseId,
     string CourseTitle,
@@ -35,9 +35,9 @@ public sealed record MobileOwnedCourseResponse(
     int CompletedLessonCount,
     int TotalLessonCount);
 
-/// <summary>Thông tin file video của một bài học đã sở hữu.</summary>
+/// <summary>Thông tin video của bài học mà tài khoản có quyền truy cập.</summary>
 public sealed record MobileLessonVideoResponse(
-    bool IsOwned,
+    bool IsAccessible,
     string? FilePath,
     string? ContentType,
     string? ExternalUrl);

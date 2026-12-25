@@ -20,6 +20,8 @@ import 'package:khoa_hoc_mobile/features/orders/presentation/pages/course_checko
 import 'package:khoa_hoc_mobile/features/orders/presentation/pages/order_history_page.dart';
 import 'package:khoa_hoc_mobile/features/profile/data/models/mobile_profile.dart';
 import 'package:khoa_hoc_mobile/features/profile/data/services/profile_api_service.dart';
+import 'package:khoa_hoc_mobile/features/support/data/support_api_service.dart';
+import 'package:khoa_hoc_mobile/features/profile/presentation/pages/profile_page.dart';
 
 void main() {
   setUp(() {
@@ -132,6 +134,98 @@ void main() {
     await tester.tap(find.text('Hồ sơ cá nhân'));
     await tester.pumpAndSettle();
     expect(find.text('0901234567'), findsOneWidget);
+  });
+
+  testWidgets('opens report form and support chat from the profile menu', (
+    WidgetTester tester,
+  ) async {
+    final supportApiService = _FakeSupportApiService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProfilePage(
+          accessToken: 'test-token',
+          onLogout: () {},
+          apiService: _FakeProfileApiService(),
+          orderApiService: _FakeOrderApiService(),
+          supportApiService: supportApiService,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Báo lỗi / Góp ý'));
+    await tester.tap(find.text('Báo lỗi / Góp ý'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Báo lỗi / Góp ý'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'Treo');
+    await tester.tap(find.text('Gửi báo cáo'));
+    await tester.pumpAndSettle();
+    expect(supportApiService.reportDescription, isNull);
+    expect(find.text('Mô tả cần tối thiểu 10 ký tự.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextFormField),
+      'Ứng dụng bị treo khi mở khóa học.',
+    );
+    await tester.tap(find.text('Gửi báo cáo'));
+    await tester.pumpAndSettle();
+    expect(supportApiService.reportDescription, contains('khóa học'));
+
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Chat với CSKH'));
+    await tester.tap(find.text('Chat với CSKH'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chat với CSKH'), findsOneWidget);
+    expect(supportApiService.requestedConversation, isTrue);
+    await tester.enterText(find.byType(TextField), 'Nhờ CSKH hỗ trợ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(supportApiService.sentMessage, 'Nhờ CSKH hỗ trợ');
+    expect(find.text('Nhờ CSKH hỗ trợ'), findsOneWidget);
+  });
+
+  testWidgets('refreshes home study stats when returning to the home tab', (
+    WidgetTester tester,
+  ) async {
+    final profileApiService = _FakeProfileApiService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePage(
+          fullName: 'Test Learner',
+          accessToken: 'test-token',
+          profileApiService: profileApiService,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+    expect(find.textContaining('40% đến cấp độ tiếp theo'), findsOneWidget);
+
+    profileApiService.profile = const MobileProfile(
+      fullName: 'Test Learner',
+      email: 'student@test.com',
+      phoneNumber: '0901234567',
+      avatarUrl: null,
+      birthDate: '2000-01-02',
+      roleName: 'Học Viên',
+      completedLessons: 8,
+      ownedCourses: 3,
+      level: 2,
+      levelName: 'Tân Binh',
+      levelProgress: 60,
+    );
+    await tester.tap(find.byKey(const ValueKey('home-tab-home')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('8'), findsOneWidget);
+    expect(find.textContaining('60% đến cấp độ tiếp theo'), findsOneWidget);
   });
 
   testWidgets('sends an OTP and submits a password reset', (
@@ -396,23 +490,24 @@ class _FakeCourseApiService extends CourseApiService {
 
 class _FakeProfileApiService extends ProfileApiService {
   String? requestedToken;
+  MobileProfile profile = const MobileProfile(
+    fullName: 'Test Learner',
+    email: 'student@test.com',
+    phoneNumber: '0901234567',
+    avatarUrl: null,
+    birthDate: '2000-01-02',
+    roleName: 'Học Viên',
+    completedLessons: 7,
+    ownedCourses: 2,
+    level: 2,
+    levelName: 'Tân Binh',
+    levelProgress: 40,
+  );
 
   @override
   Future<MobileProfile> getMyProfile(String accessToken) async {
     requestedToken = accessToken;
-    return const MobileProfile(
-      fullName: 'Test Learner',
-      email: 'student@test.com',
-      phoneNumber: '0901234567',
-      avatarUrl: null,
-      birthDate: '2000-01-02',
-      roleName: 'Học Viên',
-      completedLessons: 7,
-      ownedCourses: 2,
-      level: 2,
-      levelName: 'Tân Binh',
-      levelProgress: 40,
-    );
+    return profile;
   }
 
   @override
@@ -450,6 +545,55 @@ class _FakeOrderApiService extends OrderApiService {
 
   @override
   Future<List<MobileOrder>> getMyOrders(String accessToken) async => [order];
+
+  @override
+  void close() {}
+}
+
+class _FakeSupportApiService extends SupportApiService {
+  bool requestedConversation = false;
+  String? reportDescription;
+  String? sentMessage;
+
+  @override
+  Future<MobileSupportConversation> getConversation(String accessToken) async {
+    requestedConversation = true;
+    return const MobileSupportConversation(id: 8, status: 'open', messages: []);
+  }
+
+  @override
+  Future<List<MobileSupportMessage>> getNewMessages({
+    required String accessToken,
+    required int conversationId,
+    required int? afterId,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<MobileSupportMessage> sendMessage({
+    required String accessToken,
+    required int conversationId,
+    required String message,
+  }) async {
+    sentMessage = message;
+    return MobileSupportMessage(
+      id: 1,
+      senderRole: 'customer',
+      content: message,
+      sentAt: DateTime.utc(2026, 12, 9),
+    );
+  }
+
+  @override
+  Future<MobileBugReport> createBugReport({
+    required String accessToken,
+    required String category,
+    required String description,
+  }) async {
+    reportDescription = description;
+    return const MobileBugReport(id: 1, statusLabel: 'Mới tiếp nhận');
+  }
 
   @override
   void close() {}

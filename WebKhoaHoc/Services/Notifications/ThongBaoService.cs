@@ -116,6 +116,16 @@ public sealed class ThongBaoService
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<int> DeleteCoursePublishedNotificationsAsync(
+        int courseId,
+        CancellationToken cancellationToken = default)
+    {
+        var eventKey = $"course-published:{courseId}";
+        return _context.ThongBaos
+            .Where(notification => notification.MaSuKien == eventKey)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
     public async Task CreateStudyRemindersAsync(
         string userId,
         CancellationToken cancellationToken = default)

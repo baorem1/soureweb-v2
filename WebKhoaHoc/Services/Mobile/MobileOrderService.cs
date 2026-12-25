@@ -9,10 +9,6 @@ namespace WebKhoaHoc.Services;
 
 public sealed class MobileOrderService : IMobileOrderService
 {
-    private const string TemporaryPaymentMethod = "Mobile (duyệt thủ công)";
-    private const string TemporaryOrderNote =
-        "Đơn thanh toán thử nghiệm, chưa phát sinh thu tiền. Chờ admin duyệt để cấp quyền học.";
-
     private readonly AppDbContext _dbContext;
     private readonly PayOSService _payOSService;
 
@@ -63,17 +59,14 @@ public sealed class MobileOrderService : IMobileOrderService
                 null);
 
         var existingPendingOrder = await _dbContext.DonHangs
-            .AnyAsync(
+            .Include(order => order.ChiTiets)
+            .FirstOrDefaultAsync(
                 order =>
                     order.UserId == userId &&
                     (order.TrangThai == TrangThaiDonHang.ChoAdminDuyet ||
                      order.TrangThai == TrangThaiDonHang.ChoThanhToan) &&
                     order.ChiTiets.Any(item => item.KhoaHocId == courseId),
                 cancellationToken);
-        if (existingPendingOrder)
-            return new MobileOrderCreationResult(
-                MobileOrderCreationStatus.PendingOrderExists,
-                null);
 
         var user = await _dbContext.Users
             .AsNoTracking()
@@ -98,37 +91,98 @@ public sealed class MobileOrderService : IMobileOrderService
                 : course.GiaGoc;
 
         var now = DateTime.Now;
-        var order = new DonHang
+        if (amount > 0 && existingPendingOrder is not null)
+            return new MobileOrderCreationResult(
+                MobileOrderCreationStatus.PendingOrderExists,
+                null);
+
+        if (amount > 0)
+        {
+            var pendingOrder = new DonHang
+            {
+                UserId = userId,
+                NgayDat = now,
+                TongTien = amount,
+                SoTienGiam = 0,
+                ThanhTien = amount,
+                TrangThai = TrangThaiDonHang.ChoAdminDuyet,
+                PhuongThucThanhToan = "Mobile (duyệt thủ công)",
+                MaGiaoDich = $"MOB-{Guid.NewGuid():N}"[..16].ToUpperInvariant(),
+                GhiChu = "Đơn thanh toán thử nghiệm, chưa phát sinh thu tiền. Chờ admin duyệt để cấp quyền học.",
+                HoTenNguoiNhan = user.HoTen,
+                EmailNguoiNhan = user.Email,
+                SoDienThoaiNguoiNhan = user.PhoneNumber,
+                ChiTiets =
+                [
+                    new ChiTietDonHang
+                    {
+                        KhoaHocId = course.Id,
+                        DonGia = amount
+                    }
+                ]
+            };
+
+            _dbContext.DonHangs.Add(pendingOrder);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return new MobileOrderCreationResult(
+                MobileOrderCreationStatus.Created,
+                MapOrder(pendingOrder));
+        }
+
+        var freeOrder = existingPendingOrder ?? new DonHang
         {
             UserId = userId,
             NgayDat = now,
-            TongTien = amount,
-            SoTienGiam = 0,
-            ThanhTien = amount,
-            TrangThai = TrangThaiDonHang.ChoAdminDuyet,
-            PhuongThucThanhToan = TemporaryPaymentMethod,
-            MaGiaoDich = $"MOB-{Guid.NewGuid():N}"[..16].ToUpperInvariant(),
-            GhiChu = TemporaryOrderNote,
             HoTenNguoiNhan = user.HoTen,
             EmailNguoiNhan = user.Email,
-            SoDienThoaiNguoiNhan = user.PhoneNumber,
-            ChiTiets =
-            [
-                new ChiTietDonHang
-                {
-                    KhoaHocId = course.Id,
-                    DonGia = amount
-                }
-            ]
+            SoDienThoaiNguoiNhan = user.PhoneNumber
         };
+        freeOrder.TongTien = 0;
+        freeOrder.SoTienGiam = 0;
+        freeOrder.ThanhTien = 0;
+        freeOrder.TrangThai = TrangThaiDonHang.DaThanhToan;
+        freeOrder.PhuongThucThanhToan = "Miễn phí";
+        freeOrder.NgayThanhToan = now;
+        freeOrder.MaGiaoDich = $"FREE-{Guid.NewGuid():N}"[..16].ToUpperInvariant();
+        freeOrder.GhiChu = string.Empty;
+        freeOrder.HoTenNguoiNhan = user.HoTen;
+        freeOrder.EmailNguoiNhan = user.Email;
+        freeOrder.SoDienThoaiNguoiNhan = user.PhoneNumber;
+        var freeOrderItem = freeOrder.ChiTiets?
+            .FirstOrDefault(item => item.KhoaHocId == course.Id);
+        if (freeOrderItem is null)
+        {
+            freeOrderItem = new ChiTietDonHang
+            {
+                KhoaHocId = course.Id,
+                DonGia = 0
+            };
+            freeOrder.ChiTiets ??= [];
+            freeOrder.ChiTiets.Add(freeOrderItem);
+        }
+        else
+        {
+            freeOrderItem.DonGia = 0;
+        }
 
-        _dbContext.DonHangs.Add(order);
+        if (existingPendingOrder is null)
+            _dbContext.DonHangs.Add(freeOrder);
+
+        _dbContext.DangKyKhoaHocs.Add(new DangKyKhoaHoc
+        {
+            UserId = userId,
+            KhoaHocId = course.Id,
+            DonHang = freeOrder,
+            NgayDangKy = now
+        });
         await _dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new MobileOrderCreationResult(
             MobileOrderCreationStatus.Created,
-            MapOrder(order));
+            MapOrder(freeOrder));
     }
 
     public async Task<MobilePaymentCreationResult> CreatePayOSPaymentAsync(
@@ -328,6 +382,12 @@ public sealed class MobileOrderService : IMobileOrderService
             TrangThaiDonHang.DaHuy => ("cancelled", "Đã hủy"),
             _ => ("unknown", "Không xác định")
         };
+        if (order.PhuongThucThanhToan == "Miễn phí" &&
+            order.TrangThai == TrangThaiDonHang.DaThanhToan)
+        {
+            statusCode = "enrolled";
+            statusLabel = "Đã đăng ký, đã cấp quyền học";
+        }
 
         return new MobileOrderResponse(
             order.Id,

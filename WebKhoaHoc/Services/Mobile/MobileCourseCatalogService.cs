@@ -164,11 +164,16 @@ public sealed class MobileCourseCatalogService : IMobileCourseCatalogService
                     .Select(lesson => lesson.TieuDe)
                     .ToArray()))
             .ToArray();
+        var firstLesson = course.ChuongHocs
+            .OrderBy(chapter => chapter.ThuTu)
+            .SelectMany(chapter => chapter.BaiHocs.OrderBy(lesson => lesson.ThuTu))
+            .FirstOrDefault();
 
         return new MobileCourseDetailResponse(
             courseResponse,
             course.MoTaChiTiet ?? string.Empty,
-            chapters);
+            chapters,
+            firstLesson?.HocThu == true ? firstLesson.Id : null);
     }
 
     public async Task<MobileLearningResponse?> GetLearningAsync(
@@ -194,15 +199,47 @@ public sealed class MobileCourseCatalogService : IMobileCourseCatalogService
 
         if (!owned)
         {
+            var firstLesson = course.ChuongHocs
+                .OrderBy(chapter => chapter.ThuTu)
+                .SelectMany(chapter => chapter.BaiHocs
+                    .OrderBy(lesson => lesson.ThuTu)
+                    .Select(lesson => new { Chapter = chapter, Lesson = lesson }))
+                .FirstOrDefault();
+            if (firstLesson is null || !firstLesson.Lesson.HocThu)
+            {
+                return new MobileLearningResponse(
+                    course.Id,
+                    course.TenKhoaHoc,
+                    false,
+                    0,
+                    0,
+                    0,
+                    null,
+                    Array.Empty<MobileLearningChapterResponse>());
+            }
+
             return new MobileLearningResponse(
                 course.Id,
                 course.TenKhoaHoc,
                 false,
                 0,
-                0,
+                1,
                 0,
                 null,
-                Array.Empty<MobileLearningChapterResponse>());
+                [
+                    new MobileLearningChapterResponse(
+                        firstLesson.Chapter.Id,
+                        firstLesson.Chapter.TenChuong,
+                        [
+                            new MobileLearningLessonResponse(
+                                firstLesson.Lesson.Id,
+                                firstLesson.Lesson.TieuDe,
+                                firstLesson.Lesson.NoiDung,
+                                firstLesson.Lesson.VideoUrl,
+                                false,
+                                false)
+                        ])
+                ]);
         }
 
         var allLessons = course.ChuongHocs
@@ -514,7 +551,16 @@ public sealed class MobileCourseCatalogService : IMobileCourseCatalogService
                     registration.UserId == userId &&
                     registration.KhoaHocId == courseId,
                 cancellationToken);
-        if (!owned)
+        var firstLessonId = owned
+            ? null
+            : await _dbContext.BaiHocs
+                .Where(item => item.ChuongHoc.KhoaHocId == courseId)
+                .OrderBy(item => item.ChuongHoc.ThuTu)
+                .ThenBy(item => item.ThuTu)
+                .Select(item => (int?)item.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        var canAccess = owned || (lesson.HocThu && firstLessonId == lesson.Id);
+        if (!canAccess)
         {
             return new MobileLessonVideoResponse(
                 false,

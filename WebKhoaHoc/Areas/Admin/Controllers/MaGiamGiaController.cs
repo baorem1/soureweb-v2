@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Data;
 using WebKhoaHoc.Models;
 using System.Linq;
@@ -78,19 +79,17 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     _context.SaveChanges();
 
                     TempData["Success"] = $"Đã thêm mã giảm giá: {model.Ma}";
-                    return RedirectToAction("Index");
+                    return this.RedirectOrJson(nameof(Index));
                 }
                 catch (Exception ex)
                 {
                     // Nếu có lỗi, in ra màn hình để biết lý do
-                    TempData["Error"] = "Lỗi lưu Database: " + ex.Message;
-                    return RedirectToAction("Index");
+                    return this.ErrorOrRedirect("Lỗi lưu Database: " + ex.Message, nameof(Index));
                 }
             }
 
             var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
-            TempData["Error"] = "Lỗi dữ liệu: " + errors;
-            return RedirectToAction("Index");
+            return this.ErrorOrRedirect("Lỗi dữ liệu: " + errors, nameof(Index));
         }
 
         [HttpPost]
@@ -103,40 +102,72 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             if (ModelState.IsValid)
             {
                 var mg = _context.MaGiamGias.Find(model.Id);
-                if (mg != null)
-                {
-                    mg.Ma = model.Ma;
-                    mg.PhanTram = model.PhanTram;
-                    mg.NgayBatDau = model.NgayBatDau;
-                    mg.NgayHetHan = model.NgayHetHan;
-                    mg.SoLuong = model.SoLuong;
-                    mg.KichHoat = Request.Form["KichHoat"].ToString().ToLower() == "true";
-                    mg.CongKhai = Request.Form["CongKhai"].ToString().ToLower() == "true";
+                if (mg == null)
+                    return this.ErrorOrRedirect(
+                        "Không tìm thấy mã giảm giá.",
+                        nameof(Index),
+                        statusCode: StatusCodes.Status404NotFound);
 
-                    _context.SaveChanges();
-                    TempData["Success"] = $"Đã cập nhật mã: {model.Ma}";
-                }
+                mg.Ma = model.Ma;
+                mg.PhanTram = model.PhanTram;
+                mg.NgayBatDau = model.NgayBatDau;
+                mg.NgayHetHan = model.NgayHetHan;
+                mg.SoLuong = model.SoLuong;
+                mg.KichHoat = Request.Form["KichHoat"].ToString().ToLower() == "true";
+                mg.CongKhai = Request.Form["CongKhai"].ToString().ToLower() == "true";
+
+                _context.SaveChanges();
+                TempData["Success"] = $"Đã cập nhật mã: {model.Ma}";
             }
             else
             {
                 var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
-                TempData["Error"] = "Lỗi cập nhật: " + errors;
+                return this.ErrorOrRedirect("Lỗi cập nhật: " + errors, nameof(Index));
             }
-            return RedirectToAction("Index");
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            var mg = _context.MaGiamGias.Find(id);
+            var mg = await _context.MaGiamGias.FindAsync(id);
             if (mg != null)
             {
+                var orderCount = await _context.DonHangs.CountAsync(order => order.MaGiamGiaId == id);
+                if (orderCount > 0)
+                    return VoucherDeletionConflict(orderCount);
+
                 _context.MaGiamGias.Remove(mg);
-                _context.SaveChanges();
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    if (!await _context.DonHangs.AnyAsync(order => order.MaGiamGiaId == id))
+                        throw;
+
+                    orderCount = await _context.DonHangs.CountAsync(order => order.MaGiamGiaId == id);
+                    return VoucherDeletionConflict(orderCount);
+                }
+
                 TempData["Success"] = "Đã xóa mã giảm giá!";
             }
-            return RedirectToAction("Index");
+            else
+            {
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy mã giảm giá.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
+            }
+            return this.RedirectOrJson(nameof(Index));
         }
+
+        private IActionResult VoucherDeletionConflict(int orderCount) =>
+            this.ErrorOrRedirect(
+                $"Không thể xóa mã giảm giá này vì đang được sử dụng trong {orderCount} đơn hàng. Hãy tắt kích hoạt mã để giữ nguyên lịch sử đơn hàng.",
+                nameof(Index),
+                statusCode: StatusCodes.Status409Conflict);
     }
 }

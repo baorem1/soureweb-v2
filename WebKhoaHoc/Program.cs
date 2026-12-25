@@ -31,6 +31,7 @@ builder.Services.AddScoped<IMobileGoogleLoginService, MobileGoogleLoginService>(
 builder.Services.AddScoped<IMobileCourseCatalogService, MobileCourseCatalogService>();
 builder.Services.AddScoped<IMobileOrderService, MobileOrderService>();
 builder.Services.AddScoped<IMobileProfileService, MobileProfileService>();
+builder.Services.AddScoped<IMobileSupportService, MobileSupportService>();
 builder.Services.AddScoped<IMobileAccessTokenService, MobileAccessTokenService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<PasswordResetOtpHasher>();
@@ -279,6 +280,23 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+
+    options.AddPolicy("mobile-support-chat", context =>
+    {
+        var userKey = context.User.FindFirst("sub")?.Value ??
+            context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ??
+            context.Connection.RemoteIpAddress?.ToString() ??
+            "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            userKey,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
 });
 builder.Services.AddHttpClient("FacebookAttachment", client =>
 {

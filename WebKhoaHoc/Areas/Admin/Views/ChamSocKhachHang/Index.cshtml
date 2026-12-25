@@ -42,7 +42,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
             <h3 class="fw-bold mb-1"><i class="fa-solid fa-headset text-primary me-2"></i>Chăm sóc khách hàng</h3>
-            <p class="text-muted mb-0">Theo dõi hội thoại và phản hồi khách hàng trên website, Facebook.</p>
+            <p class="text-muted mb-0">Theo dõi hội thoại và phản hồi khách hàng trên website, Facebook và ứng dụng mobile.</p>
         </div>
         <a href="/Admin/LuatAI" class="btn btn-outline-primary rounded-pill fw-semibold">
             <i class="fa-solid fa-scale-balanced me-1"></i>Luật trả lời AI
@@ -86,6 +86,7 @@
                 <option value="">Tất cả kênh</option>
                 <option value="0" selected="@(ViewBag.Kenh == KenhChat.Web)">Website</option>
                 <option value="1" selected="@(ViewBag.Kenh == KenhChat.Facebook)">Facebook</option>
+                <option value="3" selected="@(ViewBag.Kenh == KenhChat.Mobile)">Ứng dụng mobile</option>
             </select>
         </div>
         <div class="col-lg-2 d-flex gap-2">
@@ -113,10 +114,10 @@
                             : conversation.Status == TrangThaiHoiThoai.DaDong
                                 ? "bg-secondary"
                                 : "bg-success";
-                        <a href="/Admin/ChamSocKhachHang?id=@conversation.Id" class="list-group-item conversation-item px-3 py-3 @(selected?.Id == conversation.Id ? "active" : "")">
+                        <a href="/Admin/ChamSocKhachHang?id=@conversation.Id" data-conversation-id="@conversation.Id" class="list-group-item conversation-item px-3 py-3 @(selected?.Id == conversation.Id ? "active" : "")">
                             <div class="d-flex align-items-start gap-2">
-                                <span class="channel-icon @(conversation.Channel == KenhChat.Web ? "bg-primary-subtle text-primary" : "bg-info-subtle text-info")">
-                                    <i class="@(conversation.Channel == KenhChat.Web ? "fa-solid fa-globe" : "fa-brands fa-facebook-messenger")"></i>
+                                <span class="channel-icon @(conversation.Channel == KenhChat.Facebook ? "bg-info-subtle text-info" : "bg-primary-subtle text-primary")">
+                                    <i class="@(conversation.Channel == KenhChat.Facebook ? "fa-brands fa-facebook-messenger" : conversation.Channel == KenhChat.Mobile ? "fa-solid fa-mobile-screen-button" : "fa-solid fa-globe")"></i>
                                 </span>
                                 <div class="flex-grow-1 min-width-0 support-conversation-body">
                                     <div class="d-flex justify-content-between gap-2">
@@ -154,8 +155,8 @@
                         <div>
                             <h5 class="fw-bold mb-1">@selected.CustomerName</h5>
                             <div class="small text-muted">
-                                <i class="@(selected.Channel == KenhChat.Web ? "fa-solid fa-globe" : "fa-brands fa-facebook-messenger") me-1"></i>
-                                @(selected.Channel == KenhChat.Web ? "Website" : "Facebook")
+                                <i class="@(selected.Channel == KenhChat.Facebook ? "fa-brands fa-facebook-messenger" : selected.Channel == KenhChat.Mobile ? "fa-solid fa-mobile-screen-button" : "fa-solid fa-globe") me-1"></i>
+                                @(selected.Channel == KenhChat.Facebook ? "Facebook" : selected.Channel == KenhChat.Mobile ? "Ứng dụng mobile" : "Website")
                                 · Cập nhật @selected.UpdatedAt.ToString("dd/MM/yyyy HH:mm")
                             </div>
                         </div>
@@ -216,11 +217,12 @@
 
                     @if (selected.Status != TrangThaiHoiThoai.DaDong)
                     {
+                        <div id="supportSendStatus" class="alert d-none mx-3 mt-2 mb-0" role="status" aria-live="polite"></div>
                         <div class="border-top bg-white p-3 support-composer">
-                            <form method="post" action="/Admin/ChamSocKhachHang/SendMessage" class="d-flex gap-2">
+                            <form id="supportSendForm" method="post" action="/Admin/ChamSocKhachHang/SendMessage" class="d-flex gap-2">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@selected.Id">
-                                <input type="text" name="message" class="form-control rounded-pill" placeholder="Nhập phản hồi cho khách hàng..." autocomplete="off" required>
+                                <input id="supportMessageInput" type="text" name="message" class="form-control rounded-pill" placeholder="Nhập phản hồi cho khách hàng..." autocomplete="off" required>
                                 <button type="submit" class="btn btn-primary rounded-circle flex-shrink-0" style="width:44px;height:44px;" title="Gửi"><i class="fa-solid fa-paper-plane"></i></button>
                             </form>
                         </div>
@@ -235,5 +237,103 @@
     <script>
         const messages = document.getElementById('supportMessages');
         if (messages) messages.scrollTop = messages.scrollHeight;
+
+        const sendForm = document.getElementById('supportSendForm');
+        const sendStatus = document.getElementById('supportSendStatus');
+        const messageInput = document.getElementById('supportMessageInput');
+
+        function showSendStatus(message, isError) {
+            if (!sendStatus) return;
+            sendStatus.textContent = message;
+            sendStatus.className = `alert ${isError ? 'alert-warning' : 'alert-success'} mx-3 mt-2 mb-0`;
+        }
+
+        function appendStaffMessage(payload) {
+            if (!messages) return;
+            const emptyState = messages.querySelector('.text-center.text-muted');
+            if (emptyState) emptyState.remove();
+
+            const row = document.createElement('div');
+            row.className = 'd-flex mb-3 justify-content-end';
+            const bubble = document.createElement('div');
+            bubble.className = 'message-bubble message-staff';
+            bubble.dataset.messageId = payload.messageId;
+
+            const sender = document.createElement('div');
+            sender.className = 'small fw-bold mb-1 opacity-75';
+            sender.textContent = 'CSKH spaceX-VN';
+            const content = document.createElement('div');
+            content.className = 'message-content';
+            content.textContent = payload.content;
+            const sentAt = document.createElement('div');
+            sentAt.className = 'small opacity-75 mt-1';
+            sentAt.textContent = payload.sentAt;
+            bubble.append(sender, content, sentAt);
+
+            if (!payload.sentSuccessfully) {
+                const warning = document.createElement('div');
+                warning.className = 'small text-warning mt-1';
+                warning.textContent = 'Đã lưu nhưng chưa gửi được tới khách';
+                bubble.appendChild(warning);
+            }
+
+            row.appendChild(bubble);
+            messages.appendChild(row);
+            messages.scrollTop = messages.scrollHeight;
+
+            const conversation = document.querySelector(`[data-conversation-id="${payload.conversationId}"]`);
+            if (conversation) {
+                const preview = conversation.querySelector('.conversation-preview');
+                if (preview) preview.textContent = payload.content;
+                const updatedAt = conversation.querySelector('.text-nowrap');
+                if (updatedAt) updatedAt.textContent = payload.updatedAt || payload.sentAt;
+            }
+        }
+
+        if (sendForm) {
+            sendForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                if (!messageInput || !messageInput.value.trim()) {
+                    messageInput?.focus();
+                    return;
+                }
+
+                const submitButton = sendForm.querySelector('button[type="submit"]');
+                if (submitButton?.disabled) return;
+                const formData = new FormData(sendForm);
+                if (submitButton) submitButton.disabled = true;
+                messageInput.disabled = true;
+
+                try {
+                    const response = await fetch(sendForm.action, {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+                    const payload = await response.json().catch(() => null);
+                    if (!response.ok || !payload?.messageId) {
+                        showSendStatus(payload?.message || 'Không gửi được phản hồi. Hãy thử lại.', true);
+                        return;
+                    }
+
+                    appendStaffMessage(payload);
+                    messageInput.value = '';
+                    if (sendStatus) {
+                        sendStatus.textContent = '';
+                        sendStatus.className = 'alert d-none mx-3 mt-2 mb-0';
+                    }
+                    messageInput.focus();
+                } catch {
+                    showSendStatus('Không kết nối được máy chủ. Nội dung vẫn còn trong ô nhập để bạn gửi lại.', true);
+                } finally {
+                    if (submitButton) submitButton.disabled = false;
+                    messageInput.disabled = false;
+                }
+            });
+        }
     </script>
 }

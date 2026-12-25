@@ -5,7 +5,8 @@ namespace WebKhoaHoc.Models
     {
         Web = 0,
         Facebook = 1,
-        TikTok = 2
+        TikTok = 2,
+        Mobile = 3
     }
 
     /// <summary>Ai là người gửi tin nhắn.</summary>

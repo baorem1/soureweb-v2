@@ -193,16 +193,24 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             try
             {
                 await _youTubeService.DisconnectAsync(cancellationToken);
-                TempData["Success"] = "Đã ngắt kết nối YouTube và thu hồi quyền ứng dụng.";
+                var message = "Đã ngắt kết nối YouTube và thu hồi quyền ứng dụng.";
+                if (IsAjaxRequest())
+                    return Json(new { success = true, message });
+                TempData["Success"] = message;
             }
             catch (InvalidOperationException exception)
             {
+                if (IsAjaxRequest())
+                    return BadRequest(new { message = exception.Message });
                 TempData["Error"] = exception.Message;
             }
             catch (HttpRequestException exception)
             {
                 _logger.LogError(exception, "YouTube disconnect failed.");
-                TempData["Error"] = "Không liên hệ được với Google để thu hồi quyền. Kết nối vẫn được giữ lại.";
+                const string message = "Không liên hệ được với Google để thu hồi quyền. Kết nối vẫn được giữ lại.";
+                if (IsAjaxRequest())
+                    return StatusCode(StatusCodes.Status502BadGateway, new { message });
+                TempData["Error"] = message;
             }
 
             return RedirectToAction(nameof(Index));
@@ -215,12 +223,17 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             try
             {
                 await _youTubeService.SetAutoReplyEnabledAsync(enabled, cancellationToken);
-                TempData["Success"] = enabled
+                var message = enabled
                     ? "Đã bật Gemini tự trả lời. Chỉ bình luận mới phát sinh từ thời điểm này mới được xét; giới hạn tối đa 20 phản hồi mỗi ngày."
                     : "Đã tắt Gemini tự trả lời.";
+                if (IsAjaxRequest())
+                    return Json(new { enabled, message });
+                TempData["Success"] = message;
             }
             catch (InvalidOperationException exception)
             {
+                if (IsAjaxRequest())
+                    return BadRequest(new { message = exception.Message });
                 TempData["Error"] = exception.Message;
             }
 
@@ -240,19 +253,27 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             model.Description = model.Description?.Trim() ?? string.Empty;
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = "Kiểm tra lại tiêu đề, mô tả và chế độ hiển thị video.";
+                const string message = "Kiểm tra lại tiêu đề, mô tả và chế độ hiển thị video.";
+                if (IsAjaxRequest())
+                    return BadRequest(new { message });
+                TempData["Error"] = message;
                 return RedirectToAction(nameof(Index));
             }
 
             if (video == null)
             {
-                TempData["Error"] = "Vui lòng chọn tệp video.";
+                const string message = "Vui lòng chọn tệp video.";
+                if (IsAjaxRequest())
+                    return BadRequest(new { message });
+                TempData["Error"] = message;
                 return RedirectToAction(nameof(Index));
             }
 
             var validation = await UploadFileValidator.ValidateVideoAsync(video);
             if (!validation.IsValid)
             {
+                if (IsAjaxRequest())
+                    return BadRequest(new { message = validation.Error });
                 TempData["Error"] = validation.Error;
                 return RedirectToAction(nameof(Index));
             }
@@ -268,25 +289,48 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     video.Length,
                     validation.ContentType!,
                     cancellationToken);
-                TempData["Success"] = $"Đã tải video lên YouTube ở chế độ {model.PrivacyStatus}.";
+                var message = $"Đã tải video lên YouTube ở chế độ {model.PrivacyStatus}.";
+                if (IsAjaxRequest())
+                    return Json(new
+                    {
+                        message,
+                        videoId,
+                        title = model.Title,
+                        privacyStatus = model.PrivacyStatus
+                    });
+                TempData["Success"] = message;
                 TempData["UploadedVideoId"] = videoId;
             }
             catch (InvalidOperationException exception)
             {
+                if (IsAjaxRequest())
+                    return BadRequest(new { message = exception.Message });
                 TempData["Error"] = exception.Message;
             }
             catch (HttpRequestException exception)
             {
                 _logger.LogError(exception, "YouTube video upload failed.");
-                TempData["Error"] = "Không kết nối được với YouTube để tải video lên.";
+                const string message = "Không kết nối được với YouTube để tải video lên.";
+                if (IsAjaxRequest())
+                    return StatusCode(StatusCodes.Status502BadGateway, new { message });
+                TempData["Error"] = message;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                TempData["Error"] = "Tải video lên quá thời gian chờ. Hãy thử lại với mạng ổn định hơn.";
+                const string message = "Tải video lên quá thời gian chờ. Hãy thử lại với mạng ổn định hơn.";
+                if (IsAjaxRequest())
+                    return StatusCode(StatusCodes.Status504GatewayTimeout, new { message });
+                TempData["Error"] = message;
             }
 
             return RedirectToAction(nameof(Index));
         }
+
+        private bool IsAjaxRequest() =>
+            string.Equals(
+                Request.Headers["X-Requested-With"],
+                "XMLHttpRequest",
+                StringComparison.OrdinalIgnoreCase);
 
     }
 }

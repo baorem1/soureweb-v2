@@ -158,7 +158,8 @@
                                         {
                                             <!-- Nút Thu Hồi (mở modal) -->
                                             <button type="button" class="btn btn-sm btn-outline-danger" title="Thu hồi chứng nhận"
-                                                    onclick="openThuHoiModal(@item.Id, '@item.MaChungChi', '@Html.Raw(Html.Encode(item.TenHocVien))')">
+                                                    data-revoke-certificate data-id="@item.Id" data-code="@item.MaChungChi"
+                                                    data-student="@item.TenHocVien">
                                                 <i class="fa-solid fa-ban"></i>
                                             </button>
                                         }
@@ -259,5 +260,12 @@
         var modal = new bootstrap.Modal(document.getElementById('modalThuHoi'));
         modal.show();
     }
+
+    document.querySelectorAll('[data-revoke-certificate]').forEach(button => {
+        button.addEventListener('click', () => openThuHoiModal(
+            button.dataset.id,
+            button.dataset.code,
+            button.dataset.student));
+    });
 </script>
 

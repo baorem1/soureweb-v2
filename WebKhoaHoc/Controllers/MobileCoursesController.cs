@@ -162,7 +162,7 @@ public sealed class MobileCoursesController : ControllerBase
             cancellationToken);
         if (video == null)
             return NotFound();
-        if (!video.IsOwned)
+        if (!video.IsAccessible)
             return Forbid();
         if (!string.IsNullOrWhiteSpace(video.ExternalUrl))
             return Redirect(video.ExternalUrl);

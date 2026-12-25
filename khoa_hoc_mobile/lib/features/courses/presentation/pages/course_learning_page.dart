@@ -26,29 +26,33 @@ class CourseLearningPage extends StatefulWidget {
 
 class _LandscapeLessonPlayer extends StatefulWidget {
   const _LandscapeLessonPlayer({
-    required this.courseId,
-    required this.lessonId,
-    required this.accessToken,
+    required this.controller,
     required this.title,
-    required this.videoUrl,
+    required this.volume,
+    required this.speed,
+    required this.onSeek,
+    required this.onTogglePlayback,
+    required this.onVolumeChanged,
+    required this.onSpeedChanged,
   });
 
-  final int courseId;
-  final int lessonId;
-  final String accessToken;
+  final VideoPlayerController controller;
   final String title;
-  final String? videoUrl;
+  final double volume;
+  final double speed;
+  final Future<void> Function(Duration position) onSeek;
+  final Future<void> Function() onTogglePlayback;
+  final Future<void> Function(double volume) onVolumeChanged;
+  final Future<void> Function(double speed) onSpeedChanged;
 
   @override
   State<_LandscapeLessonPlayer> createState() => _LandscapeLessonPlayerState();
 }
 
 class _LandscapeLessonPlayerState extends State<_LandscapeLessonPlayer> {
-  VideoPlayerController? _controller;
-  bool _loading = true;
-  String? _error;
-  double _volume = 1;
-  double _speed = 1;
+  VideoPlayerController get _controller => widget.controller;
+  late double _volume = widget.volume;
+  late double _speed = widget.speed;
   bool _timelineDragging = false;
   double _timelineValue = 0;
 
@@ -64,91 +68,41 @@ class _LandscapeLessonPlayerState extends State<_LandscapeLessonPlayer> {
       DeviceOrientation.landscapeRight,
     ]);
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    await _initialize();
-  }
-
-  Future<void> _initialize() async {
-    final baseUri = Uri.tryParse(AppConfig.apiBaseUrl.trim());
-    if (baseUri == null) {
-      setState(() {
-        _loading = false;
-        _error = 'API mobile chưa được cấu hình.';
-      });
-      return;
-    }
-
-    final videoUrl = widget.videoUrl?.trim();
-    final uri =
-        videoUrl != null &&
-            (videoUrl.startsWith('http://') ||
-                videoUrl.startsWith('https://')) &&
-            !videoUrl.contains('youtube.com') &&
-            !videoUrl.contains('youtu.be')
-        ? Uri.parse(videoUrl)
-        : baseUri.resolve(
-            '/api/mobile/courses/${widget.courseId}/lessons/${widget.lessonId}/video',
-          );
-
-    final controller = VideoPlayerController.networkUrl(
-      uri,
-      httpHeaders: {
-        'Authorization': 'Bearer ${widget.accessToken}',
-        'Accept': 'video/mp4, video/webm, video/ogg',
-      },
-    );
-    _controller = controller;
-    try {
-      await controller.initialize();
-      await controller.setVolume(_volume);
-      await controller.setPlaybackSpeed(_speed);
-      controller.addListener(_listener);
-      await controller.play();
-      if (!mounted) return;
-      setState(() => _loading = false);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Không phát được video.';
-      });
-    }
+    if (!mounted) return;
+    _controller.addListener(_listener);
   }
 
   void _listener() {
     if (!mounted || _timelineDragging) return;
-    final duration = _controller?.value.duration;
-    if (duration == null || duration.inMilliseconds <= 0) return;
+    final duration = _controller.value.duration;
+    if (duration.inMilliseconds <= 0) return;
     setState(() {
       _timelineValue =
-          (_controller!.value.position.inMilliseconds / duration.inMilliseconds)
+          (_controller.value.position.inMilliseconds / duration.inMilliseconds)
               .clamp(0.0, 1.0);
     });
   }
 
-  void _seekBy(int seconds) {
-    final controller = _controller;
-    if (controller == null) return;
-    if (!controller.value.isInitialized ||
-        controller.value.duration.inMilliseconds <= 0) {
+  Future<void> _seekBy(int seconds) async {
+    if (!_controller.value.isInitialized ||
+        _controller.value.duration.inMilliseconds <= 0) {
       return;
     }
-    var position = controller.value.position + Duration(seconds: seconds);
+    var position = _controller.value.position + Duration(seconds: seconds);
     if (position < Duration.zero) position = Duration.zero;
-    final duration = controller.value.duration;
+    final duration = _controller.value.duration;
     if (duration > Duration.zero && position > duration) position = duration;
-    controller.seekTo(position);
+    await widget.onSeek(position);
   }
 
-  void _seekToRatio(double ratio) {
-    final controller = _controller;
-    if (controller == null) return;
-    if (!controller.value.isInitialized ||
-        controller.value.duration.inMilliseconds <= 0) {
+  Future<void> _seekToRatio(double ratio) async {
+    if (!_controller.value.isInitialized ||
+        _controller.value.duration.inMilliseconds <= 0) {
       return;
     }
-    final duration = controller.value.duration;
+    final duration = _controller.value.duration;
     if (duration <= Duration.zero) return;
-    controller.seekTo(duration * ratio);
+    await widget.onSeek(duration * ratio);
   }
 
   String _formatDuration(Duration duration) {
@@ -171,8 +125,12 @@ class _LandscapeLessonPlayerState extends State<_LandscapeLessonPlayer> {
 
   @override
   void dispose() {
-    _controller?.removeListener(_listener);
-    _controller?.dispose();
+    _controller.removeListener(_listener);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
     super.dispose();
   }
 
@@ -190,35 +148,65 @@ class _LandscapeLessonPlayerState extends State<_LandscapeLessonPlayer> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (_loading)
-                const Center(child: CircularProgressIndicator())
-              else if (_error != null)
+              Center(
+                child: AspectRatio(
+                  aspectRatio: controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
+                ),
+              ),
+              if (!controller.value.isPlaying && !controller.value.hasError)
                 Center(
-                  child: Text(
-                    _error!,
-                    style: const TextStyle(color: Colors.white),
+                  child: IconButton.filled(
+                    tooltip: 'Phát video',
+                    onPressed: widget.onTogglePlayback,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      foregroundColor: Colors.white,
+                    ),
+                    iconSize: 46,
+                    icon: const Icon(Icons.play_arrow_rounded),
                   ),
-                )
-              else if (controller != null)
-                Center(
-                  child: AspectRatio(
-                    aspectRatio: controller.value.aspectRatio,
-                    child: VideoPlayer(controller),
+                ),
+              if (controller.value.isBuffering)
+                const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
+              if (controller.value.hasError)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Video gặp sự cố. Hãy kiểm tra kết nối rồi thử lại.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white),
+                    ),
                   ),
                 ),
               Positioned(
-                left: 8,
+                left: 16,
                 top: 8,
-                child: IconButton(
-                  tooltip: 'Thoát toàn màn hình',
-                  onPressed: _exit,
-                  icon: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: Colors.white,
-                  ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Thoát toàn màn hình',
+                      onPressed: _exit,
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      widget.title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (controller != null && !_loading)
+              if (controller.value.isInitialized)
                 Positioned(
                   left: 16,
                   right: 16,
@@ -295,13 +283,7 @@ class _LandscapeLessonPlayerState extends State<_LandscapeLessonPlayer> {
                               ),
                             ),
                             IconButton(
-                              onPressed: () {
-                                if (controller.value.isPlaying) {
-                                  controller.pause();
-                                } else {
-                                  controller.play();
-                                }
-                              },
+                              onPressed: widget.onTogglePlayback,
                               icon: Icon(
                                 controller.value.isPlaying
                                     ? Icons.pause_circle_filled_rounded
@@ -319,34 +301,22 @@ class _LandscapeLessonPlayerState extends State<_LandscapeLessonPlayer> {
                             ),
                             IconButton(
                               onPressed: () {
-                                controller.pause();
-                                controller.seekTo(Duration.zero);
+                                final volume = _volume == 0 ? 1.0 : 0.0;
+                                setState(() => _volume = volume);
+                                widget.onVolumeChanged(volume);
                               },
-                              icon: const Icon(
-                                Icons.stop_circle_rounded,
+                              tooltip: _volume == 0 ? 'Bật tiếng' : 'Tắt tiếng',
+                              icon: Icon(
+                                _volume == 0
+                                    ? Icons.volume_off_rounded
+                                    : Icons.volume_up_rounded,
                                 color: Colors.white,
-                              ),
-                            ),
-                            const Icon(
-                              Icons.volume_up_rounded,
-                              color: Colors.white,
-                            ),
-                            SizedBox(
-                              width: 100,
-                              child: Slider(
-                                value: _volume,
-                                min: 0,
-                                max: 1,
-                                onChanged: (value) {
-                                  setState(() => _volume = value);
-                                  controller.setVolume(value);
-                                },
                               ),
                             ),
                             PopupMenuButton<double>(
                               onSelected: (value) {
                                 setState(() => _speed = value);
-                                controller.setPlaybackSpeed(value);
+                                widget.onSpeedChanged(value);
                               },
                               icon: Text(
                                 '${_speed}x',
@@ -473,12 +443,17 @@ class _CourseLearningPageState extends State<CourseLearningPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => _LessonPlayerSheet(
-        courseId: widget.courseId,
-        lessonId: lesson['id'] as int,
-        accessToken: widget.accessToken,
-        title: lesson['title'] as String,
-        videoUrl: lesson['videoUrl'] as String?,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.94,
+        child: _LessonPlayerSheet(
+          courseId: widget.courseId,
+          lessonId: lesson['id'] as int,
+          accessToken: widget.accessToken,
+          courseTitle: widget.courseTitle,
+          title: lesson['title'] as String,
+          summary: lesson['summary'] as String? ?? '',
+          videoUrl: lesson['videoUrl'] as String?,
+        ),
       ),
     );
   }
@@ -514,11 +489,23 @@ class _CourseLearningPageState extends State<CourseLearningPage> {
           }
 
           final learning = snapshot.data!;
+          final isOwned = learning['isOwned'] as bool;
           final chapters = learning['chapters'];
           final progress = learning['progressPercent'] as int;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (!isOwned)
+                const Card(
+                  color: Color(0xFFFFF6E5),
+                  child: Padding(
+                    padding: EdgeInsets.all(14),
+                    child: Text(
+                      'Bạn đang xem bài học thử miễn phí. Đăng ký khóa học để mở toàn bộ nội dung và lưu tiến độ.',
+                      style: TextStyle(color: Color(0xFF795300)),
+                    ),
+                  ),
+                ),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -586,7 +573,7 @@ class _CourseLearningPageState extends State<CourseLearningPage> {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                              trailing: isLocked
+                              trailing: isLocked || !isOwned
                                   ? null
                                   : TextButton(
                                       onPressed: isCompleted
@@ -615,14 +602,18 @@ class _LessonPlayerSheet extends StatefulWidget {
     required this.courseId,
     required this.lessonId,
     required this.accessToken,
+    required this.courseTitle,
     required this.title,
+    required this.summary,
     required this.videoUrl,
   });
 
   final int courseId;
   final int lessonId;
   final String accessToken;
+  final String courseTitle;
   final String title;
+  final String summary;
   final String? videoUrl;
 
   @override
@@ -635,8 +626,12 @@ class _LessonPlayerSheetState extends State<_LessonPlayerSheet> {
   String? _error;
   double _volume = 1;
   double _speed = 1;
+  bool _buffering = false;
   bool _timelineDragging = false;
   double _timelineValue = 0;
+  bool _seekInProgress = false;
+  Duration? _queuedSeek;
+  DateTime _lastProgressUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -646,25 +641,43 @@ class _LessonPlayerSheetState extends State<_LessonPlayerSheet> {
 
   Future<void> _initializePlayer() async {
     final videoUrl = widget.videoUrl?.trim();
-    if (videoUrl != null &&
-        (videoUrl.startsWith('http://') || videoUrl.startsWith('https://'))) {
-      final isYouTube =
-          videoUrl.contains('youtube.com') || videoUrl.contains('youtu.be');
-      if (isYouTube) {
-        setState(() {
-          _loading = false;
-          _error = 'Đã mở video YouTube trong trình duyệt.';
-        });
-        await launchUrl(
-          Uri.parse(videoUrl),
+    final parsedVideoUri = videoUrl == null ? null : Uri.tryParse(videoUrl);
+    final isHttpVideo =
+        parsedVideoUri?.scheme == 'http' || parsedVideoUri?.scheme == 'https';
+    final host = parsedVideoUri?.host.toLowerCase() ?? '';
+    final isYouTube =
+        host == 'youtube.com' ||
+        host.endsWith('.youtube.com') ||
+        host == 'youtu.be' ||
+        host.endsWith('.youtu.be');
+
+    if (isHttpVideo && isYouTube) {
+      try {
+        final launched = await launchUrl(
+          parsedVideoUri!,
           mode: LaunchMode.externalApplication,
         );
-        return;
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _error = launched
+              ? 'Video YouTube đã được mở bên ngoài ứng dụng.'
+              : 'Không mở được video YouTube. Hãy thử lại.';
+        });
+      } catch (error) {
+        debugPrint('Opening external video failed: $error');
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _error = 'Không mở được video YouTube. Hãy thử lại.';
+          });
+        }
       }
+      return;
     }
 
     final baseUri = Uri.tryParse(AppConfig.apiBaseUrl.trim());
-    if (baseUri == null) {
+    if (baseUri == null || baseUri.scheme != 'https' || baseUri.host.isEmpty) {
       setState(() {
         _loading = false;
         _error = 'API mobile chưa được cấu hình.';
@@ -679,24 +692,26 @@ class _LessonPlayerSheetState extends State<_LessonPlayerSheet> {
       playerUri = baseUri.resolve(
         '/api/mobile/courses/${widget.courseId}/lessons/${widget.lessonId}/video',
       );
-    } else if (videoUrl != null &&
-        (videoUrl.startsWith('http://') || videoUrl.startsWith('https://')) &&
-        (videoUrl.endsWith('.mp4') ||
-            videoUrl.endsWith('.webm') ||
-            videoUrl.endsWith('.ogv'))) {
-      playerUri = Uri.parse(videoUrl);
+    } else if (isHttpVideo &&
+        parsedVideoUri != null &&
+        _isSupportedVideoPath(parsedVideoUri.path)) {
+      playerUri = parsedVideoUri;
     } else {
       playerUri = baseUri.resolve(
         '/api/mobile/courses/${widget.courseId}/lessons/${widget.lessonId}/video',
       );
     }
 
+    final requestHeaders = <String, String>{
+      'Accept': 'video/mp4, video/webm, video/ogg',
+    };
+    if (playerUri.origin == baseUri.origin) {
+      requestHeaders['Authorization'] = 'Bearer ${widget.accessToken}';
+    }
+
     final controller = VideoPlayerController.networkUrl(
       playerUri,
-      httpHeaders: {
-        'Authorization': 'Bearer ${widget.accessToken}',
-        'Accept': 'video/mp4, video/webm, video/ogg',
-      },
+      httpHeaders: requestHeaders,
     );
     _controller = controller;
     try {
@@ -705,51 +720,133 @@ class _LessonPlayerSheetState extends State<_LessonPlayerSheet> {
       await controller.setVolume(_volume);
       await controller.setPlaybackSpeed(_speed);
       controller.addListener(_playerListener);
+      _buffering = controller.value.isBuffering;
       if (!mounted) return;
       setState(() => _loading = false);
-    } catch (_) {
+      await controller.play();
+    } catch (error) {
+      debugPrint('Video initialization failed: $error');
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error =
-            'Không phát được video. Kiểm tra định dạng hoặc đường dẫn video.';
+            controller.value.errorDescription ??
+            'Không phát được video. Hãy kiểm tra kết nối và thử lại.';
       });
     }
   }
 
+  bool _isSupportedVideoPath(String path) {
+    final lowerPath = path.toLowerCase();
+    return lowerPath.endsWith('.mp4') ||
+        lowerPath.endsWith('.webm') ||
+        lowerPath.endsWith('.ogv') ||
+        lowerPath.endsWith('.m3u8') ||
+        lowerPath.endsWith('.mpd');
+  }
+
   void _playerListener() {
-    if (!mounted || _timelineDragging) return;
-    final duration = _controller?.value.duration;
-    if (duration == null || duration.inMilliseconds <= 0) return;
+    if (!mounted) return;
+    final controller = _controller;
+    if (controller == null) return;
+    final value = controller.value;
+    if (value.hasError) {
+      if (_error == null) {
+        setState(() {
+          _error = 'Video bị gián đoạn. Hãy kiểm tra kết nối rồi thử lại.';
+        });
+      }
+      return;
+    }
+    final now = DateTime.now();
+    if (now.difference(_lastProgressUpdate) <
+            const Duration(milliseconds: 220) &&
+        value.isBuffering == _buffering) {
+      return;
+    }
+    _lastProgressUpdate = now;
+    if (_timelineDragging) {
+      if (value.isBuffering != _buffering) {
+        setState(() => _buffering = value.isBuffering);
+      }
+      return;
+    }
+    final duration = value.duration;
+    if (duration.inMilliseconds <= 0) return;
     setState(() {
-      _timelineValue =
-          (_controller!.value.position.inMilliseconds / duration.inMilliseconds)
-              .clamp(0.0, 1.0);
+      _buffering = value.isBuffering;
+      _timelineValue = (value.position.inMilliseconds / duration.inMilliseconds)
+          .clamp(0.0, 1.0);
     });
   }
 
-  void _seekBy(int seconds) {
+  Future<void> _seekBy(int seconds) async {
     final controller = _controller;
     if (controller == null) return;
     if (!controller.value.isInitialized ||
         controller.value.duration.inMilliseconds <= 0) {
       return;
     }
-    var position = controller.value.position + Duration(seconds: seconds);
-    if (position < Duration.zero) position = Duration.zero;
-    final duration = controller.value.duration;
-    if (duration > Duration.zero && position > duration) position = duration;
-    controller.seekTo(position);
+    final position =
+        (_queuedSeek ?? controller.value.position) + Duration(seconds: seconds);
+    await _seekTo(position);
   }
 
-  void _stopVideo() {
+  Future<void> _seekTo(Duration requestedPosition) async {
     final controller = _controller;
-    if (controller == null) return;
-    controller.pause();
-    controller.seekTo(Duration.zero);
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.duration <= Duration.zero) {
+      return;
+    }
+
+    var clampedPosition = requestedPosition;
+    if (clampedPosition < Duration.zero) clampedPosition = Duration.zero;
+    if (clampedPosition > controller.value.duration) {
+      clampedPosition = controller.value.duration;
+    }
+    _queuedSeek = clampedPosition;
+    if (_seekInProgress) return;
+
+    _seekInProgress = true;
+    final resumePlayback = controller.value.isPlaying;
+    try {
+      if (resumePlayback) await controller.pause();
+      while (_queuedSeek != null && mounted) {
+        final position = _queuedSeek!;
+        _queuedSeek = null;
+        await controller.seekTo(position);
+      }
+      if (resumePlayback && mounted && !controller.value.isPlaying) {
+        await controller.play();
+      }
+    } catch (error) {
+      debugPrint('Video seek failed: $error');
+      if (mounted) {
+        setState(() {
+          _error = 'Không tua được video. Hãy thử lại sau giây lát.';
+        });
+      }
+    } finally {
+      _seekInProgress = false;
+    }
   }
 
-  void _seekToRatio(double ratio) {
+  Future<void> _retryPlayback() async {
+    _controller?.removeListener(_playerListener);
+    await _controller?.dispose();
+    if (!mounted) return;
+    setState(() {
+      _controller = null;
+      _error = null;
+      _loading = true;
+      _queuedSeek = null;
+      _seekInProgress = false;
+    });
+    await _initializePlayer();
+  }
+
+  Future<void> _seekToRatio(double ratio) async {
     final controller = _controller;
     if (controller == null) return;
     if (!controller.value.isInitialized ||
@@ -758,7 +855,29 @@ class _LessonPlayerSheetState extends State<_LessonPlayerSheet> {
     }
     final duration = controller.value.duration;
     if (duration <= Duration.zero) return;
-    controller.seekTo(duration * ratio);
+    await _seekTo(duration * ratio);
+  }
+
+  Future<void> _togglePlayback() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    try {
+      if (controller.value.isPlaying) {
+        await controller.pause();
+      } else {
+        if (controller.value.position >= controller.value.duration) {
+          await _seekTo(Duration.zero);
+        }
+        await controller.play();
+      }
+    } catch (error) {
+      debugPrint('Video playback toggle failed: $error');
+      if (mounted) {
+        setState(() {
+          _error = 'Không thể tiếp tục phát video. Hãy thử tải lại bài học.';
+        });
+      }
+    }
   }
 
   String _formatDuration(Duration duration) {
@@ -770,25 +889,48 @@ class _LessonPlayerSheetState extends State<_LessonPlayerSheet> {
   }
 
   Future<void> _setVolume(double volume) async {
-    setState(() => _volume = volume);
-    await _controller?.setVolume(volume);
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      await controller.setVolume(volume);
+      if (mounted) setState(() => _volume = volume);
+    } catch (error) {
+      debugPrint('Video volume update failed: $error');
+      if (mounted) {
+        setState(() => _error = 'Không thay đổi được âm lượng video.');
+      }
+    }
   }
 
   Future<void> _setSpeed(double speed) async {
-    setState(() => _speed = speed);
-    await _controller?.setPlaybackSpeed(speed);
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      await controller.setPlaybackSpeed(speed);
+      if (mounted) setState(() => _speed = speed);
+    } catch (error) {
+      debugPrint('Video speed update failed: $error');
+      if (mounted) {
+        setState(() => _error = 'Không thay đổi được tốc độ phát video.');
+      }
+    }
   }
 
   Future<void> _toggleFullscreen() async {
+    final controller = _controller;
+    if (controller == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => _LandscapeLessonPlayer(
-          courseId: widget.courseId,
-          lessonId: widget.lessonId,
-          accessToken: widget.accessToken,
+          controller: controller,
           title: widget.title,
-          videoUrl: widget.videoUrl,
+          volume: _volume,
+          speed: _speed,
+          onSeek: _seekTo,
+          onTogglePlayback: _togglePlayback,
+          onVolumeChanged: _setVolume,
+          onSpeedChanged: _setSpeed,
         ),
       ),
     );
@@ -808,163 +950,374 @@ class _LessonPlayerSheetState extends State<_LessonPlayerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final controller = _controller;
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
-            if (_loading)
-              const SizedBox(
-                height: 220,
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_error != null)
-              SizedBox(
-                height: 220,
-                child: Center(
-                  child: Text(_error!, textAlign: TextAlign.center),
-                ),
-              )
-            else if (_controller != null)
-              AspectRatio(
-                aspectRatio: _controller!.value.aspectRatio,
-                child: VideoPlayer(_controller!),
-              ),
-            if (_controller != null && !_loading)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    Text(
-                      _formatDuration(_controller!.value.position),
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: _timelineDragging
-                            ? _timelineValue
-                            : _controller!.value.duration.inMilliseconds == 0
-                            ? 0
-                            : (_controller!.value.position.inMilliseconds /
-                                      _controller!
-                                          .value
-                                          .duration
-                                          .inMilliseconds)
-                                  .clamp(0.0, 1.0),
-                        onChangeStart: (_) {
-                          setState(() => _timelineDragging = true);
-                        },
-                        onChanged: (value) {
-                          setState(() => _timelineValue = value);
-                        },
-                        onChangeEnd: (value) {
-                          _timelineDragging = false;
-                          _seekToRatio(value);
-                        },
-                        activeColor: const Color(0xFFFFC107),
-                      ),
-                    ),
-                    Text(
-                      _controller!.value.duration.inMilliseconds > 0
-                          ? _formatDuration(_controller!.value.duration)
-                          : '--:--',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            if (_controller != null && !_loading)
-              Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      IconButton(
-                        tooltip: 'Lùi 10 giây',
-                        onPressed: () => _seekBy(-10),
-                        icon: const Icon(Icons.replay_10_rounded),
-                      ),
-                      IconButton(
-                        tooltip: _controller!.value.isPlaying
-                            ? 'Tạm dừng'
-                            : 'Phát',
-                        onPressed: () {
-                          if (_controller!.value.isPlaying) {
-                            _controller!.pause();
-                          } else {
-                            _controller!.play();
-                          }
-                        },
-                        icon: Icon(
-                          _controller!.value.isPlaying
-                              ? Icons.pause_circle_filled_rounded
-                              : Icons.play_circle_filled_rounded,
-                        ),
-                        iconSize: 42,
-                      ),
-                      IconButton(
-                        tooltip: 'Tua 10 giây',
-                        onPressed: () => _seekBy(10),
-                        icon: const Icon(Icons.forward_10_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Dừng và về đầu',
-                        onPressed: _stopVideo,
-                        icon: const Icon(Icons.stop_circle_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Toàn màn hình',
-                        onPressed: _toggleFullscreen,
-                        icon: const Icon(Icons.fullscreen_rounded),
-                      ),
-                    ],
+      child: Material(
+        color: const Color(0xFFF4F6FA),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  Row(
-                    children: [
-                      const Icon(Icons.volume_up_rounded, size: 20),
-                      Expanded(
-                        child: Slider(
-                          value: _volume,
-                          min: 0,
-                          max: 1,
-                          divisions: 20,
-                          onChanged: _setVolume,
-                        ),
-                      ),
-                      PopupMenuButton<double>(
-                        tooltip: 'Tốc độ phát',
-                        onSelected: _setSpeed,
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 0.5, child: Text('0.5x')),
-                          PopupMenuItem(value: 0.75, child: Text('0.75x')),
-                          PopupMenuItem(value: 1.0, child: Text('1x')),
-                          PopupMenuItem(value: 1.25, child: Text('1.25x')),
-                          PopupMenuItem(value: 1.5, child: Text('1.5x')),
-                          PopupMenuItem(value: 2.0, child: Text('2x')),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.speed_rounded, size: 20),
-                              const SizedBox(width: 4),
-                              Text('${_speed}x'),
-                            ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.play_circle_fill_rounded,
+                    color: Color(0xFF1757B8),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.courseTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 12,
                           ),
                         ),
-                      ),
-                    ],
+                        Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF172B4D),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Đóng trình phát',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              if (_loading)
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else if (_error != null)
+                _buildPlaybackError()
+              else if (controller != null)
+                _buildVideo(controller),
+              if (controller != null && !_loading && _error == null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      _formatDuration(controller.value.position),
+                      style: const TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 12,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Expanded(
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 3,
+                          activeTrackColor: const Color(0xFF1757B8),
+                          inactiveTrackColor: const Color(0xFFD8E0EA),
+                          thumbColor: const Color(0xFF1757B8),
+                          overlayColor: const Color(0x221757B8),
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 6,
+                          ),
+                        ),
+                        child: Slider(
+                          value: _timelineDragging
+                              ? _timelineValue
+                              : controller.value.duration.inMilliseconds == 0
+                              ? 0
+                              : (controller.value.position.inMilliseconds /
+                                        controller
+                                            .value
+                                            .duration
+                                            .inMilliseconds)
+                                    .clamp(0.0, 1.0),
+                          onChangeStart: (_) {
+                            setState(() => _timelineDragging = true);
+                          },
+                          onChanged: (value) {
+                            setState(() => _timelineValue = value);
+                          },
+                          onChangeEnd: (value) {
+                            setState(() => _timelineDragging = false);
+                            _seekToRatio(value);
+                          },
+                        ),
+                      ),
+                    ),
+                    Text(
+                      controller.value.duration.inMilliseconds > 0
+                          ? _formatDuration(controller.value.duration)
+                          : '--:--',
+                      style: const TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 12,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    IconButton(
+                      tooltip: 'Lùi 10 giây',
+                      onPressed: () => _seekBy(-10),
+                      icon: const Icon(Icons.replay_10_rounded),
+                    ),
+                    IconButton.filled(
+                      tooltip: controller.value.isPlaying ? 'Tạm dừng' : 'Phát',
+                      onPressed: _togglePlayback,
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF1757B8),
+                        foregroundColor: Colors.white,
+                      ),
+                      iconSize: 32,
+                      icon: Icon(
+                        controller.value.isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Tua 10 giây',
+                      onPressed: () => _seekBy(10),
+                      icon: const Icon(Icons.forward_10_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Toàn màn hình',
+                      onPressed: _toggleFullscreen,
+                      icon: const Icon(Icons.fullscreen_rounded),
+                    ),
+                  ],
+                ),
+                Card(
+                  margin: EdgeInsets.zero,
+                  elevation: 0,
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: _volume == 0 ? 'Bật tiếng' : 'Tắt tiếng',
+                          onPressed: () => _setVolume(_volume == 0 ? 1 : 0),
+                          icon: Icon(
+                            _volume == 0
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            color: const Color(0xFF475569),
+                          ),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            value: _volume,
+                            min: 0,
+                            max: 1,
+                            divisions: 20,
+                            onChanged: _setVolume,
+                          ),
+                        ),
+                        PopupMenuButton<double>(
+                          tooltip: 'Tốc độ phát',
+                          onSelected: _setSpeed,
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 0.5, child: Text('0.5x')),
+                            PopupMenuItem(value: 0.75, child: Text('0.75x')),
+                            PopupMenuItem(value: 1.0, child: Text('1x')),
+                            PopupMenuItem(value: 1.25, child: Text('1.25x')),
+                            PopupMenuItem(value: 1.5, child: Text('1.5x')),
+                            PopupMenuItem(value: 2.0, child: Text('2x')),
+                          ],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.speed_rounded,
+                                  color: Color(0xFF475569),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${_speed}x',
+                                  style: const TextStyle(
+                                    color: Color(0xFF172B4D),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'NỘI DUNG BÀI HỌC',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          widget.title,
+                          style: const TextStyle(
+                            color: Color(0xFF172B4D),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (widget.summary.trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            widget.summary,
+                            style: const TextStyle(
+                              color: Color(0xFF64748B),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVideo(VideoPlayerController controller) {
+    final ratio = controller.value.aspectRatio;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: ratio.isFinite && ratio > 0 ? ratio : 16 / 9,
+        child: ColoredBox(
+          color: Colors.black,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              VideoPlayer(controller),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _togglePlayback,
+                child: const ColoredBox(color: Colors.transparent),
+              ),
+              if (_buffering)
+                const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
+              if (!controller.value.isPlaying && !_buffering)
+                Center(
+                  child: IconButton.filled(
+                    tooltip: 'Phát video',
+                    onPressed: _togglePlayback,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      foregroundColor: Colors.white,
+                    ),
+                    iconSize: 54,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlaybackError() {
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFF172B4D),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.signal_wifi_connected_no_internet_4_rounded,
+              color: Colors.white70,
+              size: 30,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _error ?? 'Không phát được video.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _retryPlayback,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Thử phát lại'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white70),
+              ),
+            ),
           ],
         ),
       ),

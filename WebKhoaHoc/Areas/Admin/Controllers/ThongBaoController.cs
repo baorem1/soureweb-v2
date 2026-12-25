@@ -124,12 +124,14 @@ public sealed class ThongBaoController : Controller
             if (recipientCount == 0)
             {
                 DeleteSavedFiles(savedPaths);
-                TempData["Error"] = "Chưa có tài khoản người dùng để nhận thông báo.";
-                return RedirectToAction(nameof(Index));
+                return this.ErrorOrRedirect(
+                    "Chưa có tài khoản người dùng để nhận thông báo.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status409Conflict);
             }
 
             TempData["Success"] = $"Đã gửi thông báo đến {recipientCount} tài khoản.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
         catch (Exception exception) when (
             exception is IOException ||
@@ -138,8 +140,10 @@ public sealed class ThongBaoController : Controller
         {
             DeleteSavedFiles(savedPaths);
             _logger.LogError(exception, "Failed to broadcast an admin notification.");
-            TempData["Error"] = "Không gửi được thông báo. Tệp đã tải lên được dọn nếu có thể; vui lòng thử lại.";
-            return RedirectToAction(nameof(Index));
+            return this.ErrorOrRedirect(
+                "Không gửi được thông báo. Tệp đã tải lên được dọn nếu có thể; vui lòng thử lại.",
+                nameof(Index),
+                statusCode: StatusCodes.Status500InternalServerError);
         }
         catch
         {

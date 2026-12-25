@@ -24,11 +24,13 @@ class CourseDetail {
     required this.course,
     required this.description,
     required this.chapters,
+    this.trialLessonId,
   });
 
   final MobileCourse course;
   final String description;
   final List<CourseChapter> chapters;
+  final int? trialLessonId;
 
   factory CourseDetail.fromJson(Map<String, dynamic> json) {
     final course = json['course'];
@@ -39,15 +41,18 @@ class CourseDetail {
     return CourseDetail(
       course: MobileCourse.fromJson(course),
       description: _readString(json, 'description'),
+      trialLessonId: _readNullableInt(json, 'trialLessonId'),
       chapters: chapters
-          .map(
-            (chapter) => CourseChapter.fromJson(
-              _readObject(chapter),
-            ),
-          )
+          .map((chapter) => CourseChapter.fromJson(_readObject(chapter)))
           .toList(growable: false),
     );
   }
+}
+
+int? _readNullableInt(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null || value is int) return value as int?;
+  throw FormatException('Course detail field "$key" is invalid.');
 }
 
 Map<String, dynamic> _readObject(Object? value) {

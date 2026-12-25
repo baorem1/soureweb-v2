@@ -38,7 +38,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late String _fullName;
   MobileProfile? _profile;
-  bool _isLoadingProfile = true;
+  String? _profileError;
+  bool _isLoadingProfile = false;
   late final CourseApiService _courseApiService;
   late final ProfileApiService _profileApiService;
   late final OrderApiService _orderApiService;
@@ -64,18 +65,39 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadProfile() async {
+    if (_isLoadingProfile) return;
+    setState(() {
+      _isLoadingProfile = true;
+      _profileError = null;
+    });
     try {
       final profile = await _profileApiService.getMyProfile(widget.accessToken);
       if (!mounted) return;
       setState(() {
         _profile = profile;
+        _profileError = null;
         _fullName = profile.fullName;
         _isLoadingProfile = false;
       });
-    } on ProfileApiException {
+    } on ProfileApiException catch (error) {
       if (!mounted) return;
-      setState(() => _isLoadingProfile = false);
+      setState(() {
+        _profileError = error.message;
+        _isLoadingProfile = false;
+      });
     }
+  }
+
+  Future<void> _openMyCourses() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OwnedCoursesPage(
+          accessToken: widget.accessToken,
+          apiService: _courseApiService,
+        ),
+      ),
+    );
+    if (mounted) await _loadProfile();
   }
 
   @override
@@ -87,6 +109,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _selectTab(int index) {
+    if (index == 0) _loadProfile();
     setState(() {
       _selectedIndex = index;
       if (index == 1) {
@@ -147,16 +170,11 @@ class _HomePageState extends State<HomePage> {
           _HomeDashboard(
             fullName: _fullName,
             profile: _profile,
+            profileError: _profileError,
             isLoadingProfile: _isLoadingProfile,
             onExplore: () => _selectTab(1),
-            onMyCourses: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => OwnedCoursesPage(
-                  accessToken: widget.accessToken,
-                  apiService: _courseApiService,
-                ),
-              ),
-            ),
+            onMyCourses: _openMyCourses,
+            onRetryProfile: _loadProfile,
           ),
           _coursesTab ?? const SizedBox.shrink(),
           _profileTab ?? const SizedBox.shrink(),
@@ -193,22 +211,26 @@ class _HomeDashboard extends StatelessWidget {
   const _HomeDashboard({
     required this.fullName,
     required this.profile,
+    required this.profileError,
     required this.isLoadingProfile,
     required this.onExplore,
     required this.onMyCourses,
+    required this.onRetryProfile,
   });
 
   final String fullName;
   final MobileProfile? profile;
+  final String? profileError;
   final bool isLoadingProfile;
   final VoidCallback onExplore;
   final VoidCallback onMyCourses;
+  final VoidCallback onRetryProfile;
 
   @override
   Widget build(BuildContext context) {
-    final completedLessons = profile?.completedLessons ?? 0;
-    final ownedCourses = profile?.ownedCourses ?? 0;
-    final levelName = profile?.levelName ?? 'Tân Binh';
+    final completedLessons = profile?.completedLessons.toString() ?? '—';
+    final ownedCourses = profile?.ownedCourses.toString() ?? '—';
+    final levelName = profile?.levelName ?? '—';
     final levelProgress = profile?.levelProgress ?? 0;
     return SafeArea(
       child: ListView(
@@ -304,9 +326,11 @@ class _HomeDashboard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Đã hoàn thành 20% lộ trình của bạn',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                Text(
+                  profile == null
+                      ? 'Chưa có dữ liệu tiến độ học tập'
+                      : 'Đã hoàn thành $levelProgress% đến cấp độ tiếp theo',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
                 const SizedBox(height: 14),
                 ClipRRect(
@@ -340,13 +364,38 @@ class _HomeDashboard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
+          if (profileError != null)
+            Card(
+              color: const Color(0xFFFFF1F0),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profileError!,
+                      style: const TextStyle(color: Color(0xFFB42318)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: onRetryProfile,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Tải lại'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (profileError != null) const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: _StatCard(
                   icon: Icons.school_outlined,
                   iconColor: const Color(0xFF1757B8),
-                  value: '$ownedCourses',
+                  value: ownedCourses,
                   label: 'Khóa học',
                   loading: isLoadingProfile,
                 ),
@@ -356,7 +405,7 @@ class _HomeDashboard extends StatelessWidget {
                 child: _StatCard(
                   icon: Icons.check_circle_outline_rounded,
                   iconColor: const Color(0xFF168A5B),
-                  value: '$completedLessons',
+                  value: completedLessons,
                   label: 'Bài đã học',
                   loading: isLoadingProfile,
                 ),

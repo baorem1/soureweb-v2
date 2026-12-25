@@ -1,0 +1,39 @@
+@baseUrl = https://localhost:7058
+@token = YOUR_MOBILE_BEARER_TOKEN
+@conversationId = 1
+
+### Submit a mobile bug report
+POST {{baseUrl}}/api/mobile/support/bug-reports
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "category": "Lỗi kỹ thuật",
+  "description": "Ứng dụng bị treo khi mở bài học đầu tiên.",
+  "pageUrl": "Ứng dụng mobile"
+}
+
+### Get or create the current user's support conversation
+GET {{baseUrl}}/api/mobile/support/conversation
+Authorization: Bearer {{token}}
+
+### Get the conversation messages
+GET {{baseUrl}}/api/mobile/support/conversation/{{conversationId}}/messages
+Authorization: Bearer {{token}}
+
+### Poll messages newer than a known message ID
+GET {{baseUrl}}/api/mobile/support/conversation/{{conversationId}}/messages?afterId=1
+Authorization: Bearer {{token}}
+
+### Send a message for staff support
+POST {{baseUrl}}/api/mobile/support/conversation/{{conversationId}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "message": "Nhờ CSKH hỗ trợ giúp mình."
+}
+
+### A conversation the current user does not own returns 404
+GET {{baseUrl}}/api/mobile/support/conversation/999999/messages
+Authorization: Bearer {{token}}

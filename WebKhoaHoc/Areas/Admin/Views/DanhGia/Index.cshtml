@@ -4,6 +4,7 @@
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
     bool? daDuyet = ViewBag.DaDuyet;
     var khoaHocs = ViewBag.KhoaHocs as IEnumerable<WebKhoaHoc.Models.KhoaHoc> ?? Enumerable.Empty<WebKhoaHoc.Models.KhoaHoc>();
+    var reviewFilter = daDuyet.HasValue ? daDuyet.Value.ToString().ToLowerInvariant() : "all";
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
@@ -11,8 +12,8 @@
         <h3 class="fw-bold mb-1">Quản lý đánh giá</h3>
         <p class="text-muted mb-0">Ẩn đánh giá không phù hợp hoặc xóa nội dung spam.</p>
         <div class="d-flex gap-2 mt-2">
-            <span class="badge text-bg-primary px-3 py-2">Tổng: @ViewBag.TongDanhGia đánh giá</span>
-            <span class="badge text-bg-success px-3 py-2">Đang hiển thị: @ViewBag.TongDanhGiaHienThi</span>
+            <span class="badge text-bg-primary px-3 py-2">Tổng: <span id="reviewTotalCount">@ViewBag.TongDanhGia</span> đánh giá</span>
+            <span class="badge text-bg-success px-3 py-2">Đang hiển thị: <span id="reviewVisibleCount">@ViewBag.TongDanhGiaHienThi</span></span>
         </div>
     </div>
     <div class="btn-group">
@@ -21,6 +22,8 @@
         <a asp-action="Index" asp-route-daDuyet="false" class="btn @(daDuyet == false ? "btn-primary" : "btn-outline-primary")">Đã ẩn</a>
     </div>
 </div>
+
+<div id="reviewActionStatus" class="alert d-none" role="status" aria-live="polite"></div>
 
 @if (TempData["Success"] is string successMessage)
 {
@@ -73,7 +76,7 @@
         @await Html.PartialAsync("_AdminTableSearch", "adminReviewsTable")
     </div>
     <div class="table-responsive">
-        <table id="adminReviewsTable" class="table align-middle mb-0">
+        <table id="adminReviewsTable" class="table align-middle mb-0" data-review-filter="@reviewFilter">
             <thead class="table-light">
                 <tr>
                     <th>Đánh giá</th>
@@ -87,11 +90,11 @@
             <tbody>
                 @if (Model.Count == 0)
                 {
-                    <tr><td colspan="6" class="text-center text-muted py-5">Chưa có đánh giá phù hợp.</td></tr>
+                    <tr data-review-empty><td colspan="6" class="text-center text-muted py-5">Chưa có đánh giá phù hợp.</td></tr>
                 }
                 @foreach (var review in Model)
                 {
-                    <tr data-search-row>
+                    <tr data-review-row="@review.Id" data-search-row>
                         <td style="min-width: 260px;">
                             <div class="text-warning mb-1">@string.Concat(Enumerable.Repeat("★", Math.Clamp(review.SoSao, 0, 5)))</div>
                             <div class="text-break">@review.NoiDung</div>
@@ -108,14 +111,14 @@
                             </span>
                         </td>
                         <td class="text-end text-nowrap">
-                            <form asp-action="ToggleVisibility" method="post" class="d-inline">
+                            <form asp-action="ToggleVisibility" method="post" class="d-inline" data-review-action="toggle">
                                 <input type="hidden" name="id" value="@review.Id" />
                                 <input type="hidden" name="daDuyet" value="@daDuyet" />
                                 <button type="submit" class="btn btn-sm btn-outline-primary">
                                     @(review.DaDuyet ? "Ẩn" : "Hiện")
                                 </button>
                             </form>
-                            <form asp-action="Delete" method="post" class="d-inline"
+                            <form asp-action="Delete" method="post" class="d-inline" data-review-action="delete"
                                   onsubmit="return confirm('Xóa vĩnh viễn đánh giá này?');">
                                 <input type="hidden" name="id" value="@review.Id" />
                                 <input type="hidden" name="daDuyet" value="@daDuyet" />
@@ -129,3 +132,84 @@
     </div>
     <div class="card-footer text-muted small">Hiển thị tối đa 200 đánh giá mới nhất.</div>
 </div>
+
+@section Scripts {
+    <script>
+        if (!window.adminReviewAjaxBound) {
+            window.adminReviewAjaxBound = true;
+            document.addEventListener('submit', async event => {
+                if (event.defaultPrevented) return;
+                const form = event.target.closest('form[data-review-action]');
+                if (!form) return;
+
+                event.preventDefault();
+                const button = form.querySelector('button[type="submit"]');
+                const row = form.closest('[data-review-row]');
+                const status = document.getElementById('reviewActionStatus');
+                const table = document.getElementById('adminReviewsTable');
+                if (!button || !row || !table || button.disabled) return;
+
+                const formData = new FormData(form);
+                button.disabled = true;
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+                    const payload = await response.json().catch(() => null);
+                    if (!response.ok || !payload) {
+                        throw new Error(payload?.message || 'Không cập nhật được đánh giá. Hãy thử lại.');
+                    }
+
+                    const action = form.dataset.reviewAction;
+                    const removeFromFilteredList = action === 'toggle' &&
+                        ((table.dataset.reviewFilter === 'true' && !payload.isVisible) ||
+                            (table.dataset.reviewFilter === 'false' && payload.isVisible));
+                    if (action === 'delete' || removeFromFilteredList) {
+                        row.remove();
+                    } else if (action === 'toggle') {
+                        const badge = row.querySelector('td:nth-child(5) .badge');
+                        if (badge) {
+                            badge.textContent = payload.isVisible ? 'Đang hiển thị' : 'Đã ẩn';
+                            badge.className = `badge ${payload.isVisible ? 'text-bg-success' : 'text-bg-secondary'}`;
+                        }
+                        button.textContent = payload.isVisible ? 'Ẩn' : 'Hiện';
+                    }
+
+                    document.getElementById('reviewTotalCount').textContent = payload.totalCount;
+                    document.getElementById('reviewVisibleCount').textContent = payload.visibleCount;
+                    const tbody = table.querySelector('tbody');
+                    if (!tbody.querySelector('[data-review-row]') && !tbody.querySelector('[data-review-empty]')) {
+                        const emptyRow = document.createElement('tr');
+                        emptyRow.dataset.reviewEmpty = '';
+                        const cell = document.createElement('td');
+                        cell.colSpan = 6;
+                        cell.className = 'text-center text-muted py-5';
+                        cell.textContent = 'Chưa có đánh giá phù hợp.';
+                        emptyRow.appendChild(cell);
+                        tbody.appendChild(emptyRow);
+                    }
+
+                    document.querySelector('[data-admin-table-search="adminReviewsTable"]')
+                        ?.dispatchEvent(new Event('input', { bubbles: true }));
+                    if (status) {
+                        status.textContent = '';
+                        status.className = 'alert d-none';
+                    }
+                } catch (error) {
+                    if (status) {
+                        status.textContent = error.message;
+                        status.className = 'alert alert-danger';
+                    }
+                } finally {
+                    if (button.isConnected) button.disabled = false;
+                }
+            });
+        }
+    </script>
+}

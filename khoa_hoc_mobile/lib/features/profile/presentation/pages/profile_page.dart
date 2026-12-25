@@ -11,6 +11,9 @@ import '../../../auth/presentation/pages/auth_page.dart';
 import '../../../../core/storage/auth_session_store.dart';
 import '../../../orders/data/services/order_api_service.dart';
 import '../../../orders/presentation/pages/order_history_page.dart';
+import '../../../support/data/support_api_service.dart';
+import '../../../support/presentation/pages/bug_report_page.dart';
+import '../../../support/presentation/pages/support_chat_page.dart';
 import '../../data/models/mobile_profile.dart';
 import '../../data/services/profile_api_service.dart';
 
@@ -25,6 +28,7 @@ class ProfilePage extends StatefulWidget {
     this.onProfileUpdated,
     this.apiService,
     this.orderApiService,
+    this.supportApiService,
     super.key,
   });
 
@@ -33,6 +37,7 @@ class ProfilePage extends StatefulWidget {
   final ValueChanged<MobileProfile>? onProfileUpdated;
   final ProfileApiService? apiService;
   final OrderApiService? orderApiService;
+  final SupportApiService? supportApiService;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -43,6 +48,8 @@ class _ProfilePageState extends State<ProfilePage> {
   late final bool _ownsApiService;
   late final OrderApiService _orderApiService;
   late final bool _ownsOrderApiService;
+  late final SupportApiService _supportApiService;
+  late final bool _ownsSupportApiService;
   late Future<MobileProfile> _profileFuture;
 
   @override
@@ -52,6 +59,8 @@ class _ProfilePageState extends State<ProfilePage> {
     _ownsApiService = widget.apiService == null;
     _orderApiService = widget.orderApiService ?? OrderApiService();
     _ownsOrderApiService = widget.orderApiService == null;
+    _supportApiService = widget.supportApiService ?? SupportApiService();
+    _ownsSupportApiService = widget.supportApiService == null;
     _profileFuture = _apiService.getMyProfile(widget.accessToken);
   }
 
@@ -59,6 +68,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void dispose() {
     if (_ownsApiService) _apiService.close();
     if (_ownsOrderApiService) _orderApiService.close();
+    if (_ownsSupportApiService) _supportApiService.close();
     super.dispose();
   }
 
@@ -181,6 +191,30 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: () => _openPage(
                     context,
                     CertificatePage(accessToken: widget.accessToken),
+                  ),
+                ),
+                _ProfileMenuItem(
+                  icon: Icons.bug_report_outlined,
+                  iconColor: const Color(0xFFE7A819),
+                  title: 'Báo lỗi / Góp ý',
+                  onTap: () => _openPage(
+                    context,
+                    BugReportPage(
+                      accessToken: widget.accessToken,
+                      apiService: _supportApiService,
+                    ),
+                  ),
+                ),
+                _ProfileMenuItem(
+                  icon: Icons.support_agent_rounded,
+                  iconColor: const Color(0xFF168A5B),
+                  title: 'Chat với CSKH',
+                  onTap: () => _openPage(
+                    context,
+                    SupportChatPage(
+                      accessToken: widget.accessToken,
+                      apiService: _supportApiService,
+                    ),
                   ),
                 ),
                 _ProfileMenuItem(

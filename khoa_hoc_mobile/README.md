@@ -57,9 +57,13 @@ The mobile app uses `POST /api/mobile/auth/register`, `POST /api/mobile/auth/log
 
 Course discovery uses the public `GET /api/mobile/courses` endpoint for search, category, level, price filters, and pagination. `GET /api/mobile/courses/{id}` returns the course description and chapter/lesson outline. The backend includes sample requests in `WebKhoaHoc/MobileCourses.http`.
 
+The lesson player supports timeline seeking, 10-second skip controls, playback speed, volume, landscape full-screen playback, and retry after playback errors. Full-screen playback reuses the active player session; rapid seek requests are serialized and resume playback afterward.
+
 The signed-in **Cá nhân** tab calls `GET /api/mobile/profile` with the mobile bearer token to show account details, role, completed lessons, owned courses, and learning level. Order history uses the authenticated mobile orders API.
 
-Course checkout uses PayOS for paid courses: the mobile app creates a `ChoThanhToan` order through `POST /api/mobile/orders/payos`, opens the PayOS checkout URL, and polls the order until the PayOS webhook verifies payment and grants course access. Free courses use the existing registration flow. Configuration requires `PayOS:ClientId`, `PayOS:ApiKey`, `PayOS:ChecksumKey`, and a public HTTPS `PayOS:BaseUrl`. The PayOS webhook is handled by the existing web payment flow and must be confirmed in the PayOS console. Sample order requests are in `WebKhoaHoc/MobileOrders.http`; profile requests are in `WebKhoaHoc/MobileProfile.http`.
+The profile menu also provides **Báo lỗi / Góp ý** and **Chat với CSKH**. Reports are saved for admin review; chat messages are delivered to the staff inbox in **Admin > Chăm sóc khách hàng** and the app polls for staff replies. AI auto-replies are not enabled for mobile support. Sample API requests are in `WebKhoaHoc/MobileSupport.http`.
+
+Course checkout uses PayOS for paid courses: the mobile app creates a `ChoThanhToan` order through `POST /api/mobile/orders/payos`, opens the PayOS checkout URL, and polls the order until the PayOS webhook verifies payment and grants course access. Free courses are registered immediately without admin approval. The first lesson marked for free trial is available from the course detail page without buying the course; other lessons remain locked until enrollment. Configuration requires `PayOS:ClientId`, `PayOS:ApiKey`, `PayOS:ChecksumKey`, and a public HTTPS `PayOS:BaseUrl`. The PayOS webhook is handled by the existing web payment flow and must be confirmed in the PayOS console. Sample order requests are in `WebKhoaHoc/MobileOrders.http`; profile requests are in `WebKhoaHoc/MobileProfile.http`.
 
 ## Project layout
 
@@ -74,5 +78,7 @@ Course checkout uses PayOS for paid courses: the mobile app creates a `ChoThanhT
 - `lib/features/orders/presentation/pages`: test checkout and order-history screens.
 - `lib/features/profile/data`: current-user profile model and authenticated API client.
 - `lib/features/profile/presentation/pages`: account, learning-progress, and profile-detail screens.
+- `lib/features/support/data`: authenticated bug-report and customer-support API client.
+- `lib/features/support/presentation/pages`: bug-report form and customer-support chat.
 
 The API host is configured with the `API_BASE_URL` compile-time define; use HTTPS.

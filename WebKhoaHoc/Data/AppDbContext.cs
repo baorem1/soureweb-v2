@@ -72,6 +72,12 @@ namespace WebKhoaHoc.Data
                 .Property(k => k.GiaKhuyenMai)
                 .HasPrecision(18, 0);
 
+            builder.Entity<KhoaHoc>()
+                .HasOne(course => course.GiangVien)
+                .WithMany(instructor => instructor.KhoaHocs)
+                .HasForeignKey(course => course.GiangVienId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // Cấu hình cho bảng DonHang
             builder.Entity<DonHang>()
                 .Property(d => d.TongTien)

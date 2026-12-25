@@ -114,6 +114,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var imageUpload = fileAnhBia == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnhBia);
             if (imageUpload != null && !imageUpload.IsValid)
             {
+                if (IsAjaxRequest())
+                    return BadRequest(new { message = imageUpload.Error });
                 TempData["Error"] = imageUpload.Error;
                 return View(model);
             }
@@ -173,11 +175,17 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                         model,
                         User.FindFirstValue(ClaimTypes.NameIdentifier));
                 }
+                if (IsAjaxRequest())
+                    return Json(new { redirectUrl = "/Admin/KhoaHoc" });
+
                 TempData["Success"] = "Thêm khóa học thành công!";
                 return RedirectToAction("Index");
             }
 
             var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            if (IsAjaxRequest())
+                return BadRequest(new { message = string.IsNullOrWhiteSpace(errors) ? "Thông tin khóa học không hợp lệ." : errors });
+
             TempData["Error"] = "Lỗi: " + errors;
             return View(model);
         }
@@ -199,6 +207,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var imageUpload = fileAnhBia == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnhBia);
             if (imageUpload != null && !imageUpload.IsValid)
             {
+                if (IsAjaxRequest())
+                    return BadRequest(new { message = imageUpload.Error });
                 TempData["Error"] = imageUpload.Error;
                 return View(model);
             }
@@ -274,12 +284,21 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                             kh,
                             User.FindFirstValue(ClaimTypes.NameIdentifier));
                     }
+                    if (IsAjaxRequest())
+                        return Json(new { redirectUrl = "/Admin/KhoaHoc" });
+
                     TempData["Success"] = "Cập nhật khóa học thành công!";
                     return RedirectToAction("Index");
                 }
+
+                if (IsAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy khóa học." });
             }
 
             var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            if (IsAjaxRequest())
+                return BadRequest(new { message = string.IsNullOrWhiteSpace(errors) ? "Thông tin khóa học không hợp lệ." : errors });
+
             TempData["Error"] = "Lỗi: " + errors;
             return View(model);
         }
@@ -287,25 +306,43 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         // 6. POST: Xử lý Xóa
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
-            var kh = await _context.KhoaHocs.FindAsync(id);
+            var kh = await _context.KhoaHocs.FirstOrDefaultAsync(course => course.Id == id, cancellationToken);
             if (kh != null)
             {
-                var hasOrders = await _context.ChiTietDonHangs.AnyAsync(item => item.KhoaHocId == id) ||
-                    await _context.DangKyKhoaHocs.AnyAsync(item => item.KhoaHocId == id);
+                var hasOrders = await _context.ChiTietDonHangs.AnyAsync(item => item.KhoaHocId == id, cancellationToken) ||
+                    await _context.DangKyKhoaHocs.AnyAsync(item => item.KhoaHocId == id, cancellationToken);
                 if (hasOrders)
                 {
-                    TempData["Error"] = "Không thể xóa khóa học đã phát sinh đơn hàng hoặc học viên đăng ký. Hãy ẩn khóa học thay vì xóa.";
+                    const string message = "Không thể xóa khóa học đã phát sinh đơn hàng hoặc học viên đăng ký. Hãy ẩn khóa học thay vì xóa.";
+                    if (IsAjaxRequest())
+                        return Conflict(new { message });
+
+                    TempData["Error"] = message;
                     return RedirectToAction("Index");
                 }
 
+                await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+                await _thongBaoService.DeleteCoursePublishedNotificationsAsync(id, cancellationToken);
                 _context.KhoaHocs.Remove(kh);
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                if (IsAjaxRequest())
+                    return Json(new { redirectUrl = "/Admin/KhoaHoc" });
+
                 TempData["Success"] = "Đã xóa khóa học thành công!";
             }
+            else if (IsAjaxRequest())
+            {
+                return NotFound(new { message = "Không tìm thấy khóa học." });
+            }
+
             return RedirectToAction("Index");
         }
+
+        private bool IsAjaxRequest() =>
+            string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
 
         private static string CreateSlug(string? title) =>
             string.IsNullOrWhiteSpace(title)

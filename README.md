@@ -51,5 +51,8 @@ dotnet user-secrets set "Gemini:ApiKey" "<Gemini API key>" --project $project
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\MSSQLLocalDB;Database=WebKhoaHoc;Trusted_Connection=True;TrustServerCertificate=True;" --project "C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj"
 
 
+--mobile 
+--dart-define=API_BASE_URL=https://titanium-safe-composer-conditioning.trycloudflare.com --dart-define=GOOGLE_SERVER_CLIENT_ID=607132284189-nl0vntkv4v89sbark2ktkevsgluc7uvc.apps.googleusercontent.com
+
 
 

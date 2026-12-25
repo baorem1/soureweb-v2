@@ -37,8 +37,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var imageUpload = fileAnh == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnh);
             if (imageUpload != null && !imageUpload.IsValid)
             {
-                TempData["Error"] = imageUpload.Error;
-                return RedirectToAction("Index");
+                return this.ErrorOrRedirect(imageUpload.Error ?? "Ảnh đại diện không hợp lệ.", nameof(Index));
             }
 
             // Bỏ qua kiểm tra liên kết KhoaHocs để tránh lỗi
@@ -70,7 +69,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     await _context.SaveChangesAsync();
 
                     TempData["Success"] = "Thêm giảng viên thành công!";
-                    return RedirectToAction("Index");
+                    return this.RedirectOrJson(nameof(Index));
                 }
                 catch (Exception ex)
                 {
@@ -84,7 +83,9 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 TempData["Error"] = "Lỗi dữ liệu: " + errors;
             }
 
-            return RedirectToAction("Index");
+            return this.ErrorOrRedirect(
+                TempData["Error"]?.ToString() ?? "Không thể thêm giảng viên.",
+                nameof(Index));
         }
 
         // 2. Cập nhật
@@ -103,45 +104,73 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             var imageUpload = fileAnh == null ? null : await UploadFileValidator.ValidateImageAsync(fileAnh);
             if (imageUpload != null && !imageUpload.IsValid)
             {
-                TempData["Error"] = imageUpload.Error;
-                return RedirectToAction("Index");
+                return this.ErrorOrRedirect(imageUpload.Error ?? "Ảnh đại diện không hợp lệ.", nameof(Index));
             }
 
             var gv = await _context.GiangViens.FindAsync(id);
-            if (gv != null)
+            if (gv == null)
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy giảng viên này.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
+
+            gv.HoTen = HoTen;
+            gv.Email = Email ?? string.Empty;
+            gv.MoTa = MoTa ?? string.Empty;
+            gv.SoDienThoai = string.IsNullOrWhiteSpace(SoDienThoai) ? null : SoDienThoai.Trim();
+            gv.LinkMangXaHoi = string.IsNullOrWhiteSpace(LinkMangXaHoi) ? null : LinkMangXaHoi.Trim();
+
+            if (imageUpload != null)
             {
-                gv.HoTen = HoTen;
-                gv.Email = Email ?? string.Empty;
-                gv.MoTa = MoTa ?? string.Empty;
-                gv.SoDienThoai = string.IsNullOrWhiteSpace(SoDienThoai) ? null : SoDienThoai.Trim();
-                gv.LinkMangXaHoi = string.IsNullOrWhiteSpace(LinkMangXaHoi) ? null : LinkMangXaHoi.Trim();
-
-                if (imageUpload != null)
-                {
-                    var fileName = await UploadFileValidator.SaveAsync(
-                        imageUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "giangvien"));
-                    gv.AnhDaiDien = "/uploads/giangvien/" + fileName;
-                }
-
-                _context.SaveChanges();
-                TempData["Success"] = "Cập nhật giảng viên thành công!";
+                var fileName = await UploadFileValidator.SaveAsync(
+                    imageUpload, Path.Combine(_hostEnvironment.WebRootPath, "uploads", "giangvien"));
+                gv.AnhDaiDien = "/uploads/giangvien/" + fileName;
             }
-            return RedirectToAction("Index");
+
+            _context.SaveChanges();
+            TempData["Success"] = "Cập nhật giảng viên thành công!";
+            return this.RedirectOrJson(nameof(Index));
         }
 
         // 3. Xóa
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            var gv = _context.GiangViens.Find(id);
-            if (gv != null)
+            var gv = await _context.GiangViens.FindAsync(id);
+            if (gv == null)
             {
-                _context.GiangViens.Remove(gv);
-                _context.SaveChanges();
-                TempData["Success"] = "Đã xóa giảng viên!";
+                if (IsAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy giảng viên này." });
+                TempData["Error"] = "Không tìm thấy giảng viên này.";
+                return RedirectToAction(nameof(Index));
             }
+
+            var courseCount = await _context.KhoaHocs.CountAsync(course => course.GiangVienId == id);
+            if (courseCount > 0)
+            {
+                var blockMessage = $"Không thể xóa giảng viên này vì đang phụ trách {courseCount} khóa học. Hãy chuyển các khóa học sang giảng viên khác trước khi xóa.";
+                if (IsAjaxRequest())
+                    return Conflict(new { message = blockMessage });
+
+                TempData["Error"] = blockMessage;
+                return RedirectToAction(nameof(Index));
+            }
+
+            _context.GiangViens.Remove(gv);
+            await _context.SaveChangesAsync();
+            var message = "Đã xóa giảng viên!";
+            if (IsAjaxRequest())
+                return Json(new { id = gv.Id, message });
+
+            TempData["Success"] = message;
             return RedirectToAction("Index");
         }
+
+        private bool IsAjaxRequest() =>
+            string.Equals(
+                Request.Headers["X-Requested-With"],
+                "XMLHttpRequest",
+                StringComparison.OrdinalIgnoreCase);
     }
 }

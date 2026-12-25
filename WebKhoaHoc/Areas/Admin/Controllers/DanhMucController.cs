@@ -46,12 +46,17 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 _context.DanhMucs.Add(model);
                 _context.SaveChanges();
 
+                if (IsAjaxRequest())
+                    return Json(new { redirectUrl = "/Admin/DanhMuc" });
+
                 TempData["Success"] = $"Đã thêm thành công danh mục: {model.TenDanhMuc}";
                 return RedirectToAction("Index");
             }
 
-            // In ra lỗi chi tiết để debug
             var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+            if (IsAjaxRequest())
+                return BadRequest(new { message = string.IsNullOrWhiteSpace(errors) ? "Thông tin danh mục không hợp lệ." : errors });
+
             TempData["Error"] = "Lỗi: " + errors;
             return RedirectToAction("Index");
         }
@@ -80,12 +85,22 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     dm.HienThi = Request.Form["HienThi"].ToString().ToLower() == "true";
 
                     _context.SaveChanges();
+                    if (IsAjaxRequest())
+                        return Json(new { redirectUrl = "/Admin/DanhMuc" });
+
                     TempData["Success"] = $"Đã cập nhật danh mục: {model.TenDanhMuc}";
+                }
+                else if (IsAjaxRequest())
+                {
+                    return NotFound(new { message = "Không tìm thấy danh mục." });
                 }
             }
             else
             {
                 var errors = string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+                if (IsAjaxRequest())
+                    return BadRequest(new { message = string.IsNullOrWhiteSpace(errors) ? "Thông tin danh mục không hợp lệ." : errors });
+
                 TempData["Error"] = "Lỗi cập nhật: " + errors;
             }
             return RedirectToAction("Index");
@@ -97,13 +112,32 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         public IActionResult Delete(int id)
         {
             var dm = _context.DanhMucs.Find(id);
-            if (dm != null)
+            if (dm == null)
             {
-                _context.DanhMucs.Remove(dm);
-                _context.SaveChanges();
-                TempData["Success"] = "Đã xóa danh mục thành công!";
+                if (IsAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy danh mục." });
+                return RedirectToAction("Index");
             }
+
+            if (_context.KhoaHocs.Any(course => course.DanhMucId == id))
+            {
+                const string message = "Danh mục đang được khóa học sử dụng. Hãy chuyển các khóa học sang danh mục khác trước khi xóa.";
+                if (IsAjaxRequest())
+                    return Conflict(new { message });
+                TempData["Error"] = message;
+                return RedirectToAction("Index");
+            }
+
+            _context.DanhMucs.Remove(dm);
+            _context.SaveChanges();
+            if (IsAjaxRequest())
+                return Json(new { redirectUrl = "/Admin/DanhMuc" });
+
+            TempData["Success"] = "Đã xóa danh mục thành công!";
             return RedirectToAction("Index");
         }
+
+        private bool IsAjaxRequest() =>
+            string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
     }
 }

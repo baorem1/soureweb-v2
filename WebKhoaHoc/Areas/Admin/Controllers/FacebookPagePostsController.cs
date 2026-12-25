@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Models.ViewModels;
 using WebKhoaHoc.Services;
@@ -82,7 +83,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
             await _context.SaveChangesAsync();
             TempData["Success"] = "Đã tạo bài viết nháp để duyệt.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost]
@@ -108,12 +109,14 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     .SetProperty(item => item.LastError, (string?)null));
             if (updated == 0)
             {
-                TempData["Error"] = "Bản nháp không còn chờ duyệt nên không thể sửa.";
-                return RedirectToAction(nameof(Index));
+                return this.ErrorOrRedirect(
+                    "Bản nháp không còn chờ duyệt nên không thể sửa.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status409Conflict);
             }
 
             TempData["Success"] = "Đã cập nhật bản nháp.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost]
@@ -125,7 +128,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 .FirstOrDefaultAsync(item => item.Id == id);
             if (post == null)
             {
-                return NotFound();
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy bài đăng.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
             }
 
             var claimed = await _context.FacebookPagePosts
@@ -136,8 +142,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     .SetProperty(item => item.LastError, (string?)null));
             if (claimed == 0)
             {
-                TempData["Error"] = "Bài viết này không còn ở trạng thái chờ duyệt.";
-                return RedirectToAction(nameof(Index));
+                return this.ErrorOrRedirect(
+                    "Bài viết này không còn ở trạng thái chờ duyệt.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status409Conflict);
             }
 
             try
@@ -177,7 +185,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 TempData["Error"] = $"Đăng bài thất bại: {exception.Message}";
             }
 
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost]
@@ -194,14 +202,14 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     .SetProperty(item => item.LastError, (string?)null));
             if (retried == 0)
             {
-                TempData["Error"] = "Bài viết không ở trạng thái lỗi để thử lại.";
+                return this.ErrorOrRedirect(
+                    "Bài viết không ở trạng thái lỗi để thử lại.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status409Conflict);
             }
-            else
-            {
-                TempData["Success"] = "Đã đưa bài viết trở lại hàng đợi tự đăng.";
-            }
+            TempData["Success"] = "Đã đưa bài viết trở lại hàng đợi tự đăng.";
 
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
 
         [HttpPost]
@@ -213,7 +221,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 .FirstOrDefaultAsync(item => item.Id == id);
             if (post == null)
             {
-                return NotFound();
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy bài đăng.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
             }
 
             if (post.Status is not (
@@ -221,8 +232,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 FacebookPagePostStatus.PendingPublish or
                 FacebookPagePostStatus.Failed))
             {
-                TempData["Error"] = "Chỉ có thể xóa bài đang chờ hoặc đăng thất bại.";
-                return RedirectToAction(nameof(Index));
+                return this.ErrorOrRedirect(
+                    "Chỉ có thể xóa bài đang chờ hoặc đăng thất bại.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status409Conflict);
             }
 
             var deleted = await _context.FacebookPagePosts
@@ -234,13 +247,15 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 .ExecuteDeleteAsync();
             if (deleted == 0)
             {
-                TempData["Error"] = "Bài viết đang được xử lý hoặc đã đăng nên không thể xóa khỏi danh sách.";
-                return RedirectToAction(nameof(Index));
+                return this.ErrorOrRedirect(
+                    "Bài viết đang được xử lý hoặc đã đăng nên không thể xóa khỏi danh sách.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status409Conflict);
             }
 
             await _graduationImageComposer.DeleteAsync(post.ImageUrl);
             TempData["Success"] = "Đã xóa bài viết khỏi hàng đợi.";
-            return RedirectToAction(nameof(Index));
+            return this.RedirectOrJson(nameof(Index));
         }
     }
 }

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Services;
 
@@ -82,7 +83,13 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             bool showClosed = false)
         {
             var report = await _context.BaoLois.FindAsync(id);
-            if (report == null) return NotFound();
+            if (report == null)
+            {
+                if (this.IsAdminAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy báo lỗi này." });
+                TempData["Error"] = "Không tìm thấy báo lỗi này.";
+                return RedirectToAction(nameof(Index), new { showClosed });
+            }
 
             var previousReply = report.PhanHoiAdmin;
             report.TrangThai = trangThai;
@@ -111,7 +118,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = $"Đã cập nhật báo lỗi #{id:D5}.";
-            return RedirectToAction(nameof(Index), new { showClosed });
+            return this.RedirectOrJson(nameof(Index), new { showClosed });
         }
     }
 }

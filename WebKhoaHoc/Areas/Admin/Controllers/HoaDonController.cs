@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebKhoaHoc.Data;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Models;
 using WebKhoaHoc.Services;
 using System.Threading.Tasks;
@@ -99,8 +100,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                         TrangThaiDonHang.ChoThanhToan or
                         TrangThaiDonHang.ChoAdminDuyet))
                 {
-                    TempData["Error"] = "Đơn hàng không hợp lệ hoặc đã được duyệt trước đó!";
-                    return RedirectToAction("Index");
+                    return this.ErrorOrRedirect(
+                        "Đơn hàng không hợp lệ hoặc đã được duyệt trước đó!",
+                        nameof(Index),
+                        statusCode: StatusCodes.Status409Conflict);
                 }
 
                 isTemporaryOrder =
@@ -118,8 +121,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                         .SetProperty(order => order.NgayThanhToan, ngayThanhToan));
                 if (claimed == 0)
                 {
-                    TempData["Error"] = "Đơn hàng đã được xử lý trước đó.";
-                    return RedirectToAction("Index");
+                    return this.ErrorOrRedirect(
+                        "Đơn hàng đã được xử lý trước đó.",
+                        nameof(Index),
+                        statusCode: StatusCodes.Status409Conflict);
                 }
 
                 if (donHang.MaGiamGiaId.HasValue)
@@ -173,7 +178,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     TempData["Success"] = isTemporaryOrder
                         ? "Đã duyệt đơn thử nghiệm và cấp quyền học; đơn không được ghi nhận doanh thu."
                         : "Đã duyệt đơn hàng, trừ lượt mã giảm giá và cấp quyền học thành công!";
-                    return RedirectToAction("Index");
+                    return this.RedirectOrJson(nameof(Index));
                 }
             }
 
@@ -186,8 +191,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             await _context.DonHangs
                 .Where(order => order.Id == id && order.TrangThai == pendingStatus)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.GhiChu, note));
-            TempData["Error"] = $"Đơn hàng chưa thể duyệt vì {redemptionConflict}. Đã đánh dấu để xử lý thủ công.";
-            return RedirectToAction("Index");
+            return this.ErrorOrRedirect(
+                $"Đơn hàng chưa thể duyệt vì {redemptionConflict}. Đã đánh dấu để xử lý thủ công.",
+                nameof(Index),
+                statusCode: StatusCodes.Status409Conflict);
         }
 
         [HttpPost]
@@ -200,8 +207,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
 
             if (donHang == null)
             {
-                TempData["Error"] = "Không tìm thấy đơn hàng.";
-                return RedirectToAction("Index");
+                return this.ErrorOrRedirect(
+                    "Không tìm thấy đơn hàng.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status404NotFound);
             }
 
             if (donHang.TrangThai is not (
@@ -209,8 +218,10 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 TrangThaiDonHang.ChoAdminDuyet or
                 TrangThaiDonHang.DaDuyet))
             {
-                TempData["Error"] = "Chỉ có thể hủy đơn chưa thanh toán hoặc chưa hoàn tất.";
-                return RedirectToAction("Index");
+                return this.ErrorOrRedirect(
+                    "Chỉ có thể hủy đơn chưa thanh toán hoặc chưa hoàn tất.",
+                    nameof(Index),
+                    statusCode: StatusCodes.Status409Conflict);
             }
 
             if (donHang.TrangThai == TrangThaiDonHang.DaDuyet)
@@ -227,7 +238,7 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             await transaction.CommitAsync();
 
             TempData["Success"] = $"Đã hủy đơn hàng #{id:D5}.";
-            return RedirectToAction("Index");
+            return this.RedirectOrJson(nameof(Index));
         }
     }
 }

@@ -84,6 +84,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
 
           return _CourseDetailContent(
             detail: snapshot.data!,
+            trialLessonId: snapshot.data!.trialLessonId,
             accessToken: widget.accessToken,
             orderApiService: widget.orderApiService,
             courseApiService: _apiService,
@@ -97,12 +98,14 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
 class _CourseDetailContent extends StatelessWidget {
   const _CourseDetailContent({
     required this.detail,
+    required this.trialLessonId,
     required this.accessToken,
     required this.orderApiService,
     required this.courseApiService,
   });
 
   final CourseDetail detail;
+  final int? trialLessonId;
   final String? accessToken;
   final OrderApiService? orderApiService;
   final CourseApiService courseApiService;
@@ -394,47 +397,71 @@ class _CourseDetailContent extends StatelessWidget {
                   color: Colors.white,
                   border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
                 ),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Học phí',
-                            style: TextStyle(
-                              color: Color(0xFF64748B),
-                              fontSize: 12,
-                            ),
-                          ),
-                          Text(
-                            course.isFree
-                                ? 'Miễn phí'
-                                : _formatPrice(course.price),
-                            style: const TextStyle(
-                              color: Color(0xFF1757B8),
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 150,
-                      child: FilledButton(
-                        onPressed: () => _openCourseAction(context, course),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Học phí',
+                                style: TextStyle(
+                                  color: Color(0xFF64748B),
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                course.isFree
+                                    ? 'Miễn phí'
+                                    : _formatPrice(course.price),
+                                style: const TextStyle(
+                                  color: Color(0xFF1757B8),
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: const Text('Bắt đầu học'),
-                      ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 150,
+                          child: FilledButton(
+                            onPressed: () => _openCourseAction(context, course),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('Bắt đầu học'),
+                          ),
+                        ),
+                      ],
                     ),
+                    if (trialLessonId != null) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => CourseLearningPage(
+                              courseId: course.id,
+                              courseTitle: course.title,
+                              accessToken: accessToken!,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.play_circle_outline_rounded),
+                        label: const Text('Học thử miễn phí'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(42),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

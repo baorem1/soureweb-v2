@@ -109,12 +109,19 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         {
             if (string.IsNullOrWhiteSpace(message))
             {
+                if (IsAjaxRequest())
+                    return BadRequest(new { message = "Vui lòng nhập nội dung phản hồi." });
                 TempData["Error"] = "Vui lòng nhập nội dung phản hồi.";
                 return RedirectToAction(nameof(Index), new { id });
             }
 
             var conversation = await _context.HoiThoais.FindAsync(id);
-            if (conversation == null) return NotFound();
+            if (conversation == null)
+            {
+                if (IsAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy hội thoại." });
+                return NotFound();
+            }
 
             conversation.AIDangBat = false;
             conversation.TrangThai = TrangThaiHoiThoai.CanNhanVien;
@@ -174,12 +181,39 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                     conversation.ThoiGianCapNhat = DateTime.Now;
                     await _context.SaveChangesAsync();
                     _logger.LogError(sendError, "Failed sending staff reply to Messenger conversation {ConversationId}", id);
+                    if (IsAjaxRequest())
+                    {
+                        return Json(new
+                        {
+                            conversationId = id,
+                            messageId = reply.Id,
+                            content = reply.NoiDung,
+                            sentAt = reply.ThoiGian.ToString("HH:mm dd/MM"),
+                            updatedAt = reply.ThoiGian.ToString("dd/MM HH:mm"),
+                            sentSuccessfully = false,
+                            statusMessage = "Đã lưu phản hồi nhưng gửi Messenger thất bại. Kiểm tra cấu hình hoặc trạng thái cuộc trò chuyện."
+                        });
+                    }
                     TempData["Error"] = "Đã lưu phản hồi nhưng gửi Messenger thất bại. Kiểm tra cấu hình hoặc trạng thái cuộc trò chuyện.";
                     return RedirectToAction(nameof(Index), new { id });
                 }
 
                 reply.DaGui = true;
                 await _context.SaveChangesAsync();
+            }
+
+            if (IsAjaxRequest())
+            {
+                return Json(new
+                {
+                    conversationId = id,
+                    messageId = reply.Id,
+                    content = reply.NoiDung,
+                    sentAt = reply.ThoiGian.ToString("HH:mm dd/MM"),
+                    updatedAt = reply.ThoiGian.ToString("dd/MM HH:mm"),
+                    sentSuccessfully = reply.DaGui,
+                    statusMessage = "Đã gửi phản hồi cho khách hàng."
+                });
             }
 
             TempData["Success"] = "Đã gửi phản hồi cho khách hàng.";
@@ -267,6 +301,12 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 ? "📷 Hình ảnh"
                 : $"📷 Hình ảnh · {message.Content}";
         }
+
+        private bool IsAjaxRequest() =>
+            string.Equals(
+                Request.Headers["X-Requested-With"],
+                "XMLHttpRequest",
+                StringComparison.OrdinalIgnoreCase);
 
         private static string RemoveImageMarker(string content)
         {

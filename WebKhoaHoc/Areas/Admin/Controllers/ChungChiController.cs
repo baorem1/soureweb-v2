@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebKhoaHoc.Models;
+using WebKhoaHoc.Helpers;
 using WebKhoaHoc.Services;
 using WebKhoaHoc.Data;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +49,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
         {
             if (string.IsNullOrWhiteSpace(lyDo))
             {
+                if (this.IsAdminAjaxRequest())
+                    return BadRequest(new { message = "Vui lòng nhập lý do thu hồi chứng nhận." });
                 TempData["Error"] = "Vui lòng nhập lý do thu hồi chứng nhận.";
                 return RedirectBack(returnUrl);
             }
@@ -59,6 +62,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             }
             else
             {
+                if (this.IsAdminAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy chứng nhận để thu hồi." });
                 TempData["Error"] = "Không tìm thấy chứng nhận để thu hồi.";
             }
 
@@ -77,6 +82,8 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
             }
             else
             {
+                if (this.IsAdminAjaxRequest())
+                    return NotFound(new { message = "Không tìm thấy chứng nhận để khôi phục." });
                 TempData["Error"] = "Không tìm thấy chứng nhận để khôi phục.";
             }
 
@@ -98,16 +105,18 @@ namespace WebKhoaHoc.Areas.Admin.Controllers
                 TempData["Info"] = "Không có học viên mới nào đủ điều kiện 100% chưa được cấp chứng chỉ.";
             }
 
-            return RedirectToAction("Index");
+            return this.RedirectOrJson(nameof(Index));
         }
 
         private IActionResult RedirectBack(string? returnUrl)
         {
             if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
+                if (this.IsAdminAjaxRequest())
+                    return Json(new { redirectUrl = returnUrl });
                 return Redirect(returnUrl);
             }
-            return RedirectToAction("Index");
+            return this.RedirectOrJson(nameof(Index));
         }
     }
 }

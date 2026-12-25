@@ -41,7 +41,11 @@ public class ThongBaoController : Controller
         var notifications = await _context.ThongBaos
             .AsNoTracking()
             .Include(notification => notification.TepDinhKems)
-            .Where(notification => notification.UserId == user.Id)
+            .Where(notification =>
+                notification.UserId == user.Id &&
+                (notification.Loai != LoaiThongBao.KhoaHocMoi ||
+                 notification.DoiTuongId == null ||
+                 _context.KhoaHocs.Any(course => course.Id == notification.DoiTuongId)))
             .OrderByDescending(notification => notification.NgayTao)
             .Take(100)
             .ToListAsync(cancellationToken);
@@ -102,11 +106,21 @@ public class ThongBaoController : Controller
         if (notification == null)
             return NotFound();
 
+        var isStaleCourseNotification =
+            notification.Loai == LoaiThongBao.KhoaHocMoi &&
+            notification.DoiTuongId.HasValue &&
+            !await _context.KhoaHocs.AnyAsync(
+                course => course.Id == notification.DoiTuongId.Value,
+                cancellationToken);
+
         if (notification.NgayDoc == null)
         {
             notification.NgayDoc = DateTime.Now;
             await _context.SaveChangesAsync(cancellationToken);
         }
+
+        if (isStaleCourseNotification)
+            return RedirectToAction(nameof(Index));
 
         return Url.IsLocalUrl(notification.DuongDan)
             ? LocalRedirect(notification.DuongDan)

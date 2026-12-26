@@ -243,10 +243,63 @@ namespace WebKhoaHoc.Services
                         $"Groq đang gặp lỗi HTTP {(int?)ex.StatusCode}. Xem Visual Studio Output để biết chi tiết."
                 };
             }
+            catch (HttpRequestException ex) when (userMessage.HoiThoai.Kenh != KenhChat.Facebook)
+            {
+                _logger.LogError(
+                    ex,
+                    "OpenRouter API request failed for conversation {ConversationId} with status {StatusCode}",
+                    userMessage.HoiThoaiId,
+                    (int?)ex.StatusCode);
+                reply = ex.StatusCode switch
+                {
+                    HttpStatusCode.BadRequest =>
+                        "OpenRouter từ chối yêu cầu (HTTP 400). Có thể model hoặc nội dung yêu cầu không được hỗ trợ; kiểm tra Visual Studio Output.",
+                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
+                        "OpenRouter không chấp nhận API key hoặc tài khoản chưa được cấp quyền. Kiểm tra OpenRouter:ApiKey trong User Secrets.",
+                    HttpStatusCode.PaymentRequired =>
+                        "Tài khoản OpenRouter đã hết hạn mức hoặc cần bổ sung credit.",
+                    HttpStatusCode.TooManyRequests =>
+                        "OpenRouter đang giới hạn lượt sử dụng (HTTP 429). Vui lòng thử lại sau.",
+                    HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout =>
+                        $"OpenRouter đang tạm lỗi (HTTP {(int)ex.StatusCode}). Vui lòng thử lại sau.",
+                    _ when ex.StatusCode.HasValue =>
+                        $"OpenRouter gặp lỗi HTTP {(int)ex.StatusCode}. Kiểm tra Visual Studio Output để biết chi tiết.",
+                    _ =>
+                        "Không kết nối được OpenRouter. Kiểm tra mạng và cấu hình OpenRouter trong User Secrets."
+                };
+            }
+            catch (InvalidOperationException ex) when (
+                userMessage.HoiThoai.Kenh != KenhChat.Facebook &&
+                ex.Message == "Chưa cấu hình OpenRouter:ApiKey.")
+            {
+                _logger.LogError(ex, "OpenRouter API key is not configured.");
+                reply = "Chưa cấu hình OpenRouter:ApiKey. Hãy thêm API key vào User Secrets rồi khởi động lại ứng dụng.";
+            }
+            catch (TaskCanceledException ex) when (userMessage.HoiThoai.Kenh != KenhChat.Facebook)
+            {
+                _logger.LogError(ex, "OpenRouter request timed out for conversation {ConversationId}", userMessage.HoiThoaiId);
+                reply = "OpenRouter phản hồi quá thời gian chờ. Vui lòng thử lại sau.";
+            }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Chatbot failed for conversation {ConversationId}", userMessage.HoiThoaiId);
-                reply = "Xin lỗi, trợ lý AI đang tạm thời không khả dụng. Vui lòng thử lại sau.";
+                var errorReference = Guid.NewGuid().ToString("N")[..8];
+                _logger.LogError(
+                    ex,
+                    "Chatbot failed for conversation {ConversationId}. Error reference {ErrorReference}",
+                    userMessage.HoiThoaiId,
+                    errorReference);
+                var developmentDetails = string.Empty;
+                if (_environment.IsDevelopment())
+                {
+                    var message = ex.Message.Replace('\r', ' ').Replace('\n', ' ').Trim();
+                    if (message.Length > 300)
+                        message = message[..300] + "...";
+                    developmentDetails = $" Chi tiết lỗi local: {message}";
+                }
+
+                reply = userMessage.HoiThoai.Kenh == KenhChat.Facebook
+                    ? "Xin lỗi, trợ lý AI đang tạm thời không khả dụng. Vui lòng thử lại sau."
+                    : $"Trợ lý AI gặp lỗi nội bộ ({ex.GetType().Name}, mã {errorReference}).{developmentDetails}";
             }
 
             var aiMessage = new TinNhan

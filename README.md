@@ -40,7 +40,7 @@ lay hót
 https://localhost:7058/GioHang/PayOSWebhookSetup
 --setup host
 $project = 'C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj'
-dotnet user-secrets set "PayOS:BaseUrl" "https://pairs-tip-own-magic.trycloudflare.com" --project $project
+dotnet user-secrets set "PayOS:BaseUrl" "https://realm-bass-referral-attempt.trycloudflare.com" --project $project
 --ytb
 $project = 'C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj'
 dotnet user-secrets set "YouTubeOAuth:ClientId" "<Client ID>" --project $project

@@ -1370,10 +1370,6 @@
 
             function renderSupportMessage(message, prepend = false) {
                 const content = String(message.noiDung || '');
-                const isOldError = content.startsWith('[LỖI ') ||
-                    content.startsWith('LỖI API RỒI:') ||
-                    content.startsWith('Xin lỗi, trợ lý AI đang tạm thời không khả dụng.');
-                if (message.role === 1 && isOldError) return false;
 
                 let html = '';
                 if (message.role === 0) {

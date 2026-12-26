@@ -213,7 +213,10 @@ Luật quản trị dưới đây dành riêng cho Chatbox. Áp dụng theo th�
             var responseString = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
-                throw new HttpRequestException($"OpenRouter trả về {(int)response.StatusCode}: {responseString}");
+                throw new HttpRequestException(
+                    $"OpenRouter trả về {(int)response.StatusCode}: {responseString}",
+                    null,
+                    response.StatusCode);
 
             using var jsonDoc = JsonDocument.Parse(responseString);
 

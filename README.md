@@ -14,8 +14,9 @@ Trong môi trường Development, nếu chưa có tài khoản mẫu:
 
 Chỉ dùng tài khoản này để phát triển local. Không dùng mật khẩu mặc định khi triển khai.
 ---------------------------------------------------------
-
+láy host tạm thời
 cloudflared tunnel --url https://localhost:7058 --no-tls-verify
+
 ----(lấy mã xác minh fb)
 $project = 'C:\Users\tieub\source\repos\baorem1\soureweb-v2\WebKhoaHoc\WebKhoaHoc.csproj'
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
